@@ -10,7 +10,7 @@ Monorepo starter built with `pnpm` workspaces, Next.js 16 (App Router), TypeScri
 
 ## Prerequisites
 
-- Node.js 22+
+- Node.js `^22.12.0 || ^24.0.0 || >=26.0.0`
 - `pnpm` 12+
 - Docker Desktop (optional, for local PostgreSQL 16)
 
