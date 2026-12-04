@@ -1,35 +1,32 @@
-# AI Career & Interview OS — Module 1
+# AI Career & Interview OS
 
-Multi-industry CV Vault, synchronous CV–JD Matcher, and Real-Time ATS Power Edit built with Next.js 16, Prisma 6, PostgreSQL 16, and TypeScript Strict Mode.
+Monorepo starter built with `pnpm` workspaces, Next.js 16 (App Router), TypeScript Strict Mode, Tailwind CSS v4, and PostgreSQL 16 (Docker Compose).
 
 ## Monorepo Structure
 
-- `apps/web` — Next.js 16 App Router (Feature-Based Architecture, `src/proxy.ts` + `jose` JWT boundary, Auth Route Handlers, Prisma 6)
-- `packages/shared` — Shared domain constants and Zod contracts (`@career-os/shared`)
-- `docker-compose.yml` — PostgreSQL 16 service (`postgres:16-alpine`)
+- `apps/web` — Next.js 16 App Router starter application (`@career-os/web`)
+- `packages/shared` — Shared constants, helpers, and Zod contracts (`@career-os/shared`)
+- `docker-compose.yml` — Local PostgreSQL 16 service (`postgres:16-alpine`)
 
 ## Prerequisites
 
-- Node.js 22+ (verified on `v24.12.0`)
-- `pnpm` 12+ (`pnpm@12.25.1`)
-- Docker Desktop (for local PostgreSQL 16)
+- Node.js `^22.12.0 || ^24.0.0 || >=26.0.0`
+- `pnpm` 12+
+- Docker Desktop (optional, for local PostgreSQL 16)
 
-## Local Setup (Stage 1)
+## Local Setup
 
-1. Copy environment variables at repository root:
+1. Copy environment variables at the repository root:
    ```bash
    cp .env.example .env
    ```
-2. Install dependencies and generate Prisma Client:
+2. Install workspace dependencies:
    ```bash
    pnpm install
-   pnpm db:generate
    ```
-3. Start PostgreSQL 16, apply migrations, and seed sample data:
+3. (Optional) Start PostgreSQL 16 locally:
    ```bash
    pnpm db:up
-   pnpm db:migrate
-   pnpm db:seed
    ```
 4. Start the development server:
    ```bash
@@ -42,6 +39,5 @@ Multi-industry CV Vault, synchronous CV–JD Matcher, and Real-Time ATS Power Ed
 pnpm typecheck
 pnpm lint
 pnpm test
-pnpm db:validate
 pnpm build
 ```
