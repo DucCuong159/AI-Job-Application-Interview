@@ -18,3 +18,9 @@ export function createHealthStatus(service: string): HealthStatus {
     timestamp: new Date().toISOString()
   });
 }
+
+export {
+  INDUSTRIES,
+  INDUSTRY_LABELS,
+  type IndustryType
+} from "./constants/industries";

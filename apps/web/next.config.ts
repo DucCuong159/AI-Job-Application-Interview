@@ -8,7 +8,8 @@ if (existsSync(rootEnvPath)) {
 }
 
 const nextConfig: NextConfig = {
-  transpilePackages: ["@career-os/shared"]
+  transpilePackages: ["@career-os/shared"],
+  serverExternalPackages: ["@prisma/client", "bcryptjs", "unpdf", "mammoth"]
 };
 
 export default nextConfig;
