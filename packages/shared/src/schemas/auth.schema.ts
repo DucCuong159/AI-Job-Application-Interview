@@ -1,6 +1,12 @@
 import { z } from "zod";
 
 const PASSWORD_COMPLEXITY_REGEX = /^(?=.*[A-Za-z])(?=.*\d).+$/;
+const MAX_BCRYPT_UTF8_BYTES = 72;
+const utf8Encoder = new TextEncoder();
+
+function isWithinBcryptByteLimit(value: string): boolean {
+  return utf8Encoder.encode(value).length <= MAX_BCRYPT_UTF8_BYTES;
+}
 
 export const registerSchema = z.object({
   name: z
@@ -12,7 +18,7 @@ export const registerSchema = z.object({
   password: z
     .string()
     .min(8, "Password must be at least 8 characters")
-    .max(72, "Password must be at most 72 characters")
+    .refine(isWithinBcryptByteLimit, "Password must be at most 72 UTF-8 bytes")
     .regex(PASSWORD_COMPLEXITY_REGEX, "Password must contain at least one letter and one number")
 });
 
@@ -21,7 +27,7 @@ export const loginSchema = z.object({
   password: z
     .string()
     .min(1, "Password is required")
-    .max(72, "Password must be at most 72 characters")
+    .refine(isWithinBcryptByteLimit, "Password must be at most 72 UTF-8 bytes")
 });
 
 export type RegisterInput = z.infer<typeof registerSchema>;

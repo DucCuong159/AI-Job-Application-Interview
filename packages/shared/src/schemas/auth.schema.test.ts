@@ -32,20 +32,34 @@ describe("registerSchema", () => {
     }
   });
 
-  it("rejects short or overly long passwords (>72 bytes for bcrypt safety)", () => {
+  it("rejects short or overly long passwords (>72 UTF-8 bytes for bcrypt safety)", () => {
     const tooShort = registerSchema.safeParse({
       name: "Linh",
       email: "linh@example.com",
       password: "Pass1"
     });
-    const tooLong = registerSchema.safeParse({
+    const tooLongAscii = registerSchema.safeParse({
       name: "Linh",
       email: "linh@example.com",
       password: "A1" + "a".repeat(71)
     });
+    // 38 JS chars, but "é" is 2 UTF-8 bytes => 2 + 72 = 74 bytes (> 72)
+    const tooLongMultiByte = registerSchema.safeParse({
+      name: "Linh",
+      email: "linh@example.com",
+      password: "A1" + "é".repeat(36)
+    });
+    // Exact 72 UTF-8 bytes => valid
+    const exactMultiByte = registerSchema.safeParse({
+      name: "Linh",
+      email: "linh@example.com",
+      password: "A1" + "é".repeat(35)
+    });
 
     expect(tooShort.success).toBe(false);
-    expect(tooLong.success).toBe(false);
+    expect(tooLongAscii.success).toBe(false);
+    expect(tooLongMultiByte.success).toBe(false);
+    expect(exactMultiByte.success).toBe(true);
   });
 
   it("rejects password missing letters or digits, invalid email, and short name", () => {
@@ -97,5 +111,11 @@ describe("loginSchema", () => {
       password: "a".repeat(73)
     });
     expect(overlyLongPass.success).toBe(false);
+
+    const overlyLongUtf8Pass = loginSchema.safeParse({
+      email: "user@company.io",
+      password: "ệ".repeat(25) // 25 * 3 = 75 UTF-8 bytes
+    });
+    expect(overlyLongUtf8Pass.success).toBe(false);
   });
 });

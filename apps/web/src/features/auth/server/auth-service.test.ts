@@ -8,7 +8,7 @@ import {
   rotateRefreshToken,
   type AuthDbClient
 } from "./auth-service";
-import { hashToken, signRefreshToken, verifyAccessToken, verifyRefreshToken } from "./jwt";
+import { hashToken, signRefreshToken, verifyAccessToken, verifyRefreshToken } from "@/lib/jwt";
 
 interface StoredUser {
   id: string;
@@ -274,7 +274,7 @@ describe("auth-service", () => {
     });
   });
 
-  it("revokes all active tokens and throws TOKEN_REUSE_DETECTED when concurrent lock update returns count 0", async () => {
+  it("returns CONCURRENT_REFRESH (409) without revoking active sessions when CAS lock loses a race", async () => {
     const { db, refreshTokens } = createFakeAuthDb();
     const reg1 = await registerUser(
       db,
@@ -312,11 +312,12 @@ describe("auth-service", () => {
     await expect(
       rotateRefreshToken(racedDb, reg1.tokens.refreshToken, TEST_SECRETS)
     ).rejects.toMatchObject({
-      code: "TOKEN_REUSE_DETECTED",
-      statusCode: 401
+      code: "CONCURRENT_REFRESH",
+      statusCode: 409
     });
 
-    expect(refreshTokens.every((rt) => rt.revokedAt !== null)).toBe(true);
+    // Winning sibling sessions remain active rather than being wiped out
+    expect(refreshTokens.every((rt) => rt.revokedAt === null)).toBe(true);
   });
 
   it("revokes presented refresh token on logout without throwing when missing", async () => {

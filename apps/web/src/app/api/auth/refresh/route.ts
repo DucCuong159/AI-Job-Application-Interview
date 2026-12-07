@@ -1,8 +1,8 @@
 import type { NextRequest } from "next/server";
-import { handleRefreshGet, handleRefreshPost } from "@/lib/auth-handlers";
+import { handleRefreshGet, handleRefreshPost } from "@/features/auth/server/auth-handlers";
 import { getServerEnv } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
-import { createPrismaAuthDb } from "@/lib/prisma-auth-db";
+import { createPrismaAuthDb } from "@/features/auth/server/prisma-auth-db";
 
 function getDeps() {
   const env = getServerEnv();

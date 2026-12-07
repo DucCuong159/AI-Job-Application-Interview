@@ -7,13 +7,14 @@ import {
   signAccessToken,
   signRefreshToken,
   verifyRefreshToken
-} from "./jwt";
+} from "@/lib/jwt";
 
 export type AuthErrorCode =
   | "EMAIL_ALREADY_EXISTS"
   | "INVALID_CREDENTIALS"
   | "INVALID_REFRESH_TOKEN"
-  | "TOKEN_REUSE_DETECTED";
+  | "TOKEN_REUSE_DETECTED"
+  | "CONCURRENT_REFRESH";
 
 export class AuthError extends Error {
   public readonly code: AuthErrorCode;
@@ -257,15 +258,13 @@ export async function rotateRefreshToken(
     });
 
     if (lockResult.count === 0) {
-      await tx.refreshToken.updateMany({
-        where: { userId: existing.userId, revokedAt: null },
-        data: { revokedAt: now }
-      });
+      // Token was active when read at transaction start, meaning a concurrent
+      // tab/SSR request won the rotation CAS. Do not revoke the winning sibling's session.
       return {
         ok: false,
-        code: "TOKEN_REUSE_DETECTED",
-        statusCode: 401,
-        message: "Refresh token reuse detected; all active sessions revoked"
+        code: "CONCURRENT_REFRESH",
+        statusCode: 409,
+        message: "Session was concurrently refreshed; retry with the latest cookies"
       };
     }
 

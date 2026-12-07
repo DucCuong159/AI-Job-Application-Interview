@@ -7,8 +7,8 @@ import {
   handleRefreshGet,
   handleRefreshPost,
   handleRegister
-} from "@/lib/auth-handlers";
-import type { AuthDbClient, AuthSecrets } from "@/lib/auth-service";
+} from "@/features/auth/server/auth-handlers";
+import type { AuthDbClient, AuthSecrets } from "@/features/auth/server/auth-service";
 import { ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME } from "@/lib/cookies";
 
 const TEST_SECRETS: AuthSecrets = {
@@ -337,5 +337,65 @@ describe("auth route handlers", () => {
       "http://localhost:3000/login?next=%2Fdashboard"
     );
     expect(getRefreshInvalid.cookies.get(REFRESH_COOKIE_NAME)?.value).toBe("");
+  });
+
+  it("preserves cookies on CONCURRENT_REFRESH (409 on POST, safeNext redirect on GET)", async () => {
+    const db = createTestAuthDb();
+    const regRes = await handleRegister(
+      makeJsonRequest("http://localhost:3000/api/auth/register", "POST", {
+        name: "Race User",
+        email: "race@example.com",
+        password: "Password123"
+      }),
+      { db, secrets: TEST_SECRETS }
+    );
+    const refreshVal = regRes.cookies.get(REFRESH_COOKIE_NAME)?.value ?? "";
+
+    const racedDb: AuthDbClient = {
+      ...db,
+      async $transaction(fn) {
+        return db.$transaction((tx) =>
+          fn({
+            ...tx,
+            refreshToken: {
+              ...tx.refreshToken,
+              async updateMany(args) {
+                if (args.where.id && args.where.revokedAt === null) {
+                  return { count: 0 };
+                }
+                return tx.refreshToken.updateMany(args);
+              }
+            }
+          })
+        );
+      }
+    };
+
+    const postRes = await handleRefreshPost(
+      makeJsonRequest(
+        "http://localhost:3000/api/auth/refresh",
+        "POST",
+        undefined,
+        `${REFRESH_COOKIE_NAME}=${refreshVal}`
+      ),
+      { db: racedDb, secrets: TEST_SECRETS }
+    );
+    expect(postRes.status).toBe(409);
+    expect(postRes.cookies.get(ACCESS_COOKIE_NAME)).toBeUndefined();
+    expect(postRes.cookies.get(REFRESH_COOKIE_NAME)).toBeUndefined();
+
+    const getRes = await handleRefreshGet(
+      makeJsonRequest(
+        "http://localhost:3000/api/auth/refresh?next=%2Fdashboard",
+        "GET",
+        undefined,
+        `${REFRESH_COOKIE_NAME}=${refreshVal}`
+      ),
+      { db: racedDb, secrets: TEST_SECRETS }
+    );
+    expect(getRes.status).toBe(307);
+    expect(getRes.headers.get("location")).toBe("http://localhost:3000/dashboard");
+    expect(getRes.cookies.get(ACCESS_COOKIE_NAME)).toBeUndefined();
+    expect(getRes.cookies.get(REFRESH_COOKIE_NAME)).toBeUndefined();
   });
 });

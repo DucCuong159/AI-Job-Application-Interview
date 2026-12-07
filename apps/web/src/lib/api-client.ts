@@ -25,7 +25,7 @@ async function refreshSessionOnce(): Promise<boolean> {
       method: "POST",
       credentials: "include"
     })
-      .then((res) => res.ok)
+      .then((res) => res.ok || res.status === 409)
       .catch(() => false)
       .finally(() => {
         inFlightRefresh = null;

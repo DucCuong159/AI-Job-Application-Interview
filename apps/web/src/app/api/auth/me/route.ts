@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { handleMe } from "@/lib/auth-handlers";
+import { handleMe } from "@/features/auth/server/auth-handlers";
 import { getServerEnv } from "@/lib/env";
 
 export async function GET(request: NextRequest) {

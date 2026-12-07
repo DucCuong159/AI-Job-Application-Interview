@@ -1,9 +1,9 @@
 import { cookies } from "next/headers";
 import type { AuthUserSummary } from "./auth-service";
-import { ACCESS_COOKIE_NAME } from "./cookies";
-import { getServerEnv } from "./env";
-import { verifyAccessToken } from "./jwt";
-import { prisma } from "./prisma";
+import { ACCESS_COOKIE_NAME } from "@/lib/cookies";
+import { getServerEnv } from "@/lib/env";
+import { verifyAccessToken } from "@/lib/jwt";
+import { prisma } from "@/lib/prisma";
 
 export type SessionState =
   | { status: "unauthenticated" }

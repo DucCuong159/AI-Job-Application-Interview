@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { resolveSessionState } from "./auth-session";
-import { signAccessToken } from "./jwt";
+import { signAccessToken } from "@/lib/jwt";
 
 const SECRET = "session_test_access_secret_32_characters_min";
 

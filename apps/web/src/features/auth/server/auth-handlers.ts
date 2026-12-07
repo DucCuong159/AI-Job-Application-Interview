@@ -9,9 +9,9 @@ import {
   type AuthDbClient,
   type AuthSecrets
 } from "./auth-service";
-import { ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME, clearAuthCookies, setAuthCookies } from "./cookies";
-import { verifyAccessToken } from "./jwt";
-import { sanitizeNextPath } from "./proxy-logic";
+import { ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME, clearAuthCookies, setAuthCookies } from "@/lib/cookies";
+import { verifyAccessToken } from "@/lib/jwt";
+import { sanitizeNextPath } from "@/lib/proxy-logic";
 
 export interface AuthHandlerDeps {
   db: AuthDbClient;
@@ -157,7 +157,9 @@ export async function handleRefreshPost(
           { status: error.statusCode }
         )
       );
-      clearAuthCookies(response);
+      if (error.code !== "CONCURRENT_REFRESH") {
+        clearAuthCookies(response);
+      }
       return response;
     }
     throw error;
@@ -186,6 +188,9 @@ export async function handleRefreshGet(
     return response;
   } catch (error: unknown) {
     if (error instanceof AuthError) {
+      if (error.code === "CONCURRENT_REFRESH") {
+        return noStore(NextResponse.redirect(new URL(safeNext, request.url)));
+      }
       const response = noStore(
         NextResponse.redirect(new URL(`/login?next=${encodeURIComponent(safeNext)}`, request.url))
       );
