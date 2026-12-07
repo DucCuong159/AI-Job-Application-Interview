@@ -1,0 +1,114 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["relationJoins"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Industry {
+  MARKETING
+  SALES
+  FINANCE
+  PRODUCT
+  HR
+  OPERATIONS
+  SOFTWARE_ENGINEERING
+  OTHER
+}
+
+enum ApplicationStatus {
+  SCANNED
+  IN_PROGRESS
+  APPLIED
+  INTERVIEWING
+  ARCHIVED
+}
+
+enum JobLanguage {
+  EN
+  VI
+}
+
+model User {
+  id              String           @id @default(cuid())
+  email           String           @unique
+  name            String
+  passwordHash    String
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  refreshTokens   RefreshToken[]
+  cvDocuments     CvDocument[]
+  jobApplications JobApplication[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id           String    @id @default(cuid())
+  tokenHash    String    @unique
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  replacedById String?
+  createdAt    DateTime  @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+model CvDocument {
+  id              String           @id @default(cuid())
+  userId          String
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title           String
+  fileName        String
+  mimeType        String
+  fileSizeBytes   Int
+  contentText     String           @db.Text
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  jobApplications JobApplication[]
+
+  @@index([userId, createdAt])
+  @@map("cv_documents")
+}
+
+model JobApplication {
+  id           String            @id @default(cuid())
+  userId       String
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cvDocumentId String?
+  cvDocument   CvDocument?       @relation(fields: [cvDocumentId], references: [id], onDelete: SetNull)
+  companyName  String
+  jobTitle     String
+  industry     Industry
+  language     JobLanguage       @default(EN)
+  jdText       String            @db.Text
+  status       ApplicationStatus @default(SCANNED)
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  scanResult   ScanResult?
+
+  @@index([userId, status])
+  @@index([cvDocumentId])
+  @@map("job_applications")
+}
+
+model ScanResult {
+  id               String         @id @default(cuid())
+  jobApplicationId String         @unique
+  jobApplication   JobApplication @relation(fields: [jobApplicationId], references: [id], onDelete: Cascade)
+  matchScore       Int
+  keyCompetencies  Json
+  missingKeywords  Json
+  xyzSuggestions   Json
+  summary          String         @db.Text
+  createdAt        DateTime       @default(now())
+
+  @@map("scan_results")
+}

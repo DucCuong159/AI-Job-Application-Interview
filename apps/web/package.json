@@ -9,11 +9,18 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src",
-    "test": "vitest run"
+    "test": "vitest run",
+    "prisma:validate": "prisma validate",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "prisma migrate dev",
+    "prisma:seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
     "@career-os/shared": "workspace:*",
+    "@prisma/client": "6.19.3",
+    "bcryptjs": "^3.0.3",
     "clsx": "^2.1.1",
+    "jose": "^6.2.19",
     "lucide-react": "^1.87.0",
     "next": "16.5.0",
     "react": "19.3.1",
@@ -29,7 +36,9 @@
     "@types/react-dom": "^19.3.0",
     "eslint": "^9.39.0",
     "eslint-config-next": "16.5.0",
+    "prisma": "6.19.3",
     "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.56.0",
     "vitest": "^5.1.2"
