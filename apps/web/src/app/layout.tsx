@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { APP_NAME } from "@career-os/shared";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: APP_NAME,
-  description: "Monorepo starter built with Next.js 16, TypeScript Strict Mode, and Tailwind CSS v4"
+  title: "AI Career & Interview OS — Module 1",
+  description: "Multi-industry CV Vault, CV-JD Diagnostics, and Real-time ATS Power Edit"
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
@@ -15,3 +14,4 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
     </html>
   );
 }
+
