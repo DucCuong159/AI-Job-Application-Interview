@@ -175,7 +175,7 @@ const COMPILED_LEXICON = SKILL_LEXICON.map((entry) => {
   };
 });
 
-function getCanonicalKey(skill: string): string {
+export function getCanonicalKey(skill: string): string {
   const normalized = normalizeForSearch(skill);
   return CANONICAL_BY_ALIAS.get(normalized) ?? normalized;
 }

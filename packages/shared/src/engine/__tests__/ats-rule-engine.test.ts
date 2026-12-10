@@ -82,4 +82,22 @@ describe("createAtsAnalyzer", () => {
       onlyNiceToHave.breakdown.keywordScore
     );
   });
+
+  it("deduplicates target keywords by canonical alias group before scoring", () => {
+    const analyze = createAtsAnalyzer(["React.js", "ReactJS", "Docker"]);
+    const result = analyze("Built production apps with ReactJS.");
+
+    // React.js & ReactJS share one canonical group, so 1/2 canonical skills match (30/60 pts)
+    expect(result.matchedKeywords).toEqual(["React.js"]);
+    expect(result.missingKeywords).toEqual(["Docker"]);
+    expect(result.breakdown.keywordScore).toBe(30);
+  });
+
+  it("awards 0 keyword points when no target keywords are supplied", () => {
+    const analyze = createAtsAnalyzer([]);
+    const emptyResult = analyze("");
+
+    expect(emptyResult.breakdown.keywordScore).toBe(0);
+    expect(emptyResult.score).toBe(0);
+  });
 });

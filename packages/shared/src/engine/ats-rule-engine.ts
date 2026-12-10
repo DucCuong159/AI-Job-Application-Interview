@@ -1,5 +1,5 @@
 import { detectLanguage, type DetectedLanguage } from "./language";
-import { classifySkillPriorities, countSkillOccurrences } from "./skill-normalizer";
+import { classifySkillPriorities, countSkillOccurrences, getCanonicalKey } from "./skill-normalizer";
 import { countWords, escapeRegex, normalizeForSearch } from "./text";
 
 export interface AtsBreakdown {
@@ -122,9 +122,16 @@ export function createAtsAnalyzer(
   keywords: string[],
   jdText?: string
 ): (cvText: string) => AtsAnalysis {
-  const uniqueKeywords = Array.from(
-    new Set(keywords.map((kw) => kw.trim()).filter((kw) => kw.length > 0))
-  );
+  const seenCanonical = new Set<string>();
+  const uniqueKeywords: string[] = [];
+  for (const raw of keywords) {
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    const canonical = getCanonicalKey(trimmed);
+    if (!canonical || seenCanonical.has(canonical)) continue;
+    seenCanonical.add(canonical);
+    uniqueKeywords.push(trimmed);
+  }
   const priorities = jdText
     ? classifySkillPriorities(uniqueKeywords, jdText)
     : null;
@@ -149,7 +156,7 @@ export function createAtsAnalyzer(
     }
 
     const keywordScore =
-      totalWeight === 0 ? 60 : (matchedWeight / totalWeight) * 60;
+      totalWeight === 0 ? 0 : (matchedWeight / totalWeight) * 60;
 
     const quantifiedBulletCount = countQuantifiedBullets(cvText);
     const quantifiedScore = Math.min(quantifiedBulletCount / TARGET_QUANTIFIED_BULLETS, 1) * 25;
