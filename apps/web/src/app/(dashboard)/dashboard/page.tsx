@@ -2,9 +2,17 @@ import { redirect } from "next/navigation";
 import { ShieldCheck } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { LogoutButton } from "@/features/auth";
 import { getSessionState } from "@/features/auth/server/auth-session";
+import { ApplicationList, NewScanModal } from "@/features/scanner";
+import { prismaScannerDb } from "@/features/scanner/server/prisma-scanner-db";
 
 export const dynamic = "force-dynamic";
 
@@ -22,8 +30,8 @@ export default async function DashboardPage() {
           <CardHeader>
             <CardTitle>Session No Longer Active</CardTitle>
             <CardDescription>
-              Your authentication token is valid, but the associated account record could not be
-              found.
+              Your authentication token is valid, but the associated account
+              record could not be found.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -38,33 +46,31 @@ export default async function DashboardPage() {
   }
 
   const { user } = session;
+  const applications = await prismaScannerDb.listApplicationsForUser(user.id);
 
   return (
-    <main className="mx-auto max-w-4xl space-y-6 px-6 py-10">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
+    <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+      <header className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
         <div>
           <Badge variant="secondary" className="mb-2 gap-1.5">
             <ShieldCheck className="h-3.5 w-3.5" />
             Authenticated Session Active
           </Badge>
-          <h1 className="text-2xl font-bold text-slate-900">Welcome, {user.name}</h1>
+          <h1 className="text-2xl font-bold text-slate-900">
+            Welcome, {user.name}
+          </h1>
           <p className="text-sm text-slate-600">{user.email}</p>
         </div>
-        <LogoutButton />
+
+        <div className="flex flex-wrap items-center gap-3">
+          <NewScanModal />
+          <LogoutButton />
+        </div>
       </header>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Stage 1 Foundation Verified</CardTitle>
-          <CardDescription>
-            PostgreSQL 16 + Prisma 6 + Next.js 16 proxy.ts (jose) + Refresh Token rotation active.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="text-sm text-slate-600">
-          Your protected SSR route and HttpOnly cookie session are working. Stage 2 will attach
-          the CV Vault, synchronous CV-JD AI Scanner, and Power Edit Split-Screen here.
-        </CardContent>
-      </Card>
+      <section>
+        <ApplicationList applications={applications} />
+      </section>
     </main>
   );
 }

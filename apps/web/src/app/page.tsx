@@ -1,7 +1,19 @@
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, FileSearch, ShieldCheck, Sparkles } from "lucide-react";
+import {
+  ArrowRight,
+  CheckCircle2,
+  FileSearch,
+  ShieldCheck,
+  Sparkles,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 
 export default function HomePage() {
   return (
@@ -15,8 +27,9 @@ export default function HomePage() {
           Multi-Industry CV Vault &amp; Real-Time ATS Matcher
         </h1>
         <p className="max-w-2xl text-lg text-slate-600">
-          Benchmark your CV against any Job Description across Marketing, Sales, Finance, Product,
-          HR, Operations, and Engineering — then refine bullets in real time with zero latency.
+          Benchmark your CV against any Job Description across Marketing, Sales,
+          Finance, Product, HR, Operations, and Engineering — then refine
+          bullets in real time with zero latency.
         </p>
         <div className="flex flex-wrap gap-3 pt-2">
           <Link
@@ -41,8 +54,8 @@ export default function HomePage() {
             <ShieldCheck className="mb-2 h-5 w-5 text-slate-700" />
             <CardTitle className="text-base">Rotation-Hardened Auth</CardTitle>
             <CardDescription>
-              15m Access JWT + 7d Refresh token rotation stored in HttpOnly cookies with reuse
-              detection.
+              15m Access JWT + 7d Refresh token rotation stored in HttpOnly
+              cookies with reuse detection.
             </CardDescription>
           </CardHeader>
           <CardContent className="text-xs text-slate-500">
@@ -53,10 +66,12 @@ export default function HomePage() {
         <Card>
           <CardHeader>
             <FileSearch className="mb-2 h-5 w-5 text-slate-700" />
-            <CardTitle className="text-base">CV Vault &amp; AI Gap Analysis</CardTitle>
+            <CardTitle className="text-base">
+              CV Vault &amp; AI Gap Analysis
+            </CardTitle>
             <CardDescription>
-              Parse PDF, DOCX, or raw CV text, match JD competencies, and generate Google XYZ
-              rewrites.
+              Parse PDF or raw CV text, match JD competencies, and generate
+              Google XYZ rewrites.
             </CardDescription>
           </CardHeader>
           <CardContent className="text-xs text-slate-500">
@@ -67,9 +82,12 @@ export default function HomePage() {
         <Card>
           <CardHeader>
             <CheckCircle2 className="mb-2 h-5 w-5 text-slate-700" />
-            <CardTitle className="text-base">0ms Power Edit Split-Screen</CardTitle>
+            <CardTitle className="text-base">
+              0ms Power Edit Split-Screen
+            </CardTitle>
             <CardDescription>
-              Live deterministic ATS scoring powered by useDeferredValue for instant responsiveness.
+              Live deterministic ATS scoring powered by useDeferredValue for
+              instant responsiveness.
             </CardDescription>
           </CardHeader>
           <CardContent className="text-xs text-slate-500">
@@ -80,4 +98,3 @@ export default function HomePage() {
     </main>
   );
 }
-
