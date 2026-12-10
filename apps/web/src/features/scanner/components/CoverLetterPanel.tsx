@@ -6,7 +6,6 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
-  FileText,
   Languages,
   Loader2,
   RefreshCw,

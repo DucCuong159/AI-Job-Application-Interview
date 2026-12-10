@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
+  ExternalLink,
   Languages,
   Loader2,
   RefreshCw,
@@ -29,6 +30,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { apiFetch } from "@/lib/api-client";
+import { buildGmailComposeUrl } from "../lib/gmail-compose";
 
 interface EmailGeneratorPanelProps {
   applicationId: string;
@@ -61,6 +63,13 @@ export function EmailGeneratorPanel({
   const activeKey = getKeyForLanguage(language);
   const currentEmail =
     emails[activeKey] ?? (language === "EN" ? emails.application : undefined);
+  const gmailCompose = currentEmail
+    ? buildGmailComposeUrl({
+        to: currentEmail.recipientEmail,
+        subject: currentEmail.subject,
+        body: currentEmail.body,
+      })
+    : null;
 
   function updateField(
     field: keyof Pick<GeneratedEmailEntry, "subject" | "body">,
@@ -298,8 +307,26 @@ export function EmailGeneratorPanel({
                     )}
                     {copied ? "Copied Email" : "Copy Email"}
                   </Button>
+
+                  {gmailCompose ? (
+                    <a
+                      href={gmailCompose.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3 text-xs font-medium text-white transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      Open in Gmail
+                    </a>
+                  ) : null}
                 </div>
               </div>
+
+              {gmailCompose?.isTruncated ? (
+                <p className="text-[11px] text-amber-700">
+                  Email body exceeds Gmail URL limit; use Copy Email for the full text.
+                </p>
+              ) : null}
             </div>
           )}
         </CardContent>
