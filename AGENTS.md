@@ -26,6 +26,9 @@
 - **Prisma & N+1 Prevention:** Enable `previewFeatures = ["relationJoins"]` in `schema.prisma` and use `relationLoadStrategy: "join"` with selective `select` projections on relational queries.
 - **Module 1 Scope (No Credits / No Queue / No Modules 2–4):**
   - Domain-agnostic multi-industry support (Marketing, Sales, Finance, Product, HR, Operations, Software Engineering).
-  - CV ingestion supports `.pdf` (`unpdf`), `.docx` (`mammoth`), and raw text (`5MB` max; reject extracted text `< 100` chars).
-  - Synchronous `POST /api/scans` supports `AI_PROVIDER_MODE=gemini` and `AI_PROVIDER_MODE=mock`.
-  - Power Edit Split-Screen runs the `packages/shared` deterministic ATS Rule Engine client-side using `useDeferredValue`.
+  - CV ingestion supports `.pdf` (`unpdf`) and raw text (`5MB` max; reject extracted text `< 100` chars).
+  - No CV Vault: users upload CV and paste JD directly via `[New CV-JD Scan]`.
+  - Synchronous `POST /api/scans` supports `AI_PROVIDER_MODE=gemini` (using `@google/genai` with `GEMINI_API_KEY` only — never `GOOGLE_GENERATIVE_AI_API_KEY`) and `AI_PROVIDER_MODE=mock`.
+  - Markdown CV Studio (CodeMirror + `@react-pdf/renderer` vector PDF download) runs the `packages/shared` deterministic ATS Rule Engine client-side using `useDeferredValue`, with bilingual EN ↔ VI matching (Job Title, Skills, Google XYZ locked to CV language).
+  - CV Typography & A4 Parity: expose Font (`Roboto`, `Be Vietnam Pro`, `Tinos`), Font Size (`8.5–11.5pt`), and Line Spacing (`1.1–1.8`) via the collapsible compact bar toggled from `ATS theme` (never a backdrop modal blocking live preview); bundle 4 static Vietnamese `.ttf` weights per font in `apps/web/public/fonts/` registered in both `globals.css` and `CvPdfDocument.tsx`; keep `resolveA4Layout()` anchored to `A4_LAYOUT` defaults via relative scaling; persist client preferences in `localStorage` using `useSyncExternalStore` (avoiding `setState` inside `useEffect`).
+  - Application Email Generator supports 2 independent language tabs (`EN` / `VI`) without Follow-up Email, opening Gmail via `buildGmailComposeUrl` (no Gmail MCP or Google Translate MCP).
