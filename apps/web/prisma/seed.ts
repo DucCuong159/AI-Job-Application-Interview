@@ -28,35 +28,29 @@ async function main(): Promise<void> {
     }
   });
 
-  const existingCv = await prisma.cvDocument.findFirst({
-    where: { userId: demoUser.id, title: "Growth Marketing Lead CV v1" },
-    select: { id: true }
-  });
-
-  const sampleCvText = [
-    "MINH TRAN — GROWTH MARKETING MANAGER",
-    "Ho Chi Minh City | minh.tran@example.com",
-    "SUMMARY: 4+ years scaling B2B SaaS and consumer acquisition funnels across APAC.",
-    "EXPERIENCE:",
+  const sampleCvMarkdown = [
+    "# Minh Tran",
+    "[+84 901 234 567](tel:+84901234567) | [minh.tran@example.com](mailto:minh.tran@example.com) | [linkedin.com/in/minh-tran](https://linkedin.com/in/minh-tran) | Ho Chi Minh City",
+    "",
+    "Growth Marketing Manager | Paid Acquisition • Lifecycle CRM • Product-Led Growth",
+    "",
+    "## SUMMARY",
+    "4+ years scaling B2B SaaS and consumer acquisition funnels across APAC with measurable CAC efficiency and full-funnel experiment velocity.",
+    "",
+    "## SKILLS",
+    "**Growth & Acquisition:** Performance Marketing, Paid Acquisition, Lifecycle CRM, CRO, A/B Testing",
+    "**Analytics & Tools:** HubSpot, GA4, SQL",
+    "",
+    "## WORK EXPERIENCE",
+    "**APAC SaaS Ventures** — Growth Marketing Manager | Jan 2023 - Present",
     "- Managed paid acquisition and lifecycle CRM campaigns across Meta, Google Ads, and HubSpot.",
     "- Increased MQL-to-SQL conversion rate by 28% (from 14% to 18%) over 2 quarters by redesigning onboarding email drips and retargeting cohorts.",
     "- Cut Customer Acquisition Cost (CAC) by 22% across a $120K quarterly ad budget through weekly creative A/B testing and attribution modeling.",
     "- Collaborated with Product and Sales teams on GTM launches reaching 45,000+ active trial users.",
-    "SKILLS: Performance Marketing, HubSpot, GA4, Cohort Analysis, SQL, CRO, Lifecycle CRM, A/B Testing"
+    "",
+    "## EDUCATION",
+    "**Ho Chi Minh City University of Economics** — B.A. in Marketing | 2017 - 2021"
   ].join("\n");
-
-  const cv =
-    existingCv ??
-    (await prisma.cvDocument.create({
-      data: {
-        userId: demoUser.id,
-        title: "Growth Marketing Lead CV v1",
-        fileName: "minh-tran-growth-cv.txt",
-        mimeType: "text/plain",
-        fileSizeBytes: Buffer.byteLength(sampleCvText, "utf8"),
-        contentText: sampleCvText
-      }
-    }));
 
   const existingApp = await prisma.jobApplication.findFirst({
     where: {
@@ -71,7 +65,6 @@ async function main(): Promise<void> {
     await prisma.jobApplication.create({
       data: {
         userId: demoUser.id,
-        cvDocumentId: cv.id,
         companyName: "FinFlow APAC",
         jobTitle: "Senior Growth Marketing Manager",
         industry: Industry.MARKETING,
@@ -79,21 +72,38 @@ async function main(): Promise<void> {
         status: ApplicationStatus.SCANNED,
         jdText:
           "We are seeking a Senior Growth Marketing Manager to own paid acquisition, PLG onboarding activation, LTV/CAC optimization, experimentation velocity, and cross-functional GTM with Sales and Product. Experience with HubSpot, GA4, Mixpanel, SQL cohort queries, and B2B SaaS attribution required.",
+        scannedCvText: sampleCvMarkdown,
+        cvTextSnapshot: sampleCvMarkdown,
         scanResult: {
           create: {
             matchScore: 78,
             keyCompetencies: [
-              "Paid Acquisition & CAC Optimization",
-              "Lifecycle CRM & Funnel Conversion",
-              "Cross-functional GTM Execution"
+              "Paid Acquisition",
+              "HubSpot",
+              "GA4",
+              "SQL"
             ],
             missingKeywords: ["Mixpanel", "LTV/CAC", "PLG Activation", "Experimentation Velocity"],
+            jdKeywords: [
+              "Paid Acquisition",
+              "HubSpot",
+              "GA4",
+              "Mixpanel",
+              "LTV/CAC",
+              "PLG Activation",
+              "Experimentation Velocity",
+              "SQL"
+            ],
+            provider: "mock",
             xyzSuggestions: [
               {
+                sectionContext: "APAC SaaS Ventures — Growth Marketing Manager",
                 original:
                   "Managed paid acquisition and lifecycle CRM campaigns across Meta, Google Ads, and HubSpot.",
-                improved:
-                  "Scaled multi-channel B2B paid acquisition and HubSpot lifecycle workflows across Meta and Google Ads, improving LTV/CAC ratio by 26% and driving 45,000+ PLG trial activations."
+                rewritten:
+                  "Scaled multi-channel B2B paid acquisition and HubSpot lifecycle workflows across Meta and Google Ads, improving LTV/CAC ratio by [metric]% and driving 45,000+ trial activations.",
+                reason:
+                  "Follows the Google XYZ formula (Accomplished X as measured by Y by doing Z) and replaces missing numbers with [metric]."
               }
             ],
             summary:

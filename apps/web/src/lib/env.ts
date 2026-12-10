@@ -11,7 +11,8 @@ const envSchema = z
       .min(32, "JWT_REFRESH_SECRET must be at least 32 characters"),
     AI_PROVIDER_MODE: z.enum(["gemini", "mock"]).default("mock"),
     GEMINI_API_KEY: z.string().optional().default(""),
-    GEMINI_MODEL: z.string().trim().min(1).default("gemini-2.5-flash"),
+    GEMINI_MODEL: z.string().trim().min(1).default("gemini-4-hydrogen"),
+    AI_REQUEST_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
     NEXT_PUBLIC_APP_URL: z.string().url().default("http://localhost:3000")
   })
   .superRefine((data, ctx) => {
@@ -23,7 +24,9 @@ const envSchema = z
       });
     }
 
-    if (data.AI_PROVIDER_MODE === "gemini" && data.GEMINI_API_KEY.trim().length === 0) {
+    const hasGeminiKey = data.GEMINI_API_KEY.trim().length > 0;
+
+    if (data.AI_PROVIDER_MODE === "gemini" && !hasGeminiKey) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["GEMINI_API_KEY"],
