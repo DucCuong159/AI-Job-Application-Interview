@@ -1,0 +1,30 @@
+# GitHub Labeler configuration
+# Automatically labels PRs based on the paths of modified files
+
+web:
+  - changed-files:
+      - any-glob-to-any-file: "apps/web/**"
+
+shared:
+  - changed-files:
+      - any-glob-to-any-file: "packages/shared/**"
+
+database:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "apps/web/prisma/**"
+          - "docker-compose.yml"
+
+ci/cd:
+  - changed-files:
+      - any-glob-to-any-file:
+          - ".github/**"
+          - "renovate.json"
+
+documentation:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "README.md"
+          - "AGENTS.md"
+          - "apps/web/AGENTS.md"
+          - "**/*.md"

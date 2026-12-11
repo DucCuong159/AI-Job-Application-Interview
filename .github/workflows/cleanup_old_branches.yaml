@@ -1,0 +1,138 @@
+name: Cleanup Old Branches
+
+on:
+  schedule:
+    # Runs at 02:00 UTC every Sunday (dry-run preview only)
+    - cron: "0 2 * * 0"
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "Delete branches older than X days"
+        required: false
+        default: "30"
+        type: string
+      dry_run:
+        description: "Dry run (preview only, no deletion)"
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    name: Delete Old Branches
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Delete old branches
+        id: cleanup
+        env:
+          DAYS_OLD: ${{ github.event.inputs.days || '30' }}
+          DRY_RUN: ${{ github.event_name == 'schedule' && 'true' || github.event.inputs.dry_run || 'true' }}
+        run: |
+          if ! [[ "$DAYS_OLD" =~ ^[0-9]+$ ]]; then
+            echo "Error: DAYS_OLD must be a non-negative integer"
+            exit 1
+          fi
+
+          current_date=$(date +%s)
+          threshold_date=$((current_date - DAYS_OLD * 24 * 60 * 60))
+          threshold_display=$(date -d "@$threshold_date" '+%Y-%m-%d')
+
+          echo "Threshold: $DAYS_OLD days (before $threshold_display), dry_run=$DRY_RUN"
+
+          git fetch --prune --quiet
+
+          deleted_count=0
+          failed_count=0
+          declare -a branches_to_delete=()
+          declare -a branches_to_keep=()
+
+          PROTECTED_PATTERN='^(HEAD|origin/main)$'
+
+          while IFS= read -r ref; do
+            ref=$(echo "$ref" | xargs)
+            if [[ "$ref" =~ $PROTECTED_PATTERN ]]; then
+              continue
+            fi
+            branch="${ref#origin/}"
+            if [ "$branch" = "$ref" ]; then
+              continue
+            fi
+
+            last_commit_date=$(git log -1 --format=%ct "origin/$branch" 2>/dev/null || echo 0)
+            last_commit_display=$(date -d "@$last_commit_date" '+%Y-%m-%d' 2>/dev/null || echo "unknown")
+
+            if git branch -r --merged origin/main | grep -qx "  origin/$branch"; then
+              merge_status="merged"
+            else
+              merge_status="unmerged"
+            fi
+
+            if [ "$last_commit_date" -lt "$threshold_date" ] && [ "$last_commit_date" -gt 0 ]; then
+              branches_to_delete+=("$branch|$last_commit_display|$merge_status")
+            else
+              branches_to_keep+=("$branch|$last_commit_display|$merge_status")
+            fi
+          done < <(git branch -r)
+
+          if [ "$DRY_RUN" = "false" ]; then
+            for item in "${branches_to_delete[@]}"; do
+              IFS='|' read -r branch _date _status <<< "$item"
+              if git push origin --delete -- "$branch" 2>/dev/null; then
+                deleted_count=$((deleted_count + 1))
+              else
+                failed_count=$((failed_count + 1))
+              fi
+            done
+          fi
+
+          echo "deleted_count=$deleted_count" >> "$GITHUB_OUTPUT"
+          echo "failed_count=$failed_count" >> "$GITHUB_OUTPUT"
+          echo "kept_count=${#branches_to_keep[@]}" >> "$GITHUB_OUTPUT"
+
+          {
+            echo "BRANCHES_TO_DELETE<<EOF"
+            for item in "${branches_to_delete[@]}"; do
+              echo "$item"
+            done
+            echo "EOF"
+          } >> "$GITHUB_ENV"
+
+      - name: Create summary
+        env:
+          DAYS_OLD: ${{ github.event.inputs.days || '30' }}
+          DRY_RUN: ${{ github.event_name == 'schedule' && 'true' || github.event.inputs.dry_run || 'true' }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          {
+            echo "### Branch Cleanup Summary"
+            echo ""
+            if [ "$DRY_RUN" = "true" ]; then
+              echo "**Mode:** DRY RUN (Preview Only)"
+            else
+              echo "**Mode:** LIVE (Branches Deleted)"
+            fi
+            echo "**Threshold:** Branches older than $DAYS_OLD days"
+            echo "**Protected branches:** \`main\`"
+            echo ""
+            if [ -n "${BRANCHES_TO_DELETE:-}" ]; then
+              echo "| Branch | Status | Last Commit | Link |"
+              echo "|--------|--------|-------------|------|"
+              while IFS= read -r item; do
+                if [ -n "$item" ]; then
+                  IFS='|' read -r branch date status <<< "$item"
+                  echo "| \`$branch\` | $status | $date | [View]($REPO_URL/tree/$branch) |"
+                fi
+              done <<< "$BRANCHES_TO_DELETE"
+            else
+              echo "No branches older than $DAYS_OLD days found."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
