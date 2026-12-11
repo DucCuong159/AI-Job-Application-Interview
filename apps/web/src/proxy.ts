@@ -53,7 +53,6 @@ export const config = {
   matcher: [
     "/dashboard/:path*",
     "/scanner/:path*",
-    "/api/cvs/:path*",
     "/api/scans/:path*",
     "/api/auth/me",
     "/login",

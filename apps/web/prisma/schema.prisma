@@ -40,7 +40,6 @@ model User {
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
   refreshTokens   RefreshToken[]
-  cvDocuments     CvDocument[]
   jobApplications JobApplication[]
 
   @@map("users")
@@ -61,41 +60,23 @@ model RefreshToken {
   @@map("refresh_tokens")
 }
 
-model CvDocument {
-  id              String           @id @default(cuid())
-  userId          String
-  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  title           String
-  fileName        String
-  mimeType        String
-  fileSizeBytes   Int
-  contentText     String           @db.Text
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
-  jobApplications JobApplication[]
-
-  @@index([userId, createdAt])
-  @@map("cv_documents")
-}
-
 model JobApplication {
-  id           String            @id @default(cuid())
-  userId       String
-  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  cvDocumentId String?
-  cvDocument   CvDocument?       @relation(fields: [cvDocumentId], references: [id], onDelete: SetNull)
-  companyName  String
-  jobTitle     String
-  industry     Industry
-  language     JobLanguage       @default(EN)
-  jdText       String            @db.Text
-  status       ApplicationStatus @default(SCANNED)
-  createdAt    DateTime          @default(now())
-  updatedAt    DateTime          @updatedAt
-  scanResult   ScanResult?
+  id             String            @id @default(cuid())
+  userId         String
+  user           User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  companyName    String
+  jobTitle       String
+  industry       Industry
+  language       JobLanguage       @default(EN)
+  jdText         String            @db.Text
+  scannedCvText  String            @db.Text
+  cvTextSnapshot String            @db.Text
+  status         ApplicationStatus @default(SCANNED)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  scanResult     ScanResult?
 
   @@index([userId, status])
-  @@index([cvDocumentId])
   @@map("job_applications")
 }
 
@@ -104,11 +85,17 @@ model ScanResult {
   jobApplicationId String         @unique
   jobApplication   JobApplication @relation(fields: [jobApplicationId], references: [id], onDelete: Cascade)
   matchScore       Int
+  jdKeywords       Json           @default("[]")
+  jobTitleAliases  Json           @default("[]")
   keyCompetencies  Json
   missingKeywords  Json
   xyzSuggestions   Json
   summary          String         @db.Text
-  createdAt        DateTime       @default(now())
+  provider              String         @default("mock")
+  generatedEmails       Json?
+  generatedCoverLetters Json?
+  createdAt             DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
 
   @@map("scan_results")
 }

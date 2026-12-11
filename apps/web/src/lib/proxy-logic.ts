@@ -11,7 +11,7 @@ export interface ProxyEvaluationInput {
 }
 
 const PROTECTED_SSR_PREFIXES = ["/dashboard", "/scanner"] as const;
-const PROTECTED_API_PREFIXES = ["/api/cvs", "/api/scans", "/api/auth/me"] as const;
+const PROTECTED_API_PREFIXES = ["/api/scans", "/api/auth/me"] as const;
 const AUTH_GUEST_PATHS = ["/login", "/register"] as const;
 
 function matchesPrefix(pathname: string, prefixes: readonly string[]): boolean {
