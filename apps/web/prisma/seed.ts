@@ -20,10 +20,10 @@ async function main(): Promise<void> {
 
   const demoUser = await prisma.user.upsert({
     where: { email: "demo@careeros.dev" },
-    update: { name: "Minh Tran (Demo Candidate)" },
+    update: { name: "Cuong Pham" },
     create: {
       email: "demo@careeros.dev",
-      name: "Minh Tran (Demo Candidate)",
+      name: "Cuong Pham",
       passwordHash: demoPasswordHash
     }
   });
