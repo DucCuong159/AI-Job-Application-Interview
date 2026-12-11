@@ -1,0 +1,27 @@
+name: "Feature Request"
+description: "Suggest a new feature or enhancement for AI Career & Interview OS"
+title: "feat: [Short summary of the feature]"
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: "Problem or Need"
+      description: "What user pain point or gap does this solve?"
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: "Proposed Solution"
+      description: "Describe the desired behavior and workflow."
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: "Additional Context / Mockups"
+    validations:
+      required: false
