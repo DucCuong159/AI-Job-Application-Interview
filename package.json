@@ -3,6 +3,7 @@
   "private": true,
   "packageManager": "pnpm@12.25.1",
   "scripts": {
+    "prepare": "husky",
     "dev": "pnpm --filter @career-os/web dev",
     "build": "pnpm --filter @career-os/web build",
     "typecheck": "pnpm -r typecheck",
@@ -15,5 +16,10 @@
     "db:migrate": "pnpm --filter @career-os/web prisma:migrate",
     "db:seed": "pnpm --filter @career-os/web prisma:seed",
     "db:studio": "pnpm --filter @career-os/web exec prisma studio"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "husky": "^9.1.7"
   }
 }

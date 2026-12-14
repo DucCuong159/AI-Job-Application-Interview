@@ -1,0 +1,80 @@
+name: CI — Build, Lint & Test
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build, Lint, Typecheck & Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    strategy:
+      matrix:
+        node-version: [24.x]
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/career_os_ci?schema=public
+      JWT_ACCESS_SECRET: ci-access-secret-must-be-at-least-32-characters-long
+      JWT_REFRESH_SECRET: ci-refresh-secret-must-be-at-least-32-characters-long
+      AI_PROVIDER_MODE: mock
+      NEXT_TELEMETRY_DISABLED: "1"
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Validate Prisma schema & generate client
+        run: |
+          pnpm db:validate
+          pnpm db:generate
+
+      - name: Run TypeScript typecheck
+        run: pnpm typecheck
+
+      - name: Run ESLint
+        run: pnpm lint
+
+      - name: Run unit & integration tests
+        run: pnpm test
+
+      - name: Build Next.js application
+        run: pnpm build
+
+      - name: Report Next.js build size
+        if: always()
+        run: |
+          if [ -d "apps/web/.next" ]; then
+            echo "### Next.js Build Size Report" >> "$GITHUB_STEP_SUMMARY"
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "- Total \`.next\` size: \`$(du -sh apps/web/.next | cut -f1)\`" >> "$GITHUB_STEP_SUMMARY"
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "\`\`\`" >> "$GITHUB_STEP_SUMMARY"
+            find apps/web/.next/static -type f -exec du -h {} + 2>/dev/null | sort -hr | head -n 10 >> "$GITHUB_STEP_SUMMARY" || true
+            echo "\`\`\`" >> "$GITHUB_STEP_SUMMARY"
+          fi
