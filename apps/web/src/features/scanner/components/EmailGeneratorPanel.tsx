@@ -30,7 +30,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { apiFetch } from "@/lib/api-client";
+import { useKeyedDebouncedSave } from "@/lib/use-keyed-debounced-save";
 import { buildGmailComposeUrl } from "../lib/gmail-compose";
+
+const EMAIL_LANGUAGES: readonly EmailLanguage[] = ["EN", "VI"];
 
 interface EmailGeneratorPanelProps {
   applicationId: string;
@@ -57,34 +60,44 @@ export function EmailGeneratorPanel({
     initialEmails ?? {},
   );
   const [isGenerating, setIsGenerating] = React.useState(false);
-  const [saveStatusByLang, setSaveStatusByLang] = React.useState<
-    Record<EmailLanguage, "idle" | "saving" | "saved" | "error">
-  >({ EN: "idle", VI: "idle" });
   const [copied, setCopied] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const saveTimersRef = React.useRef<Record<EmailLanguage, number | null>>({
-    EN: null,
-    VI: null,
-  });
   const copyTimerRef = React.useRef<number | null>(null);
-  const saveSeqRef = React.useRef<Record<EmailLanguage, number>>({
-    EN: 0,
-    VI: 0,
-  });
 
   React.useEffect(() => {
-    const timers = saveTimersRef.current;
     return () => {
-      for (const id of Object.values(timers)) {
-        if (id !== null) {
-          window.clearTimeout(id);
-        }
-      }
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);
       }
     };
   }, []);
+
+  const persistEmailDraft = React.useCallback(
+    async (targetLang: EmailLanguage, entry: GeneratedEmailEntry): Promise<boolean> => {
+      const response = await apiFetch(`/api/scans/${applicationId}/email`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          language: targetLang,
+          recipientEmail: entry.recipientEmail,
+          subject: entry.subject,
+          body: entry.body,
+        }),
+      });
+      return response.ok;
+    },
+    [applicationId],
+  );
+
+  const {
+    statusByKey: saveStatusByLang,
+    schedule: scheduleEmailSave,
+    cancel: cancelEmailSave,
+  } = useKeyedDebouncedSave<EmailLanguage, GeneratedEmailEntry>({
+    keys: EMAIL_LANGUAGES,
+    delayMs: 1200,
+    onSave: persistEmailDraft,
+  });
 
   const activeKey = getKeyForLanguage(language);
   const currentEmail =
@@ -98,38 +111,6 @@ export function EmailGeneratorPanel({
       })
     : null;
 
-  function setLangSaveStatus(
-    targetLang: EmailLanguage,
-    status: "idle" | "saving" | "saved" | "error",
-  ) {
-    setSaveStatusByLang((prev) =>
-      prev[targetLang] === status ? prev : { ...prev, [targetLang]: status },
-    );
-  }
-
-  async function persistEmailDraft(targetLang: EmailLanguage, entry: GeneratedEmailEntry) {
-    const seq = ++saveSeqRef.current[targetLang];
-    setLangSaveStatus(targetLang, "saving");
-
-    try {
-      const response = await apiFetch(`/api/scans/${applicationId}/email`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          language: targetLang,
-          recipientEmail: entry.recipientEmail,
-          subject: entry.subject,
-          body: entry.body,
-        }),
-      });
-      if (seq !== saveSeqRef.current[targetLang]) return;
-      setLangSaveStatus(targetLang, response.ok ? "saved" : "error");
-    } catch {
-      if (seq !== saveSeqRef.current[targetLang]) return;
-      setLangSaveStatus(targetLang, "error");
-    }
-  }
-
   function updateField(
     field: keyof Pick<GeneratedEmailEntry, "subject" | "body">,
     value: string,
@@ -139,40 +120,22 @@ export function EmailGeneratorPanel({
       ...currentEmail,
       [field]: value,
     };
-    const targetLang = language;
 
     setEmails((prev) => ({
       ...prev,
       [activeKey]: nextEntry,
     }));
 
-    const existingTimer = saveTimersRef.current[targetLang];
-    if (existingTimer !== null) {
-      window.clearTimeout(existingTimer);
-      saveTimersRef.current[targetLang] = null;
-    }
-
     if (nextEntry.subject.trim().length > 0 && nextEntry.body.trim().length > 0) {
-      setLangSaveStatus(targetLang, "saving");
-      saveTimersRef.current[targetLang] = window.setTimeout(() => {
-        saveTimersRef.current[targetLang] = null;
-        void persistEmailDraft(targetLang, nextEntry);
-      }, 1200);
+      scheduleEmailSave(language, nextEntry);
     } else {
-      saveSeqRef.current[targetLang] += 1;
-      setLangSaveStatus(targetLang, "idle");
+      cancelEmailSave(language, "idle");
     }
   }
 
   async function handleGenerate(targetLang: EmailLanguage = language) {
     if (isGenerating) return;
-    const pendingTimer = saveTimersRef.current[targetLang];
-    if (pendingTimer !== null) {
-      window.clearTimeout(pendingTimer);
-      saveTimersRef.current[targetLang] = null;
-    }
-    saveSeqRef.current[targetLang] += 1;
-    setLangSaveStatus(targetLang, "idle");
+    cancelEmailSave(targetLang, "idle");
     setError(null);
     setIsGenerating(true);
 
