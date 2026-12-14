@@ -6,7 +6,9 @@ import {
   type GeneratedCoverLettersMap,
   type GeneratedEmailEntry,
   type GeneratedEmailsMap,
-  type IndustryType
+  type IndustryType,
+  type UpdateCoverLetterDraftInput,
+  type UpdateEmailDraftInput
 } from "@career-os/shared";
 import type { Industry, JobLanguage } from "@prisma/client";
 import type { GenerateCoverLetterParams } from "./cover-letter-generator";
@@ -85,6 +87,19 @@ export interface ScanService {
     userId: string,
     applicationId: string,
     language?: EmailLanguage
+  ): Promise<{
+    coverLetter: GeneratedCoverLetterEntry;
+    generatedCoverLetters: GeneratedCoverLettersMap;
+  }>;
+  saveEmailDraft(
+    userId: string,
+    applicationId: string,
+    input: UpdateEmailDraftInput
+  ): Promise<{ email: GeneratedEmailEntry; generatedEmails: GeneratedEmailsMap }>;
+  saveCoverLetterDraft(
+    userId: string,
+    applicationId: string,
+    input: UpdateCoverLetterDraftInput
   ): Promise<{
     coverLetter: GeneratedCoverLetterEntry;
     generatedCoverLetters: GeneratedCoverLettersMap;
@@ -382,6 +397,88 @@ export function createScanService(deps: ScanServiceDeps): ScanService {
       );
 
       const key = targetLanguage === "VI" ? "cover_letter_vi" : "cover_letter_en";
+      const updated = await deps.db.transaction((tx) =>
+        tx.mergeGeneratedCoverLetterEntry({
+          applicationId: existing.id,
+          userId,
+          key,
+          entry: coverLetter
+        })
+      );
+
+      return {
+        coverLetter,
+        generatedCoverLetters: updated.scanResult?.generatedCoverLetters ?? {
+          [key]: coverLetter
+        }
+      };
+    },
+
+    async saveEmailDraft(
+      userId: string,
+      applicationId: string,
+      input: UpdateEmailDraftInput
+    ): Promise<{ email: GeneratedEmailEntry; generatedEmails: GeneratedEmailsMap }> {
+      const existing = await deps.db.findApplicationByIdForUser(applicationId, userId);
+      if (!existing || !existing.scanResult) {
+        throw new ScannerServiceError(
+          "Job application not found",
+          404,
+          "APPLICATION_NOT_FOUND"
+        );
+      }
+
+      const key = input.language === "VI" ? "application_vi" : "application_en";
+      const previous =
+        existing.scanResult.generatedEmails?.[key] ??
+        (input.language === "EN" ? existing.scanResult.generatedEmails?.application : undefined);
+
+      const email: GeneratedEmailEntry = {
+        ...(input.recipientEmail ? { recipientEmail: input.recipientEmail } : {}),
+        subject: input.subject,
+        body: input.body,
+        generatedAt: previous?.generatedAt ?? new Date().toISOString()
+      };
+
+      const updated = await deps.db.transaction((tx) =>
+        tx.mergeGeneratedEmailEntry({
+          applicationId: existing.id,
+          userId,
+          key,
+          entry: email
+        })
+      );
+
+      return {
+        email,
+        generatedEmails: updated.scanResult?.generatedEmails ?? { [key]: email }
+      };
+    },
+
+    async saveCoverLetterDraft(
+      userId: string,
+      applicationId: string,
+      input: UpdateCoverLetterDraftInput
+    ): Promise<{
+      coverLetter: GeneratedCoverLetterEntry;
+      generatedCoverLetters: GeneratedCoverLettersMap;
+    }> {
+      const existing = await deps.db.findApplicationByIdForUser(applicationId, userId);
+      if (!existing || !existing.scanResult) {
+        throw new ScannerServiceError(
+          "Job application not found",
+          404,
+          "APPLICATION_NOT_FOUND"
+        );
+      }
+
+      const key = input.language === "VI" ? "cover_letter_vi" : "cover_letter_en";
+      const previous = existing.scanResult.generatedCoverLetters?.[key];
+      const coverLetter: GeneratedCoverLetterEntry = {
+        content: input.content,
+        generatedAt: previous?.generatedAt ?? new Date().toISOString()
+      };
+
       const updated = await deps.db.transaction((tx) =>
         tx.mergeGeneratedCoverLetterEntry({
           applicationId: existing.id,

@@ -10,6 +10,8 @@ import {
   handleGenerateCoverLetter,
   handleGetScan,
   handleRescan,
+  handleUpdateCoverLetterDraft,
+  handleUpdateEmailDraft,
   handleUpdateScanDraft,
   type ScannerHandlerDeps
 } from "@/features/scanner/server/scanner-handlers";
@@ -84,6 +86,33 @@ function createDeps(overrides: Partial<ScannerHandlerDeps> = {}): ScannerHandler
       generatedCoverLetters: {
         cover_letter_en: {
           content: "Dear Acme Corp Hiring Team,\n\nI am excited to apply.\n\nSincerely,\nAlice",
+          generatedAt: "2026-01-01T00:00:00.000Z"
+        }
+      }
+    })),
+    saveEmailDraft: vi.fn(async (_userId, _id, input) => ({
+      email: {
+        ...(input.recipientEmail ? { recipientEmail: input.recipientEmail } : {}),
+        subject: input.subject,
+        body: input.body,
+        generatedAt: "2026-01-01T00:00:00.000Z"
+      },
+      generatedEmails: {
+        application_en: {
+          subject: input.subject,
+          body: input.body,
+          generatedAt: "2026-01-01T00:00:00.000Z"
+        }
+      }
+    })),
+    saveCoverLetterDraft: vi.fn(async (_userId, _id, input) => ({
+      coverLetter: {
+        content: input.content,
+        generatedAt: "2026-01-01T00:00:00.000Z"
+      },
+      generatedCoverLetters: {
+        cover_letter_en: {
+          content: input.content,
           generatedAt: "2026-01-01T00:00:00.000Z"
         }
       }
@@ -447,5 +476,71 @@ describe("scanner-handlers", () => {
       deps
     );
     expect(providerErrRes.status).toBe(502);
+  });
+
+  it("handles PATCH /api/scans/[id]/email and /cover-letter draft auto-save", async () => {
+    const deps = createDeps();
+
+    const emailOk = await handleUpdateEmailDraft(
+      new NextRequest("http://localhost/api/scans/app-1/email", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          language: "EN",
+          subject: "Updated Subject",
+          body: "Updated Body"
+        })
+      }),
+      "app-1",
+      deps
+    );
+    expect(emailOk.status).toBe(200);
+    expect(emailOk.headers.get("Cache-Control")).toBe("no-store");
+    expect(deps.scanService.saveEmailDraft).toHaveBeenCalledWith("user-1", "app-1", {
+      language: "EN",
+      recipientEmail: undefined,
+      subject: "Updated Subject",
+      body: "Updated Body"
+    });
+
+    const emailBad = await handleUpdateEmailDraft(
+      new NextRequest("http://localhost/api/scans/app-1/email", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ language: "EN", subject: "", body: "Body" })
+      }),
+      "app-1",
+      deps
+    );
+    expect(emailBad.status).toBe(400);
+
+    const clOk = await handleUpdateCoverLetterDraft(
+      new NextRequest("http://localhost/api/scans/app-1/cover-letter", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ language: "VI", content: "Updated Cover Letter" })
+      }),
+      "app-1",
+      deps
+    );
+    expect(clOk.status).toBe(200);
+    expect(deps.scanService.saveCoverLetterDraft).toHaveBeenCalledWith("user-1", "app-1", {
+      language: "VI",
+      content: "Updated Cover Letter"
+    });
+
+    vi.mocked(deps.scanService.saveCoverLetterDraft).mockRejectedValueOnce(
+      new ScannerServiceError("Job application not found", 404, "APPLICATION_NOT_FOUND")
+    );
+    const clMissing = await handleUpdateCoverLetterDraft(
+      new NextRequest("http://localhost/api/scans/missing/cover-letter", {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ language: "EN", content: "Updated" })
+      }),
+      "missing",
+      deps
+    );
+    expect(clMissing.status).toBe(404);
   });
 });
