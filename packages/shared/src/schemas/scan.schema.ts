@@ -75,6 +75,20 @@ export const generatedCoverLettersMapSchema = z.object({
 });
 export type GeneratedCoverLettersMap = z.infer<typeof generatedCoverLettersMapSchema>;
 
+export const updateEmailDraftSchema = z.object({
+  language: emailLanguageSchema,
+  recipientEmail: z.string().trim().max(254).optional(),
+  subject: z.string().trim().min(1, "Email subject cannot be empty").max(200),
+  body: z.string().trim().min(1, "Email body cannot be empty").max(4000)
+});
+export type UpdateEmailDraftInput = z.infer<typeof updateEmailDraftSchema>;
+
+export const updateCoverLetterDraftSchema = z.object({
+  language: emailLanguageSchema,
+  content: z.string().trim().min(1, "Cover letter content cannot be empty").max(6000)
+});
+export type UpdateCoverLetterDraftInput = z.infer<typeof updateCoverLetterDraftSchema>;
+
 export const scanResultSchema = z.object({
   matchScore: z.number().int().min(0).max(100),
   matchedKeywords: z.array(z.string()),

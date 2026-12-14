@@ -57,12 +57,39 @@ export function EmailGeneratorPanel({
     initialEmails ?? {},
   );
   const [isGenerating, setIsGenerating] = React.useState(false);
+  const [saveStatusByLang, setSaveStatusByLang] = React.useState<
+    Record<EmailLanguage, "idle" | "saving" | "saved" | "error">
+  >({ EN: "idle", VI: "idle" });
   const [copied, setCopied] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const saveTimersRef = React.useRef<Record<EmailLanguage, number | null>>({
+    EN: null,
+    VI: null,
+  });
+  const copyTimerRef = React.useRef<number | null>(null);
+  const saveSeqRef = React.useRef<Record<EmailLanguage, number>>({
+    EN: 0,
+    VI: 0,
+  });
+
+  React.useEffect(() => {
+    const timers = saveTimersRef.current;
+    return () => {
+      for (const id of Object.values(timers)) {
+        if (id !== null) {
+          window.clearTimeout(id);
+        }
+      }
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   const activeKey = getKeyForLanguage(language);
   const currentEmail =
     emails[activeKey] ?? (language === "EN" ? emails.application : undefined);
+  const saveStatus = saveStatusByLang[language];
   const gmailCompose = currentEmail
     ? buildGmailComposeUrl({
         to: currentEmail.recipientEmail,
@@ -71,26 +98,81 @@ export function EmailGeneratorPanel({
       })
     : null;
 
+  function setLangSaveStatus(
+    targetLang: EmailLanguage,
+    status: "idle" | "saving" | "saved" | "error",
+  ) {
+    setSaveStatusByLang((prev) =>
+      prev[targetLang] === status ? prev : { ...prev, [targetLang]: status },
+    );
+  }
+
+  async function persistEmailDraft(targetLang: EmailLanguage, entry: GeneratedEmailEntry) {
+    const seq = ++saveSeqRef.current[targetLang];
+    setLangSaveStatus(targetLang, "saving");
+
+    try {
+      const response = await apiFetch(`/api/scans/${applicationId}/email`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          language: targetLang,
+          recipientEmail: entry.recipientEmail,
+          subject: entry.subject,
+          body: entry.body,
+        }),
+      });
+      if (seq !== saveSeqRef.current[targetLang]) return;
+      setLangSaveStatus(targetLang, response.ok ? "saved" : "error");
+    } catch {
+      if (seq !== saveSeqRef.current[targetLang]) return;
+      setLangSaveStatus(targetLang, "error");
+    }
+  }
+
   function updateField(
     field: keyof Pick<GeneratedEmailEntry, "subject" | "body">,
     value: string,
   ) {
-    setEmails((prev) => {
-      const existing =
-        prev[activeKey] ?? (language === "EN" ? prev.application : undefined);
-      if (!existing) return prev;
-      return {
-        ...prev,
-        [activeKey]: {
-          ...existing,
-          [field]: value,
-        },
-      };
-    });
+    if (!currentEmail) return;
+    const nextEntry: GeneratedEmailEntry = {
+      ...currentEmail,
+      [field]: value,
+    };
+    const targetLang = language;
+
+    setEmails((prev) => ({
+      ...prev,
+      [activeKey]: nextEntry,
+    }));
+
+    const existingTimer = saveTimersRef.current[targetLang];
+    if (existingTimer !== null) {
+      window.clearTimeout(existingTimer);
+      saveTimersRef.current[targetLang] = null;
+    }
+
+    if (nextEntry.subject.trim().length > 0 && nextEntry.body.trim().length > 0) {
+      setLangSaveStatus(targetLang, "saving");
+      saveTimersRef.current[targetLang] = window.setTimeout(() => {
+        saveTimersRef.current[targetLang] = null;
+        void persistEmailDraft(targetLang, nextEntry);
+      }, 1200);
+    } else {
+      saveSeqRef.current[targetLang] += 1;
+      setLangSaveStatus(targetLang, "idle");
+    }
   }
 
   async function handleGenerate(targetLang: EmailLanguage = language) {
     if (isGenerating) return;
+    const pendingTimer = saveTimersRef.current[targetLang];
+    if (pendingTimer !== null) {
+      window.clearTimeout(pendingTimer);
+      saveTimersRef.current[targetLang] = null;
+    }
+    saveSeqRef.current[targetLang] += 1;
+    setLangSaveStatus(targetLang, "idle");
     setError(null);
     setIsGenerating(true);
 
@@ -142,7 +224,13 @@ export function EmailGeneratorPanel({
     try {
       await navigator.clipboard?.writeText(text);
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopied(false);
+        copyTimerRef.current = null;
+      }, 1800);
     } catch {
       // Clipboard API may be blocked in restricted browser contexts
     }
@@ -165,11 +253,12 @@ export function EmailGeneratorPanel({
                 <Languages className="mx-1.5 h-3.5 w-3.5 text-slate-500" />
                 <button
                   type="button"
+                  disabled={isGenerating}
                   onClick={() => {
                     setLanguage("EN");
                     setError(null);
                   }}
-                  className={`rounded px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                  className={`rounded px-2 py-0.5 text-[11px] font-medium transition-colors disabled:opacity-50 ${
                     language === "EN"
                       ? "bg-white text-slate-900 shadow-xs"
                       : "text-slate-600 hover:text-slate-900"
@@ -179,11 +268,12 @@ export function EmailGeneratorPanel({
                 </button>
                 <button
                   type="button"
+                  disabled={isGenerating}
                   onClick={() => {
                     setLanguage("VI");
                     setError(null);
                   }}
-                  className={`rounded px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                  className={`rounded px-2 py-0.5 text-[11px] font-medium transition-colors disabled:opacity-50 ${
                     language === "VI"
                       ? "bg-white text-slate-900 shadow-xs"
                       : "text-slate-600 hover:text-slate-900"
@@ -265,9 +355,28 @@ export function EmailGeneratorPanel({
               </div>
 
               <div className="space-y-1">
-                <Label htmlFor="email-body" className="text-xs">
-                  Email Body
-                </Label>
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="email-body" className="text-xs">
+                    Email Body
+                  </Label>
+                  {saveStatus !== "idle" ? (
+                    <span
+                      className={`text-[11px] ${
+                        saveStatus === "error"
+                          ? "text-red-600"
+                          : saveStatus === "saved"
+                            ? "text-emerald-600"
+                            : "text-slate-500"
+                      }`}
+                    >
+                      {saveStatus === "saving"
+                        ? "Saving..."
+                        : saveStatus === "saved"
+                          ? "Saved"
+                          : "Save failed"}
+                    </span>
+                  ) : null}
+                </div>
                 <Textarea
                   id="email-body"
                   rows={8}

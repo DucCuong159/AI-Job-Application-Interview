@@ -55,12 +55,29 @@ export function CoverLetterPanel({
   const [coverLetters, setCoverLetters] =
     React.useState<GeneratedCoverLettersMap>(initialCoverLetters ?? {});
   const [isGenerating, setIsGenerating] = React.useState(false);
+  const [saveStatusByLang, setSaveStatusByLang] = React.useState<
+    Record<EmailLanguage, "idle" | "saving" | "saved" | "error">
+  >({ EN: "idle", VI: "idle" });
   const [copied, setCopied] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const saveTimersRef = React.useRef<Record<EmailLanguage, number | null>>({
+    EN: null,
+    VI: null,
+  });
   const copyTimerRef = React.useRef<number | null>(null);
+  const saveSeqRef = React.useRef<Record<EmailLanguage, number>>({
+    EN: 0,
+    VI: 0,
+  });
 
   React.useEffect(() => {
+    const timers = saveTimersRef.current;
     return () => {
+      for (const id of Object.values(timers)) {
+        if (id !== null) {
+          window.clearTimeout(id);
+        }
+      }
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);
       }
@@ -69,27 +86,85 @@ export function CoverLetterPanel({
 
   const activeKey = getKeyForLanguage(language);
   const currentCoverLetter = coverLetters[activeKey];
+  const saveStatus = saveStatusByLang[language];
   const wordCount = currentCoverLetter
     ? countWords(currentCoverLetter.content)
     : 0;
   const charCount = currentCoverLetter ? currentCoverLetter.content.length : 0;
 
+  function setLangSaveStatus(
+    targetLang: EmailLanguage,
+    status: "idle" | "saving" | "saved" | "error",
+  ) {
+    setSaveStatusByLang((prev) =>
+      prev[targetLang] === status ? prev : { ...prev, [targetLang]: status },
+    );
+  }
+
+  async function persistCoverLetterDraft(
+    targetLang: EmailLanguage,
+    entry: GeneratedCoverLetterEntry,
+  ) {
+    const seq = ++saveSeqRef.current[targetLang];
+    setLangSaveStatus(targetLang, "saving");
+
+    try {
+      const response = await apiFetch(`/api/scans/${applicationId}/cover-letter`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          language: targetLang,
+          content: entry.content,
+        }),
+      });
+      if (seq !== saveSeqRef.current[targetLang]) return;
+      setLangSaveStatus(targetLang, response.ok ? "saved" : "error");
+    } catch {
+      if (seq !== saveSeqRef.current[targetLang]) return;
+      setLangSaveStatus(targetLang, "error");
+    }
+  }
+
   function updateContent(value: string) {
-    setCoverLetters((prev) => {
-      const existing = prev[activeKey];
-      if (!existing) return prev;
-      return {
-        ...prev,
-        [activeKey]: {
-          ...existing,
-          content: value,
-        },
-      };
-    });
+    if (!currentCoverLetter) return;
+    const nextEntry: GeneratedCoverLetterEntry = {
+      ...currentCoverLetter,
+      content: value,
+    };
+    const targetLang = language;
+
+    setCoverLetters((prev) => ({
+      ...prev,
+      [activeKey]: nextEntry,
+    }));
+
+    const existingTimer = saveTimersRef.current[targetLang];
+    if (existingTimer !== null) {
+      window.clearTimeout(existingTimer);
+      saveTimersRef.current[targetLang] = null;
+    }
+
+    if (nextEntry.content.trim().length > 0) {
+      setLangSaveStatus(targetLang, "saving");
+      saveTimersRef.current[targetLang] = window.setTimeout(() => {
+        saveTimersRef.current[targetLang] = null;
+        void persistCoverLetterDraft(targetLang, nextEntry);
+      }, 1200);
+    } else {
+      saveSeqRef.current[targetLang] += 1;
+      setLangSaveStatus(targetLang, "idle");
+    }
   }
 
   async function handleGenerate(targetLang: EmailLanguage = language) {
     if (isGenerating) return;
+    const pendingTimer = saveTimersRef.current[targetLang];
+    if (pendingTimer !== null) {
+      window.clearTimeout(pendingTimer);
+      saveTimersRef.current[targetLang] = null;
+    }
+    saveSeqRef.current[targetLang] += 1;
+    setLangSaveStatus(targetLang, "idle");
     setError(null);
     setIsGenerating(true);
 
@@ -281,6 +356,24 @@ export function CoverLetterPanel({
                   <span className="text-[11px] text-slate-500">
                     {wordCount} words • {charCount.toLocaleString("en-US")}{" "}
                     characters
+                    {saveStatus !== "idle" ? (
+                      <span
+                        className={`ml-2 ${
+                          saveStatus === "error"
+                            ? "text-red-600"
+                            : saveStatus === "saved"
+                              ? "text-emerald-600"
+                              : "text-slate-500"
+                        }`}
+                      >
+                        •{" "}
+                        {saveStatus === "saving"
+                          ? "Saving..."
+                          : saveStatus === "saved"
+                            ? "Saved"
+                            : "Save failed"}
+                      </span>
+                    ) : null}
                   </span>
                 </div>
                 <Textarea

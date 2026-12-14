@@ -8,8 +8,9 @@ import {
   createScanSchema,
   generateCoverLetterSchema,
   generateEmailSchema,
+  updateCoverLetterDraftSchema,
+  updateEmailDraftSchema,
   updateScanDraftSchema,
-  type EmailLanguage,
   type IndustryType,
 } from "@career-os/shared";
 import {
@@ -362,19 +363,19 @@ export async function handleDeleteScan(
   }
 }
 
-async function handleOutreachGenerationRequest<TResult>(
+async function handleOutreachJsonRequest<TData, TResult>(
   request: NextRequest,
   deps: ScannerHandlerDeps,
   schema: {
     safeParse: (
       data: unknown,
     ) =>
-      | { success: true; data: { language?: EmailLanguage } }
+      | { success: true; data: TData }
       | { success: false; error: { issues: Array<{ message?: string }> } };
   },
   invalidMessage: string,
-  failureMessage: string,
-  run: (userId: string, language?: EmailLanguage) => Promise<TResult>,
+  unexpectedFailure: { code: string; message: string; status: number } | null,
+  run: (userId: string, data: TData) => Promise<TResult>,
 ): Promise<NextResponse> {
   try {
     const { userId } = await authenticateRequest(request, deps);
@@ -397,12 +398,19 @@ async function handleOutreachGenerationRequest<TResult>(
     }
 
     try {
-      const result = await run(userId, validated.data.language);
+      const result = await run(userId, validated.data);
       return noStore(NextResponse.json(result, { status: 200 }));
     } catch (error: unknown) {
       const mapped = mapKnownError(error);
       if (mapped) return mapped;
-      return errorResponse(502, "AI_PROVIDER_ERROR", failureMessage);
+      if (unexpectedFailure) {
+        return errorResponse(
+          unexpectedFailure.status,
+          unexpectedFailure.code,
+          unexpectedFailure.message,
+        );
+      }
+      throw error;
     }
   } catch (error: unknown) {
     const mapped = mapKnownError(error);
@@ -416,14 +424,18 @@ export async function handleGenerateEmail(
   applicationId: string,
   deps: ScannerHandlerDeps,
 ): Promise<NextResponse> {
-  return handleOutreachGenerationRequest(
+  return handleOutreachJsonRequest(
     request,
     deps,
     generateEmailSchema,
     "Invalid email generation request",
-    "AI email generator failed. Please try again.",
-    (userId, language) =>
-      deps.scanService.generateEmail(userId, applicationId, language),
+    {
+      status: 502,
+      code: "AI_PROVIDER_ERROR",
+      message: "AI email generator failed. Please try again.",
+    },
+    (userId, data) =>
+      deps.scanService.generateEmail(userId, applicationId, data.language),
   );
 }
 
@@ -432,13 +444,59 @@ export async function handleGenerateCoverLetter(
   applicationId: string,
   deps: ScannerHandlerDeps,
 ): Promise<NextResponse> {
-  return handleOutreachGenerationRequest(
+  return handleOutreachJsonRequest(
     request,
     deps,
     generateCoverLetterSchema,
     "Invalid cover letter generation request",
-    "AI cover letter generator failed. Please try again.",
-    (userId, language) =>
-      deps.scanService.generateCoverLetter(userId, applicationId, language),
+    {
+      status: 502,
+      code: "AI_PROVIDER_ERROR",
+      message: "AI cover letter generator failed. Please try again.",
+    },
+    (userId, data) =>
+      deps.scanService.generateCoverLetter(userId, applicationId, data.language),
+  );
+}
+
+export async function handleUpdateEmailDraft(
+  request: NextRequest,
+  applicationId: string,
+  deps: ScannerHandlerDeps,
+): Promise<NextResponse> {
+  return handleOutreachJsonRequest(
+    request,
+    deps,
+    updateEmailDraftSchema,
+    "Invalid email draft input",
+    null,
+    (userId, data) =>
+      deps.scanService.saveEmailDraft(userId, applicationId, {
+        ...data,
+        recipientEmail: data.recipientEmail
+          ? stripNullBytes(data.recipientEmail)
+          : undefined,
+        subject: stripNullBytes(data.subject),
+        body: stripNullBytes(data.body),
+      }),
+  );
+}
+
+export async function handleUpdateCoverLetterDraft(
+  request: NextRequest,
+  applicationId: string,
+  deps: ScannerHandlerDeps,
+): Promise<NextResponse> {
+  return handleOutreachJsonRequest(
+    request,
+    deps,
+    updateCoverLetterDraftSchema,
+    "Invalid cover letter draft input",
+    null,
+    (userId, data) =>
+      deps.scanService.saveCoverLetterDraft(userId, applicationId, {
+        ...data,
+        content: stripNullBytes(data.content),
+      }),
   );
 }

@@ -491,4 +491,49 @@ describe("Scanner Services (Direct Scan + Draft Auto-Save)", () => {
       scanService.generateCoverLetter("other-user", created.id, "EN")
     ).rejects.toMatchObject({ statusCode: 404, code: "APPLICATION_NOT_FOUND" });
   });
+
+  it("auto-saves manual email and cover letter draft edits per language without overwriting other tabs", async () => {
+    const { db } = createFakeScannerDb();
+    const scanService = createScanService({
+      db,
+      analyzer: createStubAnalyzer(),
+      rateLimiter: createInMemoryRateLimiter({ maxRequests: 20, windowMs: 3600_000 })
+    });
+
+    const created = await scanService.createScan("user-1", {
+      cvText: "Senior Engineer experienced with TypeScript and Next.js enterprise platforms.",
+      jdText: "Looking for Senior Engineer at Fox AI.",
+      companyName: "Fox AI",
+      jobTitle: "Frontend Developer"
+    });
+
+    const enSaved = await scanService.saveEmailDraft("user-1", created.id, {
+      language: "EN",
+      subject: "Edited Subject EN",
+      body: "Edited Body EN"
+    });
+    expect(enSaved.email.subject).toBe("Edited Subject EN");
+    expect(enSaved.generatedEmails.application_en?.body).toBe("Edited Body EN");
+
+    const viSaved = await scanService.saveEmailDraft("user-1", created.id, {
+      language: "VI",
+      subject: "Tiêu đề VI",
+      body: "Nội dung VI"
+    });
+    expect(viSaved.generatedEmails.application_en?.body).toBe("Edited Body EN");
+    expect(viSaved.generatedEmails.application_vi?.body).toBe("Nội dung VI");
+
+    const clEnSaved = await scanService.saveCoverLetterDraft("user-1", created.id, {
+      language: "EN",
+      content: "Edited Cover Letter EN"
+    });
+    expect(clEnSaved.coverLetter.content).toBe("Edited Cover Letter EN");
+
+    await expect(
+      scanService.saveCoverLetterDraft("other-user", created.id, {
+        language: "EN",
+        content: "Unauthorized"
+      })
+    ).rejects.toMatchObject({ statusCode: 404, code: "APPLICATION_NOT_FOUND" });
+  });
 });

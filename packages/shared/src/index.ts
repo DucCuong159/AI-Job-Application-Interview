@@ -49,6 +49,8 @@ export {
   generatedEmailEntrySchema,
   generatedEmailsMapSchema,
   scanResultSchema,
+  updateCoverLetterDraftSchema,
+  updateEmailDraftSchema,
   updateScanDraftSchema,
   type CreateScanInput,
   type EmailLanguage,
@@ -59,6 +61,8 @@ export {
   type GeneratedEmailEntry,
   type GeneratedEmailsMap,
   type ScanResult,
+  type UpdateCoverLetterDraftInput,
+  type UpdateEmailDraftInput,
   type UpdateScanDraftInput,
 } from "./schemas/scan.schema";
 export {
