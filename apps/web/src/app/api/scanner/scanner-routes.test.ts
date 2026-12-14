@@ -218,13 +218,99 @@ describe("scanner-handlers", () => {
     expect(multipartRes.headers.get("Cache-Control")).toBe("no-store");
   });
 
+  it("supports JD PDF upload with both CV PDF and pasted CV text, and validates missing/oversized JD", async () => {
+    const parseCvMock = vi.fn(async (input) => {
+      if ("buffer" in input) {
+        return {
+          text:
+            input.fileName === "jd.pdf"
+              ? "Job Description PDF content for Senior TypeScript Engineer with React, Next.js, Docker, and PostgreSQL production experience."
+              : "Candidate CV PDF content with ReactJS, TypeScript, Node.js, and PostgreSQL enterprise frontend leadership experience.",
+          sourceType: "pdf" as const
+        };
+      }
+      return { text: input.rawText, sourceType: "text" as const };
+    });
+    const deps = createDeps({ parseCv: parseCvMock });
+
+    // 1. CV PDF + JD PDF
+    const dualPdfForm = new FormData();
+    dualPdfForm.append(
+      "file",
+      new File([new Uint8Array([1, 2, 3])], "cv.pdf", { type: "application/pdf" })
+    );
+    dualPdfForm.append(
+      "jdFile",
+      new File([new Uint8Array([4, 5, 6])], "jd.pdf", { type: "application/pdf" })
+    );
+    const dualPdfRes = await handleCreateScan(
+      new NextRequest("http://localhost/api/scans", { method: "POST", body: dualPdfForm }),
+      deps
+    );
+    expect(dualPdfRes.status).toBe(201);
+    expect(deps.scanService.createScan).toHaveBeenLastCalledWith(
+      "user-1",
+      expect.objectContaining({
+        cvText: expect.stringContaining("Candidate CV PDF"),
+        jdText: expect.stringContaining("Job Description PDF")
+      })
+    );
+
+    // 2. Pasted CV Text + JD PDF
+    const textPlusPdfForm = new FormData();
+    textPlusPdfForm.append("cvText", "C".repeat(120));
+    textPlusPdfForm.append(
+      "jdFile",
+      new File([new Uint8Array([4, 5, 6])], "jd.pdf", { type: "application/pdf" })
+    );
+    const textPlusPdfRes = await handleCreateScan(
+      new NextRequest("http://localhost/api/scans", { method: "POST", body: textPlusPdfForm }),
+      deps
+    );
+    expect(textPlusPdfRes.status).toBe(201);
+
+    // 3. Missing both jdFile and jdText -> 400 VALIDATION_ERROR
+    const missingJdForm = new FormData();
+    missingJdForm.append(
+      "file",
+      new File([new Uint8Array([1, 2, 3])], "cv.pdf", { type: "application/pdf" })
+    );
+    const missingJdRes = await handleCreateScan(
+      new NextRequest("http://localhost/api/scans", { method: "POST", body: missingJdForm }),
+      deps
+    );
+    expect(missingJdRes.status).toBe(400);
+
+    // 4. JD PDF extracted text exceeding JD_MAX_CHARS -> 400 VALIDATION_ERROR
+    const oversizedDeps = createDeps({
+      parseCv: vi.fn(async (input) => ({
+        text: "buffer" in input && input.fileName === "huge-jd.pdf" ? "J".repeat(20_005) : "C".repeat(120),
+        sourceType: "pdf" as const
+      }))
+    });
+    const oversizedForm = new FormData();
+    oversizedForm.append(
+      "file",
+      new File([new Uint8Array([1])], "cv.pdf", { type: "application/pdf" })
+    );
+    oversizedForm.append(
+      "jdFile",
+      new File([new Uint8Array([2])], "huge-jd.pdf", { type: "application/pdf" })
+    );
+    const oversizedRes = await handleCreateScan(
+      new NextRequest("http://localhost/api/scans", { method: "POST", body: oversizedForm }),
+      oversizedDeps
+    );
+    expect(oversizedRes.status).toBe(400);
+  });
+
   it("maps CvParseError 413, 415, 422 and Content-Length 413 early guard on multipart POST /api/scans", async () => {
     const parseCvMock = vi.fn();
     const earlyReq = new NextRequest("http://localhost/api/scans", {
       method: "POST",
       headers: {
         "content-type": "multipart/form-data; boundary=----test",
-        "content-length": String(5 * 1024 * 1024 + 262_145)
+        "content-length": String(5 * 1024 * 1024 * 2 + 524_289)
       },
       body: "unused"
     });

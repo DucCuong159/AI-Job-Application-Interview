@@ -35,18 +35,19 @@ export interface ScannerHandlerDeps {
   parseCv?: (input: CvParseInput) => Promise<CvParseResult>;
 }
 
+const jdTextSchema = z
+  .string()
+  .trim()
+  .min(
+    JD_MIN_CHARS,
+    `Job description must be at least ${JD_MIN_CHARS} characters`,
+  )
+  .max(
+    JD_MAX_CHARS,
+    `Job description must not exceed ${JD_MAX_CHARS} characters`,
+  );
+
 const multipartScanMetaSchema = z.object({
-  jdText: z
-    .string()
-    .trim()
-    .min(
-      JD_MIN_CHARS,
-      `Job description must be at least ${JD_MIN_CHARS} characters`,
-    )
-    .max(
-      JD_MAX_CHARS,
-      `Job description must not exceed ${JD_MAX_CHARS} characters`,
-    ),
   companyName: z
     .string()
     .trim()
@@ -114,6 +115,22 @@ function optionalFormString(
   return clean.length > 0 ? clean : undefined;
 }
 
+async function parseUploadedPdfFile(
+  fileEntry: File,
+  fallbackName: string,
+  parseFn: (input: CvParseInput) => Promise<CvParseResult>,
+): Promise<string> {
+  const cleanFileName = stripNullBytes(fileEntry.name).trim() || fallbackName;
+  const arrayBuffer = await fileEntry.arrayBuffer();
+  const buffer = Buffer.from(arrayBuffer);
+  const parsed = await parseFn({
+    buffer,
+    fileName: cleanFileName,
+    mimeType: fileEntry.type,
+  });
+  return stripNullBytes(parsed.text);
+}
+
 export async function handleCreateScan(
   request: NextRequest,
   deps: ScannerHandlerDeps,
@@ -137,31 +154,18 @@ export async function handleCreateScan(
         const contentLength = Number(contentLengthHeader);
         if (
           Number.isFinite(contentLength) &&
-          contentLength > CV_MAX_FILE_BYTES + 262_144
+          contentLength > CV_MAX_FILE_BYTES * 2 + 524_288
         ) {
           return errorResponse(
             413,
             "FILE_TOO_LARGE",
-            "Uploaded payload exceeds the 5MB limit",
+            "Uploaded payload exceeds the 10MB combined limit",
           );
         }
       }
 
       const formData = await request.formData();
-      const fileEntry = formData.get("file");
-      if (!(fileEntry instanceof File)) {
-        return errorResponse(
-          400,
-          "MISSING_FILE",
-          "A PDF CV file (.pdf) is required",
-        );
-      }
-
       const metaValidation = multipartScanMetaSchema.safeParse({
-        jdText:
-          typeof formData.get("jdText") === "string"
-            ? formData.get("jdText")
-            : "",
         companyName: optionalFormString(formData.get("companyName")),
         jobTitle: optionalFormString(formData.get("jobTitle")),
         industry: optionalFormString(formData.get("industry")),
@@ -174,20 +178,67 @@ export async function handleCreateScan(
         );
       }
 
-      const cleanFileName =
-        stripNullBytes(fileEntry.name).trim() || "cv-upload";
-      const arrayBuffer = await fileEntry.arrayBuffer();
-      const buffer = Buffer.from(arrayBuffer);
+      const fileEntry = formData.get("file");
+      const cvTextEntry = formData.get("cvText");
+      let resolvedCvText: string;
 
-      const parsed = await parseFn({
-        buffer,
-        fileName: cleanFileName,
-        mimeType: fileEntry.type,
-      });
+      if (fileEntry instanceof File) {
+        resolvedCvText = await parseUploadedPdfFile(
+          fileEntry,
+          "cv-upload.pdf",
+          parseFn,
+        );
+      } else if (typeof cvTextEntry === "string" && cvTextEntry.trim().length > 0) {
+        const cvValidation = updateScanDraftSchema.safeParse({ cvText: cvTextEntry });
+        if (!cvValidation.success) {
+          return errorResponse(
+            400,
+            "VALIDATION_ERROR",
+            cvValidation.error.issues[0]?.message ?? "Invalid CV text input",
+          );
+        }
+        const parsedCv = await parseFn({ rawText: cvValidation.data.cvText });
+        resolvedCvText = stripNullBytes(parsedCv.text);
+      } else {
+        return errorResponse(
+          400,
+          "MISSING_FILE",
+          "A PDF CV file (.pdf) or CV text is required",
+        );
+      }
+
+      const jdFileEntry = formData.get("jdFile");
+      const jdTextEntry = formData.get("jdText");
+      let rawJdText: string;
+
+      if (jdFileEntry instanceof File) {
+        rawJdText = await parseUploadedPdfFile(
+          jdFileEntry,
+          "jd-upload.pdf",
+          parseFn,
+        );
+      } else if (typeof jdTextEntry === "string" && jdTextEntry.trim().length > 0) {
+        rawJdText = stripNullBytes(jdTextEntry);
+      } else {
+        return errorResponse(
+          400,
+          "VALIDATION_ERROR",
+          "A Job Description text or PDF (.pdf) file is required",
+        );
+      }
+
+      const jdValidation = jdTextSchema.safeParse(rawJdText);
+      if (!jdValidation.success) {
+        return errorResponse(
+          400,
+          "VALIDATION_ERROR",
+          jdValidation.error.issues[0]?.message ?? "Invalid Job Description input",
+        );
+      }
 
       scanInput = {
-        cvText: stripNullBytes(parsed.text),
-        jdText: metaValidation.data.jdText,
+        cvText: resolvedCvText,
+        jdText: jdValidation.data,
         companyName: metaValidation.data.companyName,
         jobTitle: metaValidation.data.jobTitle,
         industry: metaValidation.data.industry,
