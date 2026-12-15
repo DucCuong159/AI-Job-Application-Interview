@@ -4,13 +4,12 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Briefcase, Trash2 } from "lucide-react";
-import { INDUSTRY_LABELS, type IndustryType } from "@career-os/shared";
+import { INDUSTRY_LABELS, type ApplicationListItem, type IndustryType } from "@career-os/shared";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { apiFetch } from "@/lib/api-client";
-import type { ApplicationListItem } from "@/features/scanner/server/scanner-db";
 
 interface ApplicationListProps {
   applications: ApplicationListItem[];

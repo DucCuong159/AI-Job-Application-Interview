@@ -36,10 +36,12 @@ export {
 export {
   loginSchema,
   registerSchema,
+  type AuthUserSummary,
   type LoginInput,
   type RegisterInput,
 } from "./schemas/auth.schema";
 export {
+  APPLICATION_STATUSES,
   createScanSchema,
   emailLanguageSchema,
   generateCoverLetterSchema,
@@ -52,6 +54,8 @@ export {
   updateCoverLetterDraftSchema,
   updateEmailDraftSchema,
   updateScanDraftSchema,
+  type ApplicationListItem,
+  type ApplicationStatusType,
   type CreateScanInput,
   type EmailLanguage,
   type GenerateCoverLetterInput,
@@ -60,10 +64,14 @@ export {
   type GeneratedCoverLettersMap,
   type GeneratedEmailEntry,
   type GeneratedEmailsMap,
+  type JobApplicationWithScan,
+  type JobLanguageType,
   type ScanResult,
+  type ScanResultRecord,
   type UpdateCoverLetterDraftInput,
   type UpdateEmailDraftInput,
   type UpdateScanDraftInput,
+  type XyzSuggestion,
 } from "./schemas/scan.schema";
 export {
   countWords,

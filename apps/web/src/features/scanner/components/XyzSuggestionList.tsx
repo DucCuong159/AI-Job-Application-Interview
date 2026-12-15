@@ -4,8 +4,8 @@ import * as React from "react";
 import { ArrowRight, Check, ChevronDown, ChevronUp, Copy } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import type { XyzSuggestion } from "@career-os/shared";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import type { XyzSuggestion } from "@/features/scanner/server/scanner-analyzer";
 
 interface XyzSuggestionListProps {
   suggestions: XyzSuggestion[];

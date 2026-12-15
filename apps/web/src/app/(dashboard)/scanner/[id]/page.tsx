@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import type { JobApplicationWithScan } from "@career-os/shared";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getSessionState } from "@/features/auth/server/auth-session";
 import { PowerEditWorkspace } from "@/features/scanner";
-import { prismaScannerDb } from "@/features/scanner/server/prisma-scanner-db";
+import { serverApiFetch } from "@/lib/server-api";
 
 export const dynamic = "force-dynamic";
 
@@ -22,14 +23,24 @@ export default async function ScannerDetailPage({
   }
 
   const { id } = await params;
-  const application = await prismaScannerDb.findApplicationByIdForUser(
-    id,
-    session.user.id,
+  const scanResponse = await serverApiFetch<{ application: JobApplicationWithScan }>(
+    `/api/scans/${encodeURIComponent(id)}`
   );
 
-  if (!application || !application.scanResult) {
+  if (scanResponse.status === 401) {
+    redirect("/login");
+  }
+  if (scanResponse.status === 404) {
     notFound();
   }
+  if (!scanResponse.ok || !scanResponse.data?.application?.scanResult) {
+    if (scanResponse.ok && !scanResponse.data?.application?.scanResult) {
+      notFound();
+    }
+    throw new Error(`Failed to load scan detail (${scanResponse.status})`);
+  }
+  const application = scanResponse.data.application;
+  const scanResult = application.scanResult!;
 
   return (
     <main className="mx-auto w-full max-w-[1680px] space-y-5 px-4 py-6 sm:px-6 lg:px-8">
@@ -50,14 +61,14 @@ export default async function ScannerDetailPage({
         jdText={application.jdText}
         scannedCvText={application.scannedCvText}
         initialCvText={application.cvTextSnapshot}
-        aiScore={application.scanResult.matchScore}
-        provider={application.scanResult.provider}
-        jdKeywords={application.scanResult.jdKeywords}
-        jobTitleAliases={application.scanResult.jobTitleAliases}
-        summary={application.scanResult.summary}
-        xyzSuggestions={application.scanResult.xyzSuggestions}
-        generatedEmails={application.scanResult.generatedEmails}
-        generatedCoverLetters={application.scanResult.generatedCoverLetters}
+        aiScore={scanResult.matchScore}
+        provider={scanResult.provider}
+        jdKeywords={scanResult.jdKeywords}
+        jobTitleAliases={scanResult.jobTitleAliases}
+        summary={scanResult.summary}
+        xyzSuggestions={scanResult.xyzSuggestions}
+        generatedEmails={scanResult.generatedEmails}
+        generatedCoverLetters={scanResult.generatedCoverLetters}
       />
     </main>
   );

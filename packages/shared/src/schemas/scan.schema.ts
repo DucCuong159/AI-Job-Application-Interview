@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { INDUSTRIES } from "../constants/industries";
+import { INDUSTRIES, type IndustryType } from "../constants/industries";
 import {
   CV_MAX_TEXT_CHARS,
   CV_MIN_TEXT_CHARS,
@@ -98,3 +98,72 @@ export const scanResultSchema = z.object({
 });
 
 export type ScanResult = z.infer<typeof scanResultSchema>;
+
+export const APPLICATION_STATUSES = [
+  "SCANNED",
+  "IN_PROGRESS",
+  "APPLIED",
+  "INTERVIEWING",
+  "ARCHIVED"
+] as const;
+export type ApplicationStatusType = (typeof APPLICATION_STATUSES)[number];
+
+export type JobLanguageType = EmailLanguage;
+
+export type XyzSuggestion = {
+  sectionContext?: string | null;
+  original: string;
+  rewritten: string;
+  reason: string;
+};
+
+export interface ScanResultRecord {
+  id: string;
+  jobApplicationId: string;
+  matchScore: number;
+  jdKeywords: string[];
+  jobTitleAliases: string[];
+  keyCompetencies: string[];
+  missingKeywords: string[];
+  xyzSuggestions: XyzSuggestion[];
+  summary: string;
+  provider: string;
+  generatedEmails: GeneratedEmailsMap | null;
+  generatedCoverLetters: GeneratedCoverLettersMap | null;
+  createdAt: string | Date;
+  updatedAt: string | Date;
+}
+
+export interface JobApplicationWithScan {
+  id: string;
+  userId: string;
+  companyName: string;
+  jobTitle: string;
+  industry: IndustryType;
+  language: JobLanguageType;
+  jdText: string;
+  scannedCvText: string;
+  cvTextSnapshot: string;
+  status: ApplicationStatusType;
+  createdAt: string | Date;
+  updatedAt: string | Date;
+  scanResult: ScanResultRecord | null;
+}
+
+export interface ApplicationListItem {
+  id: string;
+  companyName: string;
+  jobTitle: string;
+  industry: IndustryType;
+  language: JobLanguageType;
+  jdPreview: string;
+  isEdited: boolean;
+  status: ApplicationStatusType;
+  createdAt: string | Date;
+  updatedAt: string | Date;
+  scanResult: {
+    matchScore: number;
+    missingKeywords: string[];
+    provider: string;
+  } | null;
+}

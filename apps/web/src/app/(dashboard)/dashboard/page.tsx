@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import type { ApplicationListItem } from "@career-os/shared";
 import { ShieldCheck } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -12,7 +13,7 @@ import {
 import { LogoutButton } from "@/features/auth";
 import { getSessionState } from "@/features/auth/server/auth-session";
 import { ApplicationList, NewScanModal } from "@/features/scanner";
-import { prismaScannerDb } from "@/features/scanner/server/prisma-scanner-db";
+import { serverApiFetch } from "@/lib/server-api";
 
 export const dynamic = "force-dynamic";
 
@@ -46,7 +47,14 @@ export default async function DashboardPage() {
   }
 
   const { user } = session;
-  const applications = await prismaScannerDb.listApplicationsForUser(user.id);
+  const scansResponse = await serverApiFetch<{ applications: ApplicationListItem[] }>("/api/scans");
+  if (scansResponse.status === 401) {
+    redirect("/login");
+  }
+  if (!scansResponse.ok || !scansResponse.data) {
+    throw new Error(`Failed to load dashboard applications (${scansResponse.status})`);
+  }
+  const applications = scansResponse.data.applications;
 
   return (
     <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
