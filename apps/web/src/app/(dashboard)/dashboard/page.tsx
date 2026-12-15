@@ -1,5 +1,8 @@
 import { redirect } from "next/navigation";
-import type { ApplicationListItem } from "@career-os/shared";
+import type {
+  ApplicationListItem,
+  InterviewSessionSummaryDto,
+} from "@career-os/shared";
 import { ShieldCheck } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -47,14 +50,25 @@ export default async function DashboardPage() {
   }
 
   const { user } = session;
-  const scansResponse = await serverApiFetch<{ applications: ApplicationListItem[] }>("/api/scans");
-  if (scansResponse.status === 401) {
+  const [scansResponse, interviewsResponse] = await Promise.all([
+    serverApiFetch<{ applications: ApplicationListItem[] }>("/api/scans"),
+    serverApiFetch<{ sessions: InterviewSessionSummaryDto[] }>("/api/interviews"),
+  ]);
+  if (scansResponse.status === 401 || interviewsResponse.status === 401) {
     redirect("/login");
   }
   if (!scansResponse.ok || !scansResponse.data) {
     throw new Error(`Failed to load dashboard applications (${scansResponse.status})`);
   }
   const applications = scansResponse.data.applications;
+  const sessionsByApp: Record<string, InterviewSessionSummaryDto[]> = {};
+  if (interviewsResponse.ok && interviewsResponse.data?.sessions) {
+    for (const item of interviewsResponse.data.sessions) {
+      const bucket = sessionsByApp[item.jobApplicationId] ?? [];
+      bucket.push(item);
+      sessionsByApp[item.jobApplicationId] = bucket;
+    }
+  }
 
   return (
     <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
@@ -77,7 +91,10 @@ export default async function DashboardPage() {
       </header>
 
       <section>
-        <ApplicationList applications={applications} />
+        <ApplicationList
+          applications={applications}
+          interviewSessionsByApp={sessionsByApp}
+        />
       </section>
     </main>
   );
