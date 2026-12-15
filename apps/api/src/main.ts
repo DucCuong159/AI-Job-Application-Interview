@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { NestFactory } from "@nestjs/core";
+import type { NestExpressApplication } from "@nestjs/platform-express";
 import cookieParser from "cookie-parser";
 import express from "express";
 import { AppModule } from "./app.module";
@@ -25,7 +26,10 @@ Object.assign(process.env, explicitEnvOverrides);
 
 async function bootstrap(): Promise<void> {
   const env = getApiEnv();
-  const app = await NestFactory.create(AppModule, { bodyParser: false });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    bodyParser: false,
+  });
+  app.set("trust proxy", 1);
 
   app.use(cookieParser());
   app.use(express.json({ limit: "2mb" }));
