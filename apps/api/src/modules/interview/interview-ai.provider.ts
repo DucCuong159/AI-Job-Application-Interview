@@ -515,9 +515,11 @@ export function createGeminiInterviewAiProvider(
             input,
             system_instruction: systemInstruction,
             store: false,
+            automatic_continuation: false,
             generation_config: {
               temperature: 0.55,
-              max_output_tokens: 600
+              max_output_tokens: 600,
+              thinking_level: "minimal"
             }
           },
           {
@@ -552,9 +554,11 @@ export function createGeminiInterviewAiProvider(
               system_instruction: systemInstruction,
               stream: true,
               store: false,
+              automatic_continuation: false,
               generation_config: {
                 temperature: 0.55,
-                max_output_tokens: 700
+                max_output_tokens: 700,
+                thinking_level: "minimal"
               }
             },
             {
@@ -634,7 +638,7 @@ export function createGeminiInterviewAiProvider(
     async evaluateSession(context, signal) {
       const { systemInstruction, input } = buildScorecardPromptInput(context);
       const responseFormat = toInteractionsJsonResponseFormat(interviewScorecardSchema);
-      const scorecardBudgetMs = Math.max(env.AI_REQUEST_TIMEOUT_MS, 45_000);
+      const scorecardBudgetMs = Math.max(env.AI_REQUEST_TIMEOUT_MS, 60_000);
 
       return runWithModelFallback(scorecardBudgetMs, signal, async (model, timeoutMs) => {
         const interaction = await client.interactions.create(

@@ -18,6 +18,7 @@ describe("parseApiEnv", () => {
     expect(parsed.REDIS_URL).toBe("redis://localhost:6379");
     expect(parsed.AI_PROVIDER_MODE).toBe("mock");
     expect(parsed.GEMINI_MODEL).toBe("gemini-4-hydrogen");
+    expect(parsed.AI_REQUEST_TIMEOUT_MS).toBe(60_000);
   });
 
   it("requires GEMINI_API_KEY when AI_PROVIDER_MODE is gemini", () => {

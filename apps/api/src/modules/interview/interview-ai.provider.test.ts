@@ -180,6 +180,13 @@ describe("interview-ai.provider", () => {
     expect(createMock).toHaveBeenCalledTimes(2);
     expect(deltas).toEqual(["Hello ", "candidate!"]);
     expect(result).toBe("Hello candidate!");
+
+    const streamParams = createMock.mock.calls[0]?.[0] as {
+      automatic_continuation?: boolean;
+      generation_config?: { thinking_level?: string };
+    };
+    expect(streamParams.automatic_continuation).toBe(false);
+    expect(streamParams.generation_config?.thinking_level).toBe("minimal");
   });
 
   it("does not fall back mid-stream once tokens have already been emitted", async () => {

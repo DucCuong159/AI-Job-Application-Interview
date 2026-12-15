@@ -18,7 +18,7 @@ const apiEnvSchema = z
     AI_PROVIDER_MODE: z.enum(["gemini", "mock"]).default("mock"),
     GEMINI_API_KEY: z.string().optional().default(""),
     GEMINI_MODEL: z.string().trim().min(1).default("gemini-4-hydrogen"),
-    AI_REQUEST_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
+    AI_REQUEST_TIMEOUT_MS: z.coerce.number().int().positive().default(60_000),
     NEXT_PUBLIC_APP_URL: z.string().url().default("http://localhost:3000"),
   })
   .superRefine((data, ctx) => {
