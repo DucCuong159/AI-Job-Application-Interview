@@ -117,5 +117,28 @@ describe("evaluateProxyRequest", () => {
         hasRefreshCookie: false
       })
     ).toEqual({ action: "json_401" });
+
+    expect(
+      evaluateProxyRequest({
+        pathname: "/api/interviews/sess_1/respond",
+        search: "",
+        hasAccessTokenValid: false,
+        hasRefreshCookie: true
+      })
+    ).toEqual({ action: "json_401" });
+  });
+
+  it("protects /interview SSR paths identically to /scanner and /dashboard", () => {
+    expect(
+      evaluateProxyRequest({
+        pathname: "/interview/sess_1",
+        search: "?tab=room",
+        hasAccessTokenValid: false,
+        hasRefreshCookie: true
+      })
+    ).toEqual({
+      action: "redirect",
+      location: "/api/auth/refresh?next=%2Finterview%2Fsess_1%3Ftab%3Droom"
+    });
   });
 });

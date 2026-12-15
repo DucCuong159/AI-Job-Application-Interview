@@ -39,8 +39,9 @@ model User {
   passwordHash    String
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
-  refreshTokens   RefreshToken[]
-  jobApplications JobApplication[]
+  refreshTokens     RefreshToken[]
+  jobApplications   JobApplication[]
+  interviewSessions InterviewSession[]
 
   @@map("users")
 }
@@ -73,8 +74,9 @@ model JobApplication {
   cvTextSnapshot String            @db.Text
   status         ApplicationStatus @default(SCANNED)
   createdAt      DateTime          @default(now())
-  updatedAt      DateTime          @updatedAt
-  scanResult     ScanResult?
+  updatedAt         DateTime           @updatedAt
+  scanResult        ScanResult?
+  interviewSessions InterviewSession[]
 
   @@index([userId, status])
   @@map("job_applications")
@@ -98,4 +100,104 @@ model ScanResult {
   updatedAt        DateTime       @updatedAt
 
   @@map("scan_results")
+}
+
+enum InterviewRoundType {
+  HR_SCREENING
+  SPECIALIST_TECHNICAL
+  CEO_EXECUTIVE
+  OFFER_NEGOTIATION
+}
+
+enum InterviewSessionStatus {
+  IN_PROGRESS
+  SCORING
+  COMPLETED
+  FAILED
+  ABORTED
+}
+
+enum InterviewMessageRole {
+  INTERVIEWER
+  CANDIDATE
+  SYSTEM
+}
+
+enum InterviewTurnKind {
+  MAIN
+  FOLLOW_UP
+  HINT_REQUEST
+  TRANSITION
+}
+
+enum ScorecardStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum HireVerdict {
+  STRONG_HIRE
+  HIRE
+  LEAN_HIRE
+  NO_HIRE
+}
+
+model InterviewSession {
+  id               String                 @id @default(cuid())
+  userId           String
+  user             User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobApplicationId String
+  jobApplication   JobApplication         @relation(fields: [jobApplicationId], references: [id], onDelete: Cascade)
+  roundType        InterviewRoundType
+  language         JobLanguage            @default(EN)
+  status           InterviewSessionStatus @default(IN_PROGRESS)
+  currentStage     Int                    @default(1)
+  totalStages      Int
+  salaryContext    Json?
+  startedAt        DateTime               @default(now())
+  endedAt          DateTime?
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
+  messages         InterviewMessage[]
+  scorecard        InterviewScorecard?
+
+  @@index([userId, status])
+  @@index([jobApplicationId, roundType])
+  @@map("interview_sessions")
+}
+
+model InterviewMessage {
+  id         String               @id @default(cuid())
+  sessionId  String
+  session    InterviewSession     @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  role       InterviewMessageRole
+  turnKind   InterviewTurnKind    @default(MAIN)
+  stageOrder Int
+  content    String               @db.Text
+  hintUsed   Boolean              @default(false)
+  hintJson   Json?
+  sequenceNo Int
+  createdAt  DateTime             @default(now())
+
+  @@unique([sessionId, sequenceNo])
+  @@index([sessionId, stageOrder])
+  @@map("interview_messages")
+}
+
+model InterviewScorecard {
+  id           String           @id @default(cuid())
+  sessionId    String           @unique
+  session      InterviewSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  status       ScorecardStatus  @default(PENDING)
+  overallScore Int?
+  hireVerdict  HireVerdict?
+  payload      Json?
+  errorMessage String?          @db.Text
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  @@index([status])
+  @@map("interview_scorecards")
 }

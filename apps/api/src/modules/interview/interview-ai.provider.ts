@@ -1,0 +1,674 @@
+import { GoogleGenAI } from "@google/genai";
+import { z } from "zod";
+import {
+  getStageBlueprint,
+  INDUSTRY_INTERVIEW_ADAPTERS,
+  interviewHintSchema,
+  interviewScorecardSchema,
+  type HireVerdict,
+  type InterviewHint,
+  type InterviewScorecardPayload,
+  type ScorecardDimension
+} from "@career-os/shared";
+import type { ApiEnv } from "../../config/env";
+import {
+  buildHintPromptInput,
+  buildInterviewerSystemInstruction,
+  buildInterviewerTurnInput,
+  buildScorecardPromptInput,
+  type InterviewPromptContext
+} from "./interview-prompts";
+
+export type InterviewAiHintContext = Omit<InterviewPromptContext, "turnKind"> & {
+  targetQuestion: string;
+};
+
+export type InterviewAiEvaluateContext = Omit<InterviewPromptContext, "stageOrder" | "turnKind">;
+
+export interface InterviewAiProvider {
+  readonly mode: "mock" | "gemini";
+  generateOpeningQuestion(
+    context: InterviewPromptContext,
+    signal?: AbortSignal
+  ): Promise<string>;
+  streamNextTurn(
+    context: InterviewPromptContext,
+    onToken: (delta: string) => void,
+    signal?: AbortSignal
+  ): Promise<string>;
+  generateHint(
+    context: InterviewAiHintContext,
+    signal?: AbortSignal
+  ): Promise<InterviewHint>;
+  evaluateSession(
+    context: InterviewAiEvaluateContext,
+    signal?: AbortSignal
+  ): Promise<InterviewScorecardPayload>;
+}
+
+const DEFAULT_FALLBACK_MODELS = [
+  "gemini-4-hydrogen",
+  "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite"
+] as const;
+
+export function buildInterviewModelChain(primaryModel: string): string[] {
+  const unique = new Set<string>();
+  if (primaryModel.trim().length > 0) {
+    unique.add(primaryModel.trim());
+  }
+  for (const model of DEFAULT_FALLBACK_MODELS) {
+    unique.add(model);
+  }
+  return Array.from(unique);
+}
+
+function toInteractionsJsonResponseFormat(zodSchema: z.ZodType) {
+  const schema = { ...(z.toJSONSchema(zodSchema) as Record<string, unknown>) };
+  delete schema.$schema;
+  return {
+    type: "text" as const,
+    mime_type: "application/json" as const,
+    schema
+  };
+}
+
+function getHttpStatusCode(error: unknown): number | null {
+  if (!error || typeof error !== "object") {
+    return null;
+  }
+  const maybeStatus = (error as { status?: unknown; statusCode?: unknown }).status ??
+    (error as { statusCode?: unknown }).statusCode;
+  return typeof maybeStatus === "number" ? maybeStatus : null;
+}
+
+export function isTimeoutLikeError(error: unknown): boolean {
+  if (!error || typeof error !== "object") {
+    return false;
+  }
+  const name = (error as { name?: unknown }).name;
+  return (
+    name === "TimeoutError" ||
+    name === "ContinuationTimeoutError" ||
+    name === "RequestTimeoutError" ||
+    name === "APIConnectionTimeoutError"
+  );
+}
+
+export function isAbortOrTimeoutError(error: unknown): boolean {
+  if (!error || typeof error !== "object") {
+    return false;
+  }
+  const name = (error as { name?: unknown }).name;
+  return name === "AbortError" || isTimeoutLikeError(error);
+}
+
+export function isFallbackEligibleError(error: unknown): boolean {
+  if (!error || typeof error !== "object") {
+    return false;
+  }
+  const name = (error as { name?: unknown }).name;
+  if (name === "AbortError") {
+    return false;
+  }
+  if (isTimeoutLikeError(error)) {
+    return true;
+  }
+  const status = getHttpStatusCode(error);
+  if (status !== null && [404, 429, 500, 502, 503, 504].includes(status)) {
+    return true;
+  }
+  const message =
+    error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+  return (
+    message.includes("rate limit") ||
+    message.includes("quota") ||
+    message.includes("overloaded") ||
+    message.includes("unavailable") ||
+    message.includes("not found")
+  );
+}
+
+function extractTextFromSteps(steps: unknown): string {
+  if (!Array.isArray(steps)) {
+    return "";
+  }
+  const parts: string[] = [];
+  for (const step of steps) {
+    if (!step || typeof step !== "object") {
+      continue;
+    }
+    const stepType = (step as { type?: unknown }).type;
+    if (stepType !== "model_output") {
+      continue;
+    }
+    const content = (step as { content?: unknown }).content;
+    if (Array.isArray(content)) {
+      for (const item of content) {
+        if (
+          item &&
+          typeof item === "object" &&
+          (item as { type?: unknown }).type === "text" &&
+          typeof (item as { text?: unknown }).text === "string"
+        ) {
+          parts.push((item as { text: string }).text);
+        }
+      }
+    }
+  }
+  return parts.join("");
+}
+
+function extractInteractionResponseText(interaction: {
+  output_text?: unknown;
+  outputs?: unknown;
+  steps?: unknown;
+}): string {
+  if (typeof interaction.output_text === "string" && interaction.output_text.trim().length > 0) {
+    return interaction.output_text.trim();
+  }
+  const fromSteps = extractTextFromSteps(interaction.steps);
+  if (fromSteps.trim().length > 0) {
+    return fromSteps.trim();
+  }
+  if (Array.isArray(interaction.outputs)) {
+    const outputParts: string[] = [];
+    for (const output of interaction.outputs) {
+      if (
+        output &&
+        typeof output === "object" &&
+        (output as { type?: unknown }).type === "text" &&
+        typeof (output as { text?: unknown }).text === "string"
+      ) {
+        outputParts.push((output as { text: string }).text);
+      }
+    }
+    if (outputParts.length > 0) {
+      return outputParts.join("").trim();
+    }
+  }
+  return "";
+}
+
+function stripJsonCodeFences(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith("```")) {
+    return trimmed;
+  }
+  return trimmed
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/i, "")
+    .trim();
+}
+
+function extractFirstCvSnippet(cvText: string): string {
+  const lines = cvText
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^[-*#\s]+/, "").trim())
+    .filter((line) => line.length >= 16);
+  return lines[0] ?? "Core experience documented on your resume";
+}
+
+function chunkTextForMockStreaming(text: string): string[] {
+  const words = text.split(/(\s+)/);
+  const chunks: string[] = [];
+  let buffer = "";
+  for (const token of words) {
+    buffer += token;
+    if (buffer.length >= 18) {
+      chunks.push(buffer);
+      buffer = "";
+    }
+  }
+  if (buffer.length > 0) {
+    chunks.push(buffer);
+  }
+  return chunks;
+}
+
+export function createMockInterviewAiProvider(): InterviewAiProvider {
+  function buildMockQuestion(context: InterviewPromptContext): string {
+    const adapter = INDUSTRY_INTERVIEW_ADAPTERS[context.industry];
+    const stage = getStageBlueprint(context.roundType, context.stageOrder);
+    const isVi = context.language === "VI";
+    const cvSnippet = extractFirstCvSnippet(context.cvText);
+    const lastCandidateTurn = [...context.transcript]
+      .reverse()
+      .find((item) => item.role === "CANDIDATE");
+
+    if (context.transcript.length === 0) {
+      if (context.roundType === "OFFER_NEGOTIATION") {
+        const offerLabel =
+          context.salaryContext?.initialOffer ??
+          (isVi ? "mức base theo khung chuẩn của vị trí" : "our initial benchmark offer package");
+        const basis = context.salaryContext?.basis ?? "GROSS";
+        return isVi
+          ? `Chào bạn, cảm ơn bạn đã hoàn thành rất tốt các vòng trước tại ${context.companyName} cho vị trí ${context.jobTitle}. Hiện phòng Nhân sự dự kiến đề xuất gói khởi điểm ở mức ${offerLabel} (${basis}). Trước khi chốt văn bản, bạn chia sẻ kỳ vọng cụ thể của mình để tôi có đủ cơ sở trình sếp bộ phận và Tài chính nhé?`
+          : `Welcome! We received great feedback from the panel at ${context.companyName} for the ${context.jobTitle} role. Our initial proposal starts around ${offerLabel} (${basis}). Could you share your target compensation expectations and rationale so I can best represent your case internally?`;
+      }
+
+      return isVi
+        ? `Chào bạn, tôi đại diện bộ phận tuyển dụng tại ${context.companyName} cho vị trí ${context.jobTitle}. Chúng ta bắt đầu ở Chặng ${stage.stageOrder}: ${stage.titleVi}. Bạn hãy giới thiệu ngắn gọn trong 1-1.5 phút về nền tảng của bạn và điểm sáng liên quan nhất tới "${cvSnippet}"?`
+        : `Hello and welcome to the ${context.jobTitle} interview at ${context.companyName}. Starting with Stage ${stage.stageOrder} (${stage.titleEn}), could you give a crisp 60-90 second introduction highlighting how your background connects to "${cvSnippet}"?`;
+    }
+
+    if (context.turnKind === "FOLLOW_UP") {
+      const snippet = lastCandidateTurn?.content.slice(0, 90) ?? cvSnippet;
+      if (context.roundType === "OFFER_NEGOTIATION") {
+        const expected = context.salaryContext?.expectedSalary ?? (isVi ? "mức bạn đề xuất" : "your target figure");
+        return isVi
+          ? `Tôi ghi nhận điểm bạn vừa nêu ("${snippet}..."). Tuy nhiên ngân sách hiện tại cho ${context.jobTitle} đang có trần khá chặt so với ${expected} (${context.salaryContext?.basis ?? "GROSS"}). Nếu tôi giúp bạn trình lên Hiring Manager và Tài chính, đâu là 2 bằng chứng định lượng thuyết phục nhất về giá trị bạn sẽ tạo ra trong 90 ngày đầu?`
+          : `I appreciate you sharing "${snippet}...". Since finance holds strict band caps relative to ${expected} (${context.salaryContext?.basis ?? "GROSS"}), what concrete 90-day impact metrics can I take back to the Hiring Manager and Finance to justify advocating above our initial band?`;
+      }
+
+      return isVi
+        ? `Cảm ơn bạn đã chia sẻ về "${snippet}...". Đi sâu hơn một chút: trong tình huống đó, trực tiếp bạn đã tự quyết định phương án nào, đo lường kết quả ra sao và đã xử lý rủi ro/rollback thế nào?`
+        : `Thanks for explaining "${snippet}...". Going deeper into your ownership there: what specific trade-offs did you drive personally, how did you measure the outcome, and how did you handle edge-case failures?`;
+    }
+
+    if (context.roundType === "SPECIALIST_TECHNICAL" && context.stageOrder === 3) {
+      return isVi
+        ? `Chuyển sang Chặng ${stage.stageOrder}: ${stage.titleVi}. Theo đặc thù ${adapter.domainLabel}, hãy phân tích cách bạn giải quyết bài toán thực tế sau: ${adapter.practicalCaseFocusVi}`
+        : `Moving to Stage ${stage.stageOrder}: ${stage.titleEn}. Within ${adapter.domainLabel}, walk us through how you would approach this scenario: ${adapter.practicalCaseFocusEn}`;
+    }
+
+    return isVi
+      ? `Tiếp nối Chặng ${stage.stageOrder} (${stage.titleVi}), dựa trên yêu cầu của JD tại ${context.companyName}, bạn có thể chia sẻ một tình huống thực tế thể hiện năng lực "${stage.focusVi}" và kết quả định lượng bạn đạt được?`
+      : `Continuing Stage ${stage.stageOrder} (${stage.titleEn}) for ${context.companyName}, can you share a concrete example from your background demonstrating "${stage.focusEn}" along with measurable outcomes?`;
+  }
+
+  return {
+    mode: "mock",
+    async generateOpeningQuestion(context, signal) {
+      if (signal?.aborted) {
+        throw new DOMException("Aborted", "AbortError");
+      }
+      return buildMockQuestion(context);
+    },
+    async streamNextTurn(context, onToken, signal) {
+      const fullText = buildMockQuestion(context);
+      for (const chunk of chunkTextForMockStreaming(fullText)) {
+        if (signal?.aborted) {
+          throw new DOMException("Aborted", "AbortError");
+        }
+        onToken(chunk);
+        await new Promise((resolve) => setTimeout(resolve, 4));
+      }
+      return fullText;
+    },
+    async generateHint(context, signal) {
+      if (signal?.aborted) {
+        throw new DOMException("Aborted", "AbortError");
+      }
+      const isVi = context.language === "VI";
+      const cvEvidence = extractFirstCvSnippet(context.cvText);
+
+      if (context.roundType === "OFFER_NEGOTIATION") {
+        return {
+          outline: isVi
+            ? [
+                "Thể hiện sự trân trọng offer và thiện chí đồng hành lâu dài cùng công ty.",
+                "Neo con số Gross/Net rõ ràng kèm 2 kết quả định lượng đã chứng minh qua CV & các vòng trước.",
+                "Nhờ HR tư vấn cấu trúc tổng thu nhập (thử việc, review 6 tháng, thưởng) để cùng trình cấp trên."
+              ]
+            : [
+                "Express genuine enthusiasm for the role before discussing compensation deltas.",
+                "Anchor your Gross/Net number using 2 quantified achievements from your CV and technical panel feedback.",
+                "Invite HR to co-design a justifiable package (base + probation/review milestones) for Finance sign-off."
+              ],
+          sampleAnswer: isVi
+            ? `Em rất hào hứng với cơ hội ${context.jobTitle} tại ${context.companyName}. Dựa trên kinh nghiệm thực tế như "${cvEvidence}" cùng đánh giá tích cực ở vòng chuyên môn, em kỳ vọng mức ${context.salaryContext?.expectedSalary ?? "cạnh tranh theo Gross"} để yên tâm đóng góp dài hạn. Chị/anh HR có thể chia sẻ thêm phần nào mình linh hoạt được để cùng em trình sếp bộ phận phương án hợp lý nhất ạ?`
+            : `I'm very excited about joining ${context.companyName} as ${context.jobTitle}. Given my track record such as "${cvEvidence}" and strong panel alignment, I'm targeting ${context.salaryContext?.expectedSalary ?? "our aligned Gross benchmark"}. Could we explore how to frame this value—or balance base and a 6-month performance review—so you feel confident advocating with the Hiring Manager?`,
+          keyEvidenceFromCv: [cvEvidence]
+        };
+      }
+
+      return {
+        outline: isVi
+          ? [
+              "Mở đầu 1 câu theo bối cảnh + vai trò sở hữu trực tiếp (Situation/Task).",
+              "Nêu rõ 1-2 quyết định chuyên môn và lý do đánh đổi (Action).",
+              "Chốt bằng số liệu cụ thể trước/sau lấy từ CV (Result)."
+            ]
+          : [
+              "Set brief context clarifying your exact ownership scope (Situation/Task).",
+              "Highlight 1-2 concrete execution trade-offs or failure-mode safeguards (Action).",
+              "Close with verifiable before/after metrics grounded in your CV (Result)."
+            ],
+        sampleAnswer: isVi
+          ? `Trong dự án gần nhất ("${cvEvidence}"), em trực tiếp phụ trách giải pháp từ bước phân tích ràng buộc tới release và theo dõi sau triển khai. Thay vì làm thủ công dễ lỗi, em tối ưu kiến trúc và đo lường trước-sau rõ ràng, giúp cải thiện hiệu suất và giảm rủi ro vận hành.`
+          : `In my recent role involving "${cvEvidence}", I took end-to-end ownership from scoping trade-offs through production release and monitoring. By structuring the workflow carefully and tracking before/after metrics, we achieved measurable reliability and speed gains.`,
+        keyEvidenceFromCv: [cvEvidence]
+      };
+    },
+    async evaluateSession(context, signal) {
+      if (signal?.aborted) {
+        throw new DOMException("Aborted", "AbortError");
+      }
+      const isVi = context.language === "VI";
+      const candidateTurns = context.transcript.filter((item) => item.role === "CANDIDATE");
+      const nonSkippedTurns = candidateTurns.filter(
+        (item) => !item.content.toLowerCase().includes("skip")
+      );
+      const answeredCount = nonSkippedTurns.length;
+      const avgLength =
+        answeredCount > 0
+          ? nonSkippedTurns.reduce((sum, item) => sum + item.content.length, 0) / answeredCount
+          : 0;
+
+      const baseScore = Math.min(
+        92,
+        Math.max(48, Math.round(58 + Math.min(20, answeredCount * 6) + Math.min(14, avgLength / 20)))
+      );
+      const hireVerdict: HireVerdict =
+        baseScore >= 85
+          ? "STRONG_HIRE"
+          : baseScore >= 72
+            ? "HIRE"
+            : baseScore >= 58
+              ? "LEAN_HIRE"
+              : "NO_HIRE";
+
+      const dimensions: ScorecardDimension[] = [
+        {
+          key: "jd_alignment",
+          label: isVi ? "Độ khớp JD & Bối cảnh" : "JD & Role Alignment",
+          score: Math.min(100, baseScore + 2),
+          summary: isVi
+            ? `Đáp ứng khá sát yêu cầu vị trí ${context.jobTitle} tại ${context.companyName}.`
+            : `Demonstrates relevant alignment with ${context.jobTitle} expectations at ${context.companyName}.`
+        },
+        {
+          key: "execution_depth",
+          label: isVi ? "Chiều sâu Chuyên môn & Quy trình" : "Execution Depth & Delivery",
+          score: baseScore,
+          summary: isVi
+            ? "Có dẫn chứng triển khai thực tế; cần nhấn mạnh thêm chỉ số đo lường trước/sau và rollback."
+            : "Covers practical delivery examples; can sharpen quantifiable metrics and rollback details."
+        },
+        {
+          key: "communication",
+          label: isVi ? "Tư duy Cấu trúc & Giao tiếp" : "Communication & Structure",
+          score: Math.max(45, baseScore - 2),
+          summary: isVi
+            ? "Trả lời đi thẳng trọng tâm, giữ nhịp hội thoại tự nhiên."
+            : "Clear, direct communication maintaining logical STAR structure."
+        }
+      ];
+
+      const evidenceItems = nonSkippedTurns.slice(0, 2).map((turn, idx) => {
+        const previousQuestion = context.transcript
+          .slice(0, context.transcript.indexOf(turn))
+          .reverse()
+          .find((item) => item.role === "INTERVIEWER");
+        return {
+          questionExcerpt: (previousQuestion?.content ?? "Interview prompt").slice(0, 140),
+          candidateExcerpt: turn.content.slice(0, 160),
+          assessment: (turn.content.length >= 60 ? "STRONG" : "ADEQUATE") as "STRONG" | "ADEQUATE",
+          feedback: isVi
+            ? `Lượt trả lời #${idx + 1} bám sát câu hỏi; nên bổ sung thêm 1 con số định lượng cụ thể.`
+            : `Response #${idx + 1} stays on-topic; strengthen further with one concrete before/after metric.`
+        };
+      });
+
+      return {
+        overallScore: baseScore,
+        hireVerdict,
+        summary: isVi
+          ? `Ứng viên hoàn thành ${answeredCount} lượt trả lời thực tế trong vòng ${context.roundType} cho vị trí ${context.jobTitle}. Mức độ phù hợp đạt ${baseScore}/100 (${hireVerdict}).`
+          : `Candidate completed ${answeredCount} substantive responses in ${context.roundType} for ${context.jobTitle}, earning ${baseScore}/100 (${hireVerdict}).`,
+        dimensions,
+        strengths: [
+          isVi
+            ? `Bám sát kinh nghiệm thực tế từ CV cho vị trí ${context.jobTitle}.`
+            : `Anchored examples consistently in real CV accomplishments for ${context.jobTitle}.`
+        ],
+        gaps: [
+          isVi
+            ? "Nên bổ sung rõ ràng hơn tác động định lượng (%, latency, doanh thu hoặc SLA) trong mọi câu trả lời."
+            : "Quantify business/engineering impact (%, latency, revenue, or SLA) more explicitly across answers."
+        ],
+        evidence: evidenceItems,
+        actionPlan: [
+          {
+            priority: "HIGH",
+            topic: isVi ? "Định lượng hóa kết quả (STAR + Metrics)" : "Quantified STAR Impact",
+            action: isVi
+              ? "Chuẩn bị sẵn 3 câu chuyện chủ lực kèm số liệu trước/sau và vai trò tự chủ cụ thể."
+              : "Prepare 3 flagship STAR stories with explicit before/after baselines and personal ownership scope."
+          }
+        ],
+        ...(context.roundType === "OFFER_NEGOTIATION"
+          ? {
+              negotiationInsights: [
+                isVi
+                  ? "Luôn tách bạch Gross/Net và cung cấp dẫn chứng giá trị để HR dễ dàng bảo vệ mức đề xuất với Hiring Manager & Tài chính."
+                  : "Always state Gross vs Net explicitly and equip HR with concrete ROI benchmarks to advocate upward with Finance."
+              ]
+            }
+          : {})
+      };
+    }
+  };
+}
+
+export function createGeminiInterviewAiProvider(
+  env: Pick<ApiEnv, "GEMINI_API_KEY" | "GEMINI_MODEL" | "AI_REQUEST_TIMEOUT_MS">,
+  clientOverride?: GoogleGenAI
+): InterviewAiProvider {
+  if (!env.GEMINI_API_KEY && !clientOverride) {
+    throw new Error("GEMINI_API_KEY is required when AI_PROVIDER_MODE=gemini");
+  }
+
+  const client = clientOverride ?? new GoogleGenAI({ apiKey: env.GEMINI_API_KEY });
+  const modelChain = buildInterviewModelChain(env.GEMINI_MODEL);
+
+  function computeAttemptTimeoutMs(remainingMs: number, hasMore: boolean): number {
+    if (!hasMore || remainingMs <= 13_000) {
+      return Math.max(1000, remainingMs);
+    }
+    return Math.max(5000, Math.min(remainingMs - 8000, Math.floor(remainingMs * 0.65)));
+  }
+
+  async function runWithModelFallback<T>(
+    totalBudgetMs: number,
+    signal: AbortSignal | undefined,
+    operation: (model: string, remainingTimeoutMs: number) => Promise<T>,
+    canFallback?: () => boolean
+  ): Promise<T> {
+    let lastError: unknown;
+    const deadline = Date.now() + totalBudgetMs;
+
+    for (const [index, model] of modelChain.entries()) {
+      const hasMore = index < modelChain.length - 1;
+      const attemptTimeoutMs = computeAttemptTimeoutMs(deadline - Date.now(), hasMore);
+      try {
+        return await operation(model, attemptTimeoutMs);
+      } catch (error) {
+        lastError = error;
+        const remainingAfterFailure = deadline - Date.now();
+        const fallbackAllowed = canFallback ? canFallback() : true;
+        if (
+          !hasMore ||
+          signal?.aborted ||
+          !fallbackAllowed ||
+          !isFallbackEligibleError(error) ||
+          (isTimeoutLikeError(error) && remainingAfterFailure < 5000)
+        ) {
+          throw error;
+        }
+      }
+    }
+    throw lastError instanceof Error ? lastError : new Error("Gemini operation failed");
+  }
+
+  return {
+    mode: "gemini",
+    async generateOpeningQuestion(context, signal) {
+      const systemInstruction = buildInterviewerSystemInstruction(context);
+      const input = buildInterviewerTurnInput(context);
+
+      return runWithModelFallback(env.AI_REQUEST_TIMEOUT_MS, signal, async (model, timeoutMs) => {
+        const interaction = await client.interactions.create(
+          {
+            model,
+            input,
+            system_instruction: systemInstruction,
+            store: false,
+            generation_config: {
+              temperature: 0.55,
+              max_output_tokens: 600
+            }
+          },
+          {
+            signal,
+            timeout_ms: timeoutMs,
+            retries: { strategy: "none" }
+          }
+        );
+
+        const text = extractInteractionResponseText(interaction);
+        if (!text) {
+          throw new Error("Gemini returned empty opening interview question");
+        }
+        return text;
+      });
+    },
+
+    async streamNextTurn(context, onToken, signal) {
+      const systemInstruction = buildInterviewerSystemInstruction(context);
+      const input = buildInterviewerTurnInput(context);
+      let emittedAnyToken = false;
+
+      return runWithModelFallback(
+        env.AI_REQUEST_TIMEOUT_MS,
+        signal,
+        async (model, timeoutMs) => {
+          let collected = "";
+          const stream = await client.interactions.create(
+            {
+              model,
+              input,
+              system_instruction: systemInstruction,
+              stream: true,
+              store: false,
+              generation_config: {
+                temperature: 0.55,
+                max_output_tokens: 700
+              }
+            },
+            {
+              signal,
+              timeout_ms: timeoutMs,
+              retries: { strategy: "none" }
+            }
+          );
+
+          for await (const event of stream) {
+            if (signal?.aborted) {
+              throw new DOMException("Aborted", "AbortError");
+            }
+
+            if (event.event_type === "step.delta" && event.delta.type === "text") {
+              const chunk = event.delta.text;
+              if (chunk.length > 0) {
+                collected += chunk;
+                emittedAnyToken = true;
+                onToken(chunk);
+              }
+            } else if (event.event_type === "error") {
+              throw new Error(event.error?.message ?? "Gemini interaction stream error");
+            } else if (
+              event.event_type === "interaction.completed" &&
+              collected.trim().length === 0
+            ) {
+              const fallbackText = extractTextFromSteps(event.interaction.steps);
+              if (fallbackText.length > 0) {
+                collected = fallbackText;
+                emittedAnyToken = true;
+                onToken(fallbackText);
+              }
+            }
+          }
+
+          const trimmed = collected.trim();
+          if (!trimmed) {
+            throw new Error("Gemini stream completed without producing question text");
+          }
+          return trimmed;
+        },
+        () => !emittedAnyToken
+      );
+    },
+
+    async generateHint(context, signal) {
+      const { systemInstruction, input } = buildHintPromptInput(context);
+      const responseFormat = toInteractionsJsonResponseFormat(interviewHintSchema);
+
+      return runWithModelFallback(env.AI_REQUEST_TIMEOUT_MS, signal, async (model, timeoutMs) => {
+        const interaction = await client.interactions.create(
+          {
+            model,
+            input,
+            system_instruction: systemInstruction,
+            store: false,
+            response_format: responseFormat,
+            generation_config: {
+              temperature: 0.35,
+              max_output_tokens: 1200
+            }
+          },
+          {
+            signal,
+            timeout_ms: timeoutMs,
+            retries: { strategy: "none" }
+          }
+        );
+
+        const raw = stripJsonCodeFences(extractInteractionResponseText(interaction));
+        const parsed = JSON.parse(raw) as unknown;
+        return interviewHintSchema.parse(parsed);
+      });
+    },
+
+    async evaluateSession(context, signal) {
+      const { systemInstruction, input } = buildScorecardPromptInput(context);
+      const responseFormat = toInteractionsJsonResponseFormat(interviewScorecardSchema);
+      const scorecardBudgetMs = Math.max(env.AI_REQUEST_TIMEOUT_MS, 45_000);
+
+      return runWithModelFallback(scorecardBudgetMs, signal, async (model, timeoutMs) => {
+        const interaction = await client.interactions.create(
+          {
+            model,
+            input,
+            system_instruction: systemInstruction,
+            store: false,
+            response_format: responseFormat,
+            generation_config: {
+              temperature: 0.2,
+              max_output_tokens: 2400
+            }
+          },
+          {
+            signal,
+            timeout_ms: timeoutMs,
+            retries: { strategy: "none" }
+          }
+        );
+
+        const raw = stripJsonCodeFences(extractInteractionResponseText(interaction));
+        const parsed = JSON.parse(raw) as unknown;
+        return interviewScorecardSchema.parse(parsed);
+      });
+    }
+  };
+}
+
+export function createInterviewAiProvider(
+  env: Pick<ApiEnv, "AI_PROVIDER_MODE" | "GEMINI_API_KEY" | "GEMINI_MODEL" | "AI_REQUEST_TIMEOUT_MS">
+): InterviewAiProvider {
+  if (env.AI_PROVIDER_MODE === "gemini") {
+    return createGeminiInterviewAiProvider(env);
+  }
+  return createMockInterviewAiProvider();
+}

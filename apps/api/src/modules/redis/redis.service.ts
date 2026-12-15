@@ -157,6 +157,16 @@ export class RedisService implements OnModuleDestroy {
     await this.client.eval(RELEASE_LOCK_LUA, 1, key, lockToken);
   }
 
+  async acquireLock(key: string, ttlSec: number): Promise<string | null> {
+    const lockToken = randomUUID();
+    const acquired = await this.client.set(key, lockToken, "EX", ttlSec, "NX");
+    return acquired === "OK" ? lockToken : null;
+  }
+
+  async releaseLock(key: string, lockToken: string): Promise<void> {
+    await this.client.eval(RELEASE_LOCK_LUA, 1, key, lockToken);
+  }
+
   async onModuleDestroy(): Promise<void> {
     if (this.client.status === "wait") {
       this.client.disconnect();

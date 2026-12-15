@@ -1,0 +1,355 @@
+import {
+  BadGatewayException,
+  Body,
+  Controller,
+  GatewayTimeoutException,
+  Get,
+  HttpCode,
+  HttpException,
+  HttpStatus,
+  Inject,
+  Param,
+  Post,
+  Query,
+  Res,
+  UseGuards,
+  UseInterceptors
+} from "@nestjs/common";
+import type { Response } from "express";
+import {
+  createInterviewSchema,
+  respondInterviewSchema,
+  type CreateInterviewInput,
+  type RespondInterviewInput
+} from "@career-os/shared";
+import {
+  CurrentUser,
+  type AuthenticatedUserContext
+} from "../../common/decorators/current-user.decorator";
+import { Idempotent } from "../../common/decorators/idempotent.decorator";
+import { RateLimit } from "../../common/decorators/rate-limit.decorator";
+import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
+import { RedisRateLimitGuard } from "../../common/guards/redis-rate-limit.guard";
+import { IdempotencyInterceptor } from "../../common/interceptors/idempotency.interceptor";
+import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
+import { stripNullBytes } from "../scans/cv-parser";
+import { INTERVIEW_SERVICE_TOKEN } from "./interview.constants";
+import { InterviewServiceError } from "./interview-db";
+import type { InterviewService } from "./interview.service";
+
+function isDomainOrHttpError(error: unknown): boolean {
+  if (error instanceof HttpException || error instanceof InterviewServiceError) {
+    return true;
+  }
+  if (typeof error === "object" && error !== null && "code" in error) {
+    const code = (error as { code?: unknown }).code;
+    return code === "P2003" || code === "P2025";
+  }
+  return false;
+}
+
+function isAbortOrTimeoutError(error: unknown): boolean {
+  if (!(error instanceof Error)) {
+    return false;
+  }
+  return (
+    error.name === "AbortError" ||
+    error.name === "TimeoutError" ||
+    error.name === "ContinuationTimeoutError" ||
+    error.name === "RequestTimeoutError" ||
+    error.name === "APIConnectionTimeoutError"
+  );
+}
+
+function initSseHeaders(res: Response): void {
+  res.status(HttpStatus.OK);
+  res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+  res.setHeader("Cache-Control", "no-cache, no-transform");
+  res.setHeader("Connection", "keep-alive");
+  res.setHeader("X-Accel-Buffering", "no");
+  res.flushHeaders?.();
+}
+
+function writeSseEvent(res: Response, payload: unknown, eventName?: string): void {
+  if (res.writableEnded || res.destroyed) {
+    return;
+  }
+  if (eventName) {
+    res.write(`event: ${eventName}\n`);
+  }
+  res.write(`data: ${JSON.stringify(payload)}\n\n`);
+}
+
+@Controller("interviews")
+@UseGuards(JwtAuthGuard, RedisRateLimitGuard)
+export class InterviewController {
+  constructor(
+    @Inject(INTERVIEW_SERVICE_TOKEN)
+    private readonly interviewService: InterviewService
+  ) {}
+
+  @Post()
+  @HttpCode(HttpStatus.CREATED)
+  @RateLimit({ limit: 20, windowSec: 3600, prefix: "interviews-create" })
+  @Idempotent({ scope: "create-interview" })
+  @UseInterceptors(IdempotencyInterceptor)
+  async create(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Body(new ZodValidationPipe(createInterviewSchema, "Invalid interview creation input"))
+    body: CreateInterviewInput
+  ) {
+    try {
+      const session = await this.interviewService.createSession(user.userId, body);
+      return { session };
+    } catch (error) {
+      if (isDomainOrHttpError(error)) {
+        throw error;
+      }
+      if (isAbortOrTimeoutError(error)) {
+        throw new GatewayTimeoutException({
+          error: {
+            code: "AI_PROVIDER_TIMEOUT",
+            message: "AI interviewer timed out while initializing interview session."
+          }
+        });
+      }
+      throw new BadGatewayException({
+        error: {
+          code: "AI_PROVIDER_ERROR",
+          message: "Failed to initialize interview session with AI interviewer."
+        }
+      });
+    }
+  }
+
+  @Get()
+  async list(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Query("jobApplicationId") jobApplicationId?: string
+  ) {
+    const cleanAppId = jobApplicationId?.trim();
+    const sessions = await this.interviewService.listSessions(
+      user.userId,
+      cleanAppId ? cleanAppId : undefined
+    );
+    return { sessions };
+  }
+
+  @Get(":id")
+  async detail(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Param("id") id: string
+  ) {
+    const session = await this.interviewService.getSession(user.userId, id);
+    return { session };
+  }
+
+  @Post(":id/respond")
+  @RateLimit({ limit: 60, windowSec: 600, prefix: "interviews-respond" })
+  async respond(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Param("id") id: string,
+    @Body(new ZodValidationPipe(respondInterviewSchema, "Invalid interview response payload"))
+    body: RespondInterviewInput,
+    @Res() res: Response
+  ): Promise<void> {
+    const controller = new AbortController();
+    let sseStarted = false;
+
+    const handleClose = () => {
+      if (!res.writableEnded) {
+        controller.abort();
+      }
+    };
+    res.on("close", handleClose);
+
+    const sanitizedInput: RespondInterviewInput = {
+      action: body.action,
+      ...(typeof body.content === "string"
+        ? { content: stripNullBytes(body.content).trim() }
+        : {})
+    };
+
+    try {
+      await this.interviewService.streamTurn({
+        userId: user.userId,
+        sessionId: id,
+        input: sanitizedInput,
+        signal: controller.signal,
+        onEvent: (event) => {
+          if (!sseStarted) {
+            sseStarted = true;
+            initSseHeaders(res);
+          }
+          writeSseEvent(res, event, event.type);
+        }
+      });
+
+      if (sseStarted && !res.writableEnded) {
+        res.end();
+      }
+    } catch (error) {
+      if (controller.signal.aborted) {
+        if (!res.writableEnded) {
+          res.end();
+        }
+        return;
+      }
+
+      if (!sseStarted) {
+        res.off("close", handleClose);
+        if (isDomainOrHttpError(error)) {
+          throw error;
+        }
+        if (isAbortOrTimeoutError(error)) {
+          throw new GatewayTimeoutException({
+            error: {
+              code: "AI_PROVIDER_TIMEOUT",
+              message: "AI interviewer timed out while generating the next turn."
+            }
+          });
+        }
+        throw new BadGatewayException({
+          error: {
+            code: "AI_PROVIDER_ERROR",
+            message: "AI interviewer failed to generate the next turn."
+          }
+        });
+      }
+
+      const code = isAbortOrTimeoutError(error)
+        ? "AI_PROVIDER_TIMEOUT"
+        : error instanceof InterviewServiceError
+          ? error.code
+          : "INTERVIEW_STREAM_ERROR";
+      const message =
+        error instanceof Error ? error.message : "Failed while streaming interview turn.";
+      writeSseEvent(res, { type: "error", code, message }, "error");
+      if (!res.writableEnded) {
+        res.end();
+      }
+    } finally {
+      res.off("close", handleClose);
+    }
+  }
+
+  @Post(":id/messages/:messageId/hint")
+  @HttpCode(HttpStatus.OK)
+  @RateLimit({ limit: 30, windowSec: 3600, prefix: "interviews-hint" })
+  async requestHint(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Param("id") id: string,
+    @Param("messageId") messageId: string
+  ) {
+    try {
+      const message = await this.interviewService.requestHint({
+        userId: user.userId,
+        sessionId: id,
+        messageId
+      });
+      return { message };
+    } catch (error) {
+      if (isDomainOrHttpError(error)) {
+        throw error;
+      }
+      if (isAbortOrTimeoutError(error)) {
+        throw new GatewayTimeoutException({
+          error: {
+            code: "AI_PROVIDER_TIMEOUT",
+            message: "AI interviewer timed out while generating coaching hint."
+          }
+        });
+      }
+      throw new BadGatewayException({
+        error: {
+          code: "AI_PROVIDER_ERROR",
+          message: "Failed to generate interview coaching hint."
+        }
+      });
+    }
+  }
+
+  @Post(":id/finish")
+  @HttpCode(HttpStatus.ACCEPTED)
+  @Idempotent({ scope: "finish-interview" })
+  @UseInterceptors(IdempotencyInterceptor)
+  async finish(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Param("id") id: string
+  ) {
+    const session = await this.interviewService.finishSession(user.userId, id);
+    return { session };
+  }
+
+  @Get(":id/score-stream")
+  async scoreStream(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Param("id") id: string,
+    @Res() res: Response
+  ): Promise<void> {
+    const controller = new AbortController();
+    let sseStarted = false;
+
+    const handleClose = () => {
+      if (!res.writableEnded) {
+        controller.abort();
+      }
+    };
+    res.on("close", handleClose);
+
+    try {
+      await this.interviewService.subscribeScoreEvents({
+        userId: user.userId,
+        sessionId: id,
+        signal: controller.signal,
+        onEvent: (event) => {
+          if (!sseStarted) {
+            sseStarted = true;
+            initSseHeaders(res);
+          }
+          writeSseEvent(res, event, event.type);
+        }
+      });
+
+      if (sseStarted && !res.writableEnded) {
+        res.end();
+      }
+    } catch (error) {
+      if (controller.signal.aborted) {
+        if (!res.writableEnded) {
+          res.end();
+        }
+        return;
+      }
+      if (!sseStarted) {
+        res.off("close", handleClose);
+        throw error;
+      }
+      writeSseEvent(
+        res,
+        {
+          type: "failed",
+          sessionId: id,
+          scorecardStatus: "FAILED",
+          errorMessage: error instanceof Error ? error.message : "Score stream failed"
+        },
+        "failed"
+      );
+      if (!res.writableEnded) {
+        res.end();
+      }
+    } finally {
+      res.off("close", handleClose);
+    }
+  }
+
+  @Post(":id/abort")
+  @HttpCode(HttpStatus.OK)
+  async abort(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Param("id") id: string
+  ) {
+    const session = await this.interviewService.abortSession(user.userId, id);
+    return { session };
+  }
+}
