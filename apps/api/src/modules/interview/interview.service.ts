@@ -373,34 +373,58 @@ export function createInterviewService(deps: {
         sessionId
       });
 
-      if (!alreadyQueued) {
-        const jobId = `score_${session.id}`;
-        try {
-          const existingJob = await scoringQueue.getJob?.(jobId);
-          if (existingJob) {
-            const state = await existingJob.getState();
-            if (state === "failed" || state === "completed") {
-              await existingJob.remove();
-            }
-          }
+      if (session.status === "COMPLETED") {
+        return toSessionDetailDto(session);
+      }
 
-          await scoringQueue.add(
-            INTERVIEW_SCORING_JOB_NAME,
-            { sessionId: session.id, userId },
-            {
-              jobId,
-              attempts: 3,
-              backoff: { type: "exponential", delay: 2000 },
-              removeOnComplete: 100,
-              removeOnFail: 200
-            }
-          );
-        } catch (error) {
-          const message =
-            error instanceof Error ? error.message : "Failed to enqueue scoring job";
-          await db.markScorecardFailed(session.id, message).catch(() => undefined);
-          throw error;
+      const baseJobId = `score_${session.id}`;
+      try {
+        const existingJob = await scoringQueue.getJob?.(baseJobId);
+        const existingState = existingJob ? await existingJob.getState() : null;
+        const jobInFlight =
+          existingState === "waiting" ||
+          existingState === "delayed" ||
+          existingState === "active" ||
+          existingState === "prioritized";
+
+        if (alreadyQueued && jobInFlight) {
+          return toSessionDetailDto(session);
         }
+
+        if (existingState === "failed" || existingState === "completed") {
+          await existingJob?.remove();
+        }
+
+        const jobId = jobInFlight ? `${baseJobId}_${Date.now()}` : baseJobId;
+
+        await scoringQueue.add(
+          INTERVIEW_SCORING_JOB_NAME,
+          { sessionId: session.id, userId },
+          {
+            jobId,
+            attempts: 3,
+            backoff: { type: "exponential", delay: 2000 },
+            removeOnComplete: 100,
+            removeOnFail: 200
+          }
+        );
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : "Failed to enqueue scoring job";
+        await db.markScorecardFailed(session.id, message).catch(() => undefined);
+        await redisService
+          .getClient()
+          .publish(
+            getInterviewScoreChannel(session.id),
+            JSON.stringify({
+              type: "failed",
+              sessionId: session.id,
+              scorecardStatus: "FAILED",
+              errorMessage: message
+            } satisfies InterviewScoreStreamEvent)
+          )
+          .catch(() => undefined);
+        throw error;
       }
 
       return toSessionDetailDto(session);
@@ -515,40 +539,66 @@ export function createInterviewService(deps: {
           }
         });
 
-        heartbeatTimer = setInterval(() => {
-          if (!settled) {
+        const reconcileStoredScorecard = async (emitHeartbeatIfPending: boolean) => {
+          const refreshed = await db.findSessionForUser(userId, sessionId).catch(() => null);
+          if (settled) {
+            return;
+          }
+          if (!refreshed) {
+            finish();
+            return;
+          }
+          if (refreshed.scorecard?.status === "COMPLETED") {
+            currentStatus = "COMPLETED";
+            onEvent({
+              type: "completed",
+              sessionId,
+              scorecardStatus: "COMPLETED",
+              scorecard: refreshed.scorecard
+            });
+            finish();
+            return;
+          }
+          if (refreshed.scorecard?.status === "FAILED") {
+            currentStatus = "FAILED";
+            onEvent({
+              type: "failed",
+              sessionId,
+              scorecardStatus: "FAILED",
+              errorMessage: refreshed.scorecard.errorMessage
+            });
+            finish();
+            return;
+          }
+          const latestStatus = refreshed.scorecard?.status;
+          if (latestStatus && latestStatus !== currentStatus) {
+            currentStatus = latestStatus;
+            onEvent({
+              type: "status",
+              sessionId,
+              scorecardStatus: currentStatus
+            });
+            return;
+          }
+          if (emitHeartbeatIfPending) {
             onEvent({
               type: "heartbeat",
               sessionId,
               scorecardStatus: currentStatus
             });
           }
-        }, 15_000);
+        };
+
+        heartbeatTimer = setInterval(() => {
+          if (!settled) {
+            void reconcileStoredScorecard(true);
+          }
+        }, 5_000);
 
         void subscriber
           .subscribe(channel)
           .then(async () => {
-            const refreshed = await db.findSessionForUser(userId, sessionId);
-            if (!refreshed || settled) {
-              return;
-            }
-            if (refreshed.scorecard?.status === "COMPLETED") {
-              onEvent({
-                type: "completed",
-                sessionId,
-                scorecardStatus: "COMPLETED",
-                scorecard: refreshed.scorecard
-              });
-              finish();
-            } else if (refreshed.scorecard?.status === "FAILED") {
-              onEvent({
-                type: "failed",
-                sessionId,
-                scorecardStatus: "FAILED",
-                errorMessage: refreshed.scorecard.errorMessage
-              });
-              finish();
-            }
+            await reconcileStoredScorecard(false);
           })
           .catch(() => {
             finish();

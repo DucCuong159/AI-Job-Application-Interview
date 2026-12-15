@@ -54,6 +54,7 @@ describe("createPrismaInterviewDb", () => {
 
   it("enforces optimistic expectedLastSequenceNo inside appendTurnMessages transaction", async () => {
     const tx = {
+      $queryRaw: vi.fn().mockResolvedValue([{ id: "sess_1" }]),
       interviewSession: {
         findFirst: vi.fn().mockResolvedValue({
           id: "sess_1",
@@ -77,6 +78,7 @@ describe("createPrismaInterviewDb", () => {
         expectedLastSequenceNo: 2
       })
     ).rejects.toMatchObject({ code: "CONCURRENT_TURN_CONFLICT", statusCode: 409 });
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
     expect(tx.interviewSession.update).not.toHaveBeenCalled();
   });
 
@@ -117,6 +119,7 @@ describe("createPrismaInterviewDb", () => {
     };
 
     const tx = {
+      $queryRaw: vi.fn().mockResolvedValue([{ id: "sess_1" }]),
       interviewSession: {
         findFirst: vi.fn().mockResolvedValue(failedSession),
         update: vi.fn().mockResolvedValue({

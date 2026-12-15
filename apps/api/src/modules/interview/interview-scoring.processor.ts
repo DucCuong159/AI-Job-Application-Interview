@@ -38,20 +38,22 @@ export class InterviewScoringProcessor extends WorkerHost {
 
   async process(job: Job<InterviewScoringJobData>): Promise<{ overallScore: number }> {
     const { sessionId } = job.data;
-    const session = await this.db.findSessionForWorker(sessionId);
-
-    if (!session) {
-      throw new UnrecoverableError(`Interview session ${sessionId} not found`);
-    }
-
-    await this.db.markScorecardProcessing(sessionId);
-    await this.publishScoreEvent({
-      type: "status",
-      sessionId,
-      scorecardStatus: "PROCESSING"
-    });
+    let sessionMissing = false;
 
     try {
+      const session = await this.db.findSessionForWorker(sessionId);
+      if (!session) {
+        sessionMissing = true;
+        throw new UnrecoverableError(`Interview session ${sessionId} not found`);
+      }
+
+      await this.db.markScorecardProcessing(sessionId);
+      await this.publishScoreEvent({
+        type: "status",
+        sessionId,
+        scorecardStatus: "PROCESSING"
+      });
+
       const payload = await this.aiProvider.evaluateSession({
         companyName: session.companyName,
         jobTitle: session.jobTitle,
@@ -91,8 +93,8 @@ export class InterviewScoringProcessor extends WorkerHost {
       const isFinalAttempt =
         error instanceof UnrecoverableError || job.attemptsMade + 1 >= maxAttempts;
 
-      if (isFinalAttempt) {
-        await this.db.markScorecardFailed(sessionId, message);
+      if (isFinalAttempt && !sessionMissing) {
+        await this.db.markScorecardFailed(sessionId, message).catch(() => undefined);
         await this.publishScoreEvent({
           type: "failed",
           sessionId,

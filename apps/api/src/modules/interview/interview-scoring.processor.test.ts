@@ -173,5 +173,25 @@ describe("InterviewScoringProcessor", () => {
     } as unknown as Job<InterviewScoringJobData>;
 
     await expect(processor.process(job)).rejects.toBeInstanceOf(UnrecoverableError);
+    expect(db.markScorecardFailed).not.toHaveBeenCalled();
+  });
+
+  it("marks FAILED on final attempt when markScorecardProcessing setup fails", async () => {
+    const { db, aiProvider, redisService, publish } = makeMockDeps();
+    vi.mocked(db.markScorecardProcessing).mockRejectedValue(new Error("DB lock timeout"));
+    const processor = new InterviewScoringProcessor(db, aiProvider, redisService);
+
+    const finalJob = {
+      data: { sessionId: "sess_1", userId: "user_1" },
+      attemptsMade: 2,
+      opts: { attempts: 3 }
+    } as unknown as Job<InterviewScoringJobData>;
+
+    await expect(processor.process(finalJob)).rejects.toThrow("DB lock timeout");
+    expect(db.markScorecardFailed).toHaveBeenCalledWith("sess_1", "DB lock timeout");
+    expect(publish).toHaveBeenLastCalledWith(
+      "interview:score:sess_1",
+      expect.stringContaining('"failed"')
+    );
   });
 });

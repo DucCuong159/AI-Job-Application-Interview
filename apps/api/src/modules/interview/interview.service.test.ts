@@ -236,6 +236,32 @@ describe("InterviewService", () => {
     expect(scoringQueue.add).toHaveBeenCalledTimes(1);
   });
 
+  it("recovers orphan SCORING sessions missing from BullMQ and avoids active jobId collisions", async () => {
+    const { db, aiProvider, scoringQueue, redisService, session } = makeDeps();
+    vi.mocked(db.markSessionScoring).mockResolvedValue({
+      session: { ...session, status: "SCORING" },
+      alreadyQueued: true
+    });
+    vi.mocked(scoringQueue.getJob).mockResolvedValue(undefined);
+
+    const service = createInterviewService({ db, aiProvider, scoringQueue, redisService });
+    await service.finishSession("user_1", "sess_1");
+    expect(scoringQueue.add).toHaveBeenCalledTimes(1);
+
+    vi.mocked(db.markSessionScoring).mockResolvedValue({
+      session: { ...session, status: "SCORING" },
+      alreadyQueued: false
+    });
+    vi.mocked(scoringQueue.getJob).mockResolvedValue({
+      getState: vi.fn().mockResolvedValue("active"),
+      remove: vi.fn()
+    } as never);
+
+    await service.finishSession("user_1", "sess_1");
+    const secondCallOpts = vi.mocked(scoringQueue.add).mock.calls[1]?.[2] as { jobId: string };
+    expect(secondCallOpts.jobId).toMatch(/^score_sess_1_\d+$/);
+  });
+
   it("rejects concurrent turns when per-session Redis lock is already held", async () => {
     const { db, aiProvider, scoringQueue, redisService, acquireLock } = makeDeps();
     acquireLock.mockResolvedValue(null);

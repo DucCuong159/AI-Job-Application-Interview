@@ -148,6 +148,14 @@ function mapSessionDetailRow(row: SelectedSessionRow): InterviewSessionWithConte
   };
 }
 
+async function lockSessionRowForUpdate(
+  tx: Prisma.TransactionClient,
+  sessionId: string,
+  userId: string
+): Promise<void> {
+  await tx.$queryRaw`SELECT id FROM "interview_sessions" WHERE id = ${sessionId} AND "userId" = ${userId} FOR UPDATE`;
+}
+
 export function createPrismaInterviewDb(prisma: PrismaClient): InterviewDb {
   return {
     async findJobApplicationForUser(
@@ -290,6 +298,7 @@ export function createPrismaInterviewDb(prisma: PrismaClient): InterviewDb {
 
     async appendTurnMessages(input: AppendTurnInput) {
       const updated = await prisma.$transaction(async (tx) => {
+        await lockSessionRowForUpdate(tx, input.sessionId, input.userId);
         const current = await tx.interviewSession.findFirst({
           where: { id: input.sessionId, userId: input.userId },
           select: {
@@ -417,6 +426,7 @@ export function createPrismaInterviewDb(prisma: PrismaClient): InterviewDb {
 
     async markSessionScoring(input) {
       return prisma.$transaction(async (tx) => {
+        await lockSessionRowForUpdate(tx, input.sessionId, input.userId);
         const existing = await tx.interviewSession.findFirst({
           relationLoadStrategy: "join",
           where: { id: input.sessionId, userId: input.userId },
@@ -554,6 +564,7 @@ export function createPrismaInterviewDb(prisma: PrismaClient): InterviewDb {
 
     async abortSessionForUser(userId, sessionId) {
       const updated = await prisma.$transaction(async (tx) => {
+        await lockSessionRowForUpdate(tx, sessionId, userId);
         const existing = await tx.interviewSession.findFirst({
           relationLoadStrategy: "join",
           where: { id: sessionId, userId },
