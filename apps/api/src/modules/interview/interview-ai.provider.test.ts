@@ -186,7 +186,7 @@ describe("interview-ai.provider", () => {
       generation_config?: { thinking_level?: string };
     };
     expect(streamParams.automatic_continuation).toBe(false);
-    expect(streamParams.generation_config?.thinking_level).toBe("minimal");
+    expect(streamParams.generation_config?.thinking_level).toBe("low");
   });
 
   it("does not fall back mid-stream once tokens have already been emitted", async () => {

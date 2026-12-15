@@ -519,7 +519,7 @@ export function createGeminiInterviewAiProvider(
             generation_config: {
               temperature: 0.55,
               max_output_tokens: 600,
-              thinking_level: "minimal"
+              thinking_level: "low"
             }
           },
           {
@@ -558,7 +558,7 @@ export function createGeminiInterviewAiProvider(
               generation_config: {
                 temperature: 0.55,
                 max_output_tokens: 700,
-                thinking_level: "minimal"
+                thinking_level: "low"
               }
             },
             {
