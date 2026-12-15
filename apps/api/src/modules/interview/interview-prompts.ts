@@ -71,8 +71,26 @@ function formatTranscriptXml(
       `  <turn index="${idx + 1}" stage="${item.stageOrder}" role="${item.role}" kind="${item.turnKind}">${escapeXmlDelimiter(item.content)}</turn>`
   );
   const joined = lines.join("\n");
-  const bounded = joined.length > maxChars ? `${joined.slice(0, maxChars)}\n  ...[truncated]` : joined;
-  return `<conversation_history>\n${bounded}\n</conversation_history>`;
+  if (joined.length <= maxChars) {
+    return `<conversation_history>\n${joined}\n</conversation_history>`;
+  }
+
+  const keptFromEnd: string[] = [];
+  let currentChars = 0;
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    const line = lines[i];
+    if (!line) {
+      continue;
+    }
+    const addedLength = line.length + (keptFromEnd.length > 0 ? 1 : 0);
+    if (currentChars + addedLength > maxChars && keptFromEnd.length > 0) {
+      break;
+    }
+    keptFromEnd.unshift(line);
+    currentChars += addedLength;
+  }
+
+  return `<conversation_history>\n  ...[earlier turns truncated]\n${keptFromEnd.join("\n")}\n</conversation_history>`;
 }
 
 export function buildInterviewerSystemInstruction(context: InterviewPromptContext): string {

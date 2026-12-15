@@ -88,4 +88,29 @@ describe("interview-prompts", () => {
     expect(scorecardInput).toContain("Turn marker #1 content");
     expect(scorecardInput).toContain("Turn marker #24 content");
   });
+
+  it("preserves the latest turns when scorecard transcript exceeds 28,000 characters", () => {
+    const oversizedTranscript: PromptTranscriptTurn[] = Array.from({ length: 40 }, (_, idx) => ({
+      role: idx % 2 === 0 ? "INTERVIEWER" : "CANDIDATE",
+      turnKind: "MAIN",
+      stageOrder: Math.min(5, Math.floor(idx / 8) + 1),
+      content: `Turn #${idx + 1}: ${"x".repeat(950)}`
+    }));
+
+    const { input } = buildScorecardPromptInput({
+      companyName: "Acme",
+      jobTitle: "Engineer",
+      industry: "SOFTWARE_ENGINEERING",
+      roundType: "SPECIALIST_TECHNICAL",
+      language: "EN",
+      cvText: "CV",
+      jdText: "JD",
+      salaryContext: null,
+      transcript: oversizedTranscript
+    });
+
+    expect(input).toContain("...[earlier turns truncated]");
+    expect(input).toContain("Turn #40:");
+    expect(input).not.toContain("Turn #1:");
+  });
 });
