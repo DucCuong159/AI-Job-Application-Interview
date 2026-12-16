@@ -37,7 +37,6 @@ export type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
 
 export interface VoiceInputSnapshot {
   isListening: boolean;
-  draftTranscript: string;
   error: string | null;
 }
 
@@ -58,24 +57,25 @@ export function mapInterviewLanguageToSpeechLocale(language: InterviewLanguage):
 
 export function createVoiceInputController(options: {
   getRecognitionConstructor: () => SpeechRecognitionConstructor | null;
-  onChange: (snapshot: VoiceInputSnapshot) => void;
+  onStateChange: (snapshot: VoiceInputSnapshot) => void;
+  onTranscriptChange: (nextText: string) => void;
 }) {
   let recognition: SpeechRecognitionLike | null = null;
   let isListening = false;
+  let baseText = "";
   let finalTranscript = "";
   let interimTranscript = "";
   let error: string | null = null;
 
-  function buildDraft(): string {
-    return [finalTranscript.trim(), interimTranscript.trim()].filter(Boolean).join(" ").trim();
+  function buildCombinedText(): string {
+    return [baseText.trim(), finalTranscript.trim(), interimTranscript.trim()]
+      .filter(Boolean)
+      .join(" ")
+      .trim();
   }
 
-  function emit(): void {
-    options.onChange({
-      isListening,
-      draftTranscript: buildDraft(),
-      error
-    });
+  function emitState(): void {
+    options.onStateChange({ isListening, error });
   }
 
   function releaseRecognition(shouldAbort: boolean): void {
@@ -96,15 +96,16 @@ export function createVoiceInputController(options: {
     }
   }
 
-  function start(language: InterviewLanguage): void {
+  function start(language: InterviewLanguage, existingText = ""): void {
     const Ctor = options.getRecognitionConstructor();
     if (!Ctor) {
       error = "Voice input is not supported in this browser. You can type your answer directly.";
-      emit();
+      emitState();
       return;
     }
 
     releaseRecognition(true);
+    baseText = existingText.trim();
     finalTranscript = "";
     interimTranscript = "";
     error = null;
@@ -128,7 +129,7 @@ export function createVoiceInputController(options: {
           }
         }
         interimTranscript = nextInterim;
-        emit();
+        options.onTranscriptChange(buildCombinedText());
       };
 
       instance.onerror = (event) => {
@@ -144,60 +145,50 @@ export function createVoiceInputController(options: {
               : `Voice recognition error (${code}).`;
         isListening = false;
         releaseRecognition(false);
-        emit();
+        emitState();
       };
 
       instance.onend = () => {
         isListening = false;
         releaseRecognition(false);
-        emit();
+        emitState();
       };
 
       recognition = instance;
       isListening = true;
-      emit();
+      emitState();
       instance.start();
     } catch {
       isListening = false;
       releaseRecognition(false);
       error = "Unable to start voice recognition.";
-      emit();
+      emitState();
     }
   }
 
   function stop(): void {
     if (!recognition) {
       isListening = false;
-      emit();
+      emitState();
       return;
     }
     try {
+      isListening = false;
       recognition.stop();
+      emitState();
     } catch {
       isListening = false;
       releaseRecognition(false);
-      emit();
+      emitState();
     }
   }
 
-  function cancel(): void {
-    releaseRecognition(true);
-    isListening = false;
-    finalTranscript = "";
-    interimTranscript = "";
-    error = null;
-    emit();
-  }
-
-  function commit(): string {
-    const finalized = buildDraft();
-    releaseRecognition(true);
-    isListening = false;
-    finalTranscript = "";
-    interimTranscript = "";
-    error = null;
-    emit();
-    return finalized;
+  function toggle(language: InterviewLanguage, existingText = ""): void {
+    if (isListening) {
+      stop();
+    } else {
+      start(language, existingText);
+    }
   }
 
   function dispose(): void {
@@ -208,8 +199,7 @@ export function createVoiceInputController(options: {
   return {
     start,
     stop,
-    cancel,
-    commit,
+    toggle,
     dispose
   };
 }
@@ -226,7 +216,10 @@ function getServerVoiceSupportSnapshot(): boolean {
   return false;
 }
 
-export function useVoiceInput(language: InterviewLanguage) {
+export function useVoiceInput(
+  language: InterviewLanguage,
+  onTranscriptChange: (nextText: string) => void
+) {
   const isSupported = React.useSyncExternalStore(
     subscribeNoop,
     getClientVoiceSupportSnapshot,
@@ -235,16 +228,21 @@ export function useVoiceInput(language: InterviewLanguage) {
 
   const [snapshot, setSnapshot] = React.useState<VoiceInputSnapshot>({
     isListening: false,
-    draftTranscript: "",
     error: null
   });
+
+  const onTranscriptChangeRef = React.useRef(onTranscriptChange);
+  React.useEffect(() => {
+    onTranscriptChangeRef.current = onTranscriptChange;
+  }, [onTranscriptChange]);
 
   const controllerRef = React.useRef<ReturnType<typeof createVoiceInputController> | null>(null);
 
   React.useEffect(() => {
     const controller = createVoiceInputController({
       getRecognitionConstructor: getBrowserSpeechRecognition,
-      onChange: setSnapshot
+      onStateChange: setSnapshot,
+      onTranscriptChange: (nextText) => onTranscriptChangeRef.current(nextText)
     });
     controllerRef.current = controller;
     return () => {
@@ -253,30 +251,22 @@ export function useVoiceInput(language: InterviewLanguage) {
     };
   }, []);
 
-  const start = React.useCallback(() => {
-    controllerRef.current?.start(language);
-  }, [language]);
+  const toggle = React.useCallback(
+    (existingText = "") => {
+      controllerRef.current?.toggle(language, existingText);
+    },
+    [language]
+  );
 
   const stop = React.useCallback(() => {
     controllerRef.current?.stop();
   }, []);
 
-  const cancel = React.useCallback(() => {
-    controllerRef.current?.cancel();
-  }, []);
-
-  const commit = React.useCallback(() => {
-    return controllerRef.current?.commit() ?? "";
-  }, []);
-
   return {
     isSupported,
     isListening: snapshot.isListening,
-    draftTranscript: snapshot.draftTranscript,
     error: snapshot.error,
-    start,
-    stop,
-    cancel,
-    commit
+    toggle,
+    stop
   };
 }

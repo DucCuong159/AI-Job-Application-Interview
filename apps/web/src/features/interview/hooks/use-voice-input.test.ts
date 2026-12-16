@@ -12,10 +12,11 @@ describe("use-voice-input controller", () => {
     expect(mapInterviewLanguageToSpeechLocale("EN")).toBe("en-US");
   });
 
-  it("accumulates final and interim transcripts, commits cleanly to textarea, and aborts on dispose", () => {
+  it("appends recognized speech directly onto existing input text and aborts on dispose", () => {
     const instances: SpeechRecognitionLike[] = [];
     const abortSpy = vi.fn();
     const startSpy = vi.fn();
+    const stopSpy = vi.fn();
 
     class FakeSpeechRecognition implements SpeechRecognitionLike {
       lang = "";
@@ -25,7 +26,7 @@ describe("use-voice-input controller", () => {
       onerror: SpeechRecognitionLike["onerror"] = null;
       onend: SpeechRecognitionLike["onend"] = null;
       start = startSpy;
-      stop = vi.fn();
+      stop = stopSpy;
       abort = abortSpy;
       constructor() {
         instances.push(this);
@@ -33,16 +34,20 @@ describe("use-voice-input controller", () => {
     }
 
     const snapshots: VoiceInputSnapshot[] = [];
+    let currentInput = "Existing note:";
     const controller = createVoiceInputController({
       getRecognitionConstructor: () => FakeSpeechRecognition,
-      onChange: (snap) => snapshots.push(snap)
+      onStateChange: (snap) => snapshots.push(snap),
+      onTranscriptChange: (next) => {
+        currentInput = next;
+      }
     });
 
-    controller.start("VI");
+    controller.toggle("VI", currentInput);
     const firstInstance = instances[0];
-    expect(firstInstance).toBeDefined();
     expect(startSpy).toHaveBeenCalledTimes(1);
     expect(firstInstance?.lang).toBe("vi-VN");
+    expect(snapshots[snapshots.length - 1]?.isListening).toBe(true);
 
     firstInstance?.onresult?.({
       resultIndex: 0,
@@ -52,48 +57,36 @@ describe("use-voice-input controller", () => {
       ]
     });
 
-    const latest = snapshots[snapshots.length - 1];
-    expect(latest?.isListening).toBe(true);
-    expect(latest?.draftTranscript).toBe("Em tối ưu tree 7000 nodes");
+    expect(currentInput).toBe("Existing note: Em tối ưu tree 7000 nodes");
 
-    const committed = controller.commit();
-    expect(committed).toBe("Em tối ưu tree 7000 nodes");
-    expect(abortSpy).toHaveBeenCalledTimes(1);
-    expect(firstInstance?.onresult).toBeNull();
-    expect(firstInstance?.onerror).toBeNull();
-    expect(firstInstance?.onend).toBeNull();
+    controller.toggle("VI", currentInput);
+    expect(stopSpy).toHaveBeenCalledTimes(1);
+    expect(snapshots[snapshots.length - 1]?.isListening).toBe(false);
+    expect(currentInput).toBe("Existing note: Em tối ưu tree 7000 nodes");
 
-    expect(snapshots[snapshots.length - 1]).toEqual({
-      isListening: false,
-      draftTranscript: "",
-      error: null
-    });
-
-    controller.start("EN");
+    controller.start("EN", "");
     const secondInstance = instances[1];
     expect(secondInstance?.lang).toBe("en-US");
     controller.dispose();
     expect(abortSpy).toHaveBeenCalledTimes(2);
     expect(secondInstance?.onresult).toBeNull();
+    expect(secondInstance?.onerror).toBeNull();
+    expect(secondInstance?.onend).toBeNull();
   });
 
-  it("reports unsupported browser gracefully without throwing", () => {
+  it("handles unsupported browsers and speech error events safely", () => {
     const snapshots: VoiceInputSnapshot[] = [];
-    const controller = createVoiceInputController({
+    const unsupported = createVoiceInputController({
       getRecognitionConstructor: () => null,
-      onChange: (snap) => snapshots.push(snap)
+      onStateChange: (snap) => snapshots.push(snap),
+      onTranscriptChange: () => undefined
     });
 
-    controller.start("EN");
+    unsupported.start("EN");
     expect(snapshots[snapshots.length - 1]?.error).toContain("not supported");
     expect(snapshots[snapshots.length - 1]?.isListening).toBe(false);
-  });
 
-  it("handles permission errors, no-speech, aborted errors, stop, and cancel cleanly", () => {
     const instances: SpeechRecognitionLike[] = [];
-    const stopSpy = vi.fn();
-    const abortSpy = vi.fn();
-
     class FakeSpeechRecognition implements SpeechRecognitionLike {
       lang = "";
       interimResults = false;
@@ -102,17 +95,17 @@ describe("use-voice-input controller", () => {
       onerror: SpeechRecognitionLike["onerror"] = null;
       onend: SpeechRecognitionLike["onend"] = null;
       start = vi.fn();
-      stop = stopSpy;
-      abort = abortSpy;
+      stop = vi.fn();
+      abort = vi.fn();
       constructor() {
         instances.push(this);
       }
     }
 
-    const snapshots: VoiceInputSnapshot[] = [];
     const controller = createVoiceInputController({
       getRecognitionConstructor: () => FakeSpeechRecognition,
-      onChange: (snap) => snapshots.push(snap)
+      onStateChange: (snap) => snapshots.push(snap),
+      onTranscriptChange: () => undefined
     });
 
     controller.start("EN");
@@ -126,22 +119,5 @@ describe("use-voice-input controller", () => {
     controller.start("VI");
     instances[1]?.onerror?.({ error: "no-speech" });
     expect(snapshots[snapshots.length - 1]?.error).toContain("No speech");
-
-    controller.start("EN");
-    instances[2]?.onresult?.({
-      resultIndex: 0,
-      results: [{ isFinal: true, 0: { transcript: "Draft words" } }]
-    });
-    controller.stop();
-    expect(stopSpy).toHaveBeenCalledTimes(1);
-    instances[2]?.onend?.();
-    expect(snapshots[snapshots.length - 1]?.isListening).toBe(false);
-
-    controller.cancel();
-    expect(snapshots[snapshots.length - 1]).toEqual({
-      isListening: false,
-      draftTranscript: "",
-      error: null
-    });
   });
 });

@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   ArrowLeft,
   BookOpen,
-  Check,
   ChevronDown,
   ChevronUp,
   FastForward,
@@ -23,7 +22,9 @@ import {
   ROUND_STAGE_BLUEPRINTS,
   type InterviewMessageDto,
   type InterviewRoundType,
-  type InterviewSessionDetailDto
+  type InterviewSessionDetailDto,
+  type InterviewSessionStatus,
+  type SalaryContext
 } from "@career-os/shared";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -42,6 +43,46 @@ interface InterviewRoomWorkspaceProps {
 
 type HintViewMode = "outline" | "sample";
 
+export function formatInterviewStatusLabel(status: InterviewSessionStatus): string {
+  switch (status) {
+    case "IN_PROGRESS":
+      return "In Progress";
+    case "SCORING":
+      return "Scoring";
+    case "COMPLETED":
+      return "Completed";
+    case "FAILED":
+      return "Failed";
+    case "ABORTED":
+      return "Ended";
+  }
+}
+
+export function formatSalaryContextBadge(salaryContext: SalaryContext): string {
+  const basisLabel = salaryContext.basis === "GROSS" ? "Gross" : "Net";
+  const suffix = `${salaryContext.currency} ${basisLabel}`;
+  const current = salaryContext.currentSalary?.trim();
+  const expected = salaryContext.expectedSalary?.trim();
+  const offer = salaryContext.initialOffer?.trim();
+
+  if (offer && expected) {
+    return `Offer ${offer} → ${expected} (${suffix})`;
+  }
+  if (current && expected) {
+    return `${current} → ${expected} (${suffix})`;
+  }
+  if (expected) {
+    return `Target ${expected} (${suffix})`;
+  }
+  if (offer) {
+    return `Offer ${offer} (${suffix})`;
+  }
+  if (current) {
+    return `Current ${current} (${suffix})`;
+  }
+  return `${salaryContext.currency} · ${basisLabel}`;
+}
+
 export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspaceProps) {
   const [session, setSession] = React.useState<InterviewSessionDetailDto>(initialSession);
   const [answerDraft, setAnswerDraft] = React.useState("");
@@ -59,7 +100,7 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
   const chatEndRef = React.useRef<HTMLDivElement | null>(null);
   const { isStreaming, streamingText, streamError, sendTurn, stopStreaming } =
     useInterviewStream(session.id);
-  const voice = useVoiceInput(session.language);
+  const voice = useVoiceInput(session.language, setAnswerDraft);
 
   const messageCount = session.messages.length;
   React.useEffect(() => {
@@ -85,6 +126,10 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
   async function handleSubmitAnswer(event?: React.FormEvent) {
     event?.preventDefault();
     if (isStreaming || session.status !== "IN_PROGRESS") return;
+
+    if (voice.isListening) {
+      voice.stop();
+    }
 
     const trimmed = answerDraft.trim();
     if (!trimmed) {
@@ -119,6 +164,9 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
 
   async function handleQuickAction(action: "skip" | "next_stage") {
     if (isStreaming || session.status !== "IN_PROGRESS") return;
+    if (voice.isListening) {
+      voice.stop();
+    }
     setActionError(null);
 
     await sendTurn(
@@ -185,6 +233,9 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
 
   async function handleFinishInterview() {
     if (isFinishing || isStreaming) return;
+    if (voice.isListening) {
+      voice.stop();
+    }
     setIsFinishing(true);
     setActionError(null);
 
@@ -218,6 +269,9 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
 
   async function handleAbortSession() {
     if (isAborting || isStreaming) return;
+    if (voice.isListening) {
+      voice.stop();
+    }
     setIsAborting(true);
     setActionError(null);
 
@@ -242,20 +296,14 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
     }
   }
 
-  function handleCommitVoice() {
-    const spoken = voice.commit();
-    if (!spoken) return;
-    setAnswerDraft((prev) => (prev.trim() ? `${prev.trim()} ${spoken}` : spoken));
-  }
-
   const isScorecardPhase =
     session.status === "SCORING" ||
     session.status === "COMPLETED" ||
     session.status === "FAILED";
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="flex h-full min-h-0 flex-col gap-3">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <Link
             href={`/scanner/${session.jobApplicationId}`}
@@ -276,156 +324,162 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
           <Badge variant="outline">{session.language}</Badge>
           {session.salaryContext ? (
             <Badge variant="secondary">
-              {session.salaryContext.currency} · {session.salaryContext.basis}
+              {formatSalaryContextBadge(session.salaryContext)}
             </Badge>
           ) : null}
           <Badge
             variant={session.status === "IN_PROGRESS" ? "default" : "secondary"}
           >
-            {session.status}
+            {formatInterviewStatusLabel(session.status)}
           </Badge>
         </div>
       </div>
 
-      <Card>
-        <CardHeader className="pb-4">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <CardTitle className="text-xl">
-                {session.jobTitle} — {session.companyName}
-              </CardTitle>
-              <p className="mt-1 text-sm text-slate-600">{roundLabel}</p>
-            </div>
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[380px_minmax(0,1fr)]">
+        <aside className="flex min-h-0 flex-col lg:overflow-y-auto">
+          <Card className="flex flex-col">
+            <CardHeader className="space-y-3 pb-4">
+              <div>
+                <CardTitle className="text-lg leading-snug">
+                  {session.jobTitle} — {session.companyName}
+                </CardTitle>
+                <p className="mt-1 text-xs text-slate-600">{roundLabel}</p>
+              </div>
 
-            {session.status === "IN_PROGRESS" ? (
-              <div className="flex flex-wrap items-center gap-2">
-                {session.stageInfo.canAdvanceStage ? (
+              {session.status === "IN_PROGRESS" ? (
+                <div className="flex flex-wrap items-center gap-2 border-y border-slate-200 py-3">
+                  {session.stageInfo.canAdvanceStage ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={isStreaming || isFinishing}
+                      onClick={() => handleQuickAction("next_stage")}
+                    >
+                      <FastForward className="h-3.5 w-3.5" />
+                      Next Stage
+                    </Button>
+                  ) : null}
+
                   <Button
                     type="button"
                     size="sm"
-                    variant="outline"
-                    disabled={isStreaming || isFinishing}
-                    onClick={() => handleQuickAction("next_stage")}
+                    disabled={isStreaming || isFinishing || candidateTurnsCount < 1}
+                    onClick={handleFinishInterview}
+                    title={
+                      candidateTurnsCount < 1
+                        ? "Submit at least 1 answer before finishing"
+                        : undefined
+                    }
                   >
-                    <FastForward className="h-3.5 w-3.5" />
-                    Next Stage
+                    <Flag className="h-3.5 w-3.5" />
+                    {isFinishing ? "Submitting..." : "Finish & Score"}
                   </Button>
-                ) : null}
 
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={isStreaming || isFinishing || candidateTurnsCount < 1}
-                  onClick={handleFinishInterview}
-                  title={
-                    candidateTurnsCount < 1
-                      ? "Submit at least 1 answer before finishing"
-                      : undefined
-                  }
-                >
-                  <Flag className="h-3.5 w-3.5" />
-                  {isFinishing ? "Submitting..." : "Finish & Score"}
-                </Button>
-
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  disabled={isStreaming || isAborting}
-                  onClick={handleAbortSession}
-                >
-                  <XCircle className="h-3.5 w-3.5 text-slate-500" />
-                  End
-                </Button>
-              </div>
-            ) : null}
-          </div>
-
-          <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
-            {blueprints.map((stage) => {
-              const isCompletedStage =
-                session.status === "COMPLETED" || stage.stageOrder < session.currentStage;
-              const isCurrent =
-                session.status !== "COMPLETED" && stage.stageOrder === session.currentStage;
-
-              return (
-                <div
-                  key={stage.key}
-                  className={`rounded-lg border px-3 py-2 text-xs transition-colors ${
-                    isCompletedStage
-                      ? "border-emerald-200 bg-emerald-50 text-emerald-900"
-                      : isCurrent
-                        ? "border-slate-900 bg-slate-900 text-white"
-                        : "border-slate-200 bg-slate-50 text-slate-500"
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-1 font-semibold">
-                    <span>Stage {stage.stageOrder}</span>
-                    {isCurrent && session.status === "IN_PROGRESS" ? (
-                      <span className="text-[10px] font-normal opacity-80">
-                        M {session.stageInfo.mainQuestionsAsked}/
-                        {session.stageInfo.maxMainQuestions} · F{" "}
-                        {session.stageInfo.followUpsAsked}/
-                        {session.stageInfo.maxFollowUps}
-                      </span>
-                    ) : null}
-                  </div>
-                  <p className="mt-0.5 line-clamp-1">
-                    {session.language === "VI" ? stage.titleVi : stage.titleEn}
-                  </p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    disabled={isStreaming || isAborting}
+                    onClick={handleAbortSession}
+                  >
+                    <XCircle className="h-3.5 w-3.5 text-slate-500" />
+                    End
+                  </Button>
                 </div>
-              );
-            })}
-          </div>
-        </CardHeader>
-      </Card>
+              ) : null}
+            </CardHeader>
 
-      {actionError || streamError ? (
-        <Alert variant="destructive">{actionError ?? streamError}</Alert>
-      ) : null}
+            <CardContent className="pt-0">
+              <div className="space-y-2">
+                {blueprints.map((stage) => {
+                  const isCompletedStage =
+                    session.status === "COMPLETED" ||
+                    stage.stageOrder < session.currentStage;
+                  const isCurrent =
+                    session.status !== "COMPLETED" &&
+                    stage.stageOrder === session.currentStage;
 
-      {isScorecardPhase ? (
-        <div className="space-y-4">
-          <InterviewScorecardView
-            session={session}
-            onSessionUpdated={setSession}
-            onPracticeRound={(roundType) => setNextRoundModal(roundType)}
-          />
-
-          <div className="rounded-xl border border-slate-200 bg-white">
-            <button
-              type="button"
-              onClick={() => setShowTranscriptInScorecard((prev) => !prev)}
-              className="flex w-full items-center justify-between px-5 py-3.5 text-left text-sm font-semibold text-slate-900 hover:bg-slate-50"
-            >
-              <span>Full Interview Transcript ({session.messages.length} turns)</span>
-              {showTranscriptInScorecard ? (
-                <ChevronUp className="h-4 w-4 text-slate-500" />
-              ) : (
-                <ChevronDown className="h-4 w-4 text-slate-500" />
-              )}
-            </button>
-            {showTranscriptInScorecard ? (
-              <div className="space-y-3 border-t border-slate-200 p-5">
-                {session.messages.map((msg) => (
-                  <TranscriptMessageCard
-                    key={msg.id}
-                    message={msg}
-                    activeMode={activeHintTab[msg.id] ?? null}
-                    hintLoading={hintLoadingId === msg.id}
-                    allowFetchHint={false}
-                    onToggleHint={handleToggleHint}
-                  />
-                ))}
+                  return (
+                    <div
+                      key={stage.key}
+                      className={`rounded-lg border px-3 py-2 text-xs transition-colors ${
+                        isCompletedStage
+                          ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                          : isCurrent
+                            ? "border-slate-900 bg-slate-900 text-white"
+                            : "border-slate-200 bg-slate-50 text-slate-500"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 font-semibold">
+                        <span>Stage {stage.stageOrder}</span>
+                        {isCurrent && session.status === "IN_PROGRESS" ? (
+                          <span className="text-[10px] font-normal opacity-80">
+                            M {session.stageInfo.mainQuestionsAsked}/
+                            {session.stageInfo.maxMainQuestions} · F{" "}
+                            {session.stageInfo.followUpsAsked}/
+                            {session.stageInfo.maxFollowUps}
+                          </span>
+                        ) : null}
+                      </div>
+                      <p className="mt-0.5 leading-snug">
+                        {session.language === "VI" ? stage.titleVi : stage.titleEn}
+                      </p>
+                    </div>
+                  );
+                })}
               </div>
-            ) : null}
-          </div>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          <Card>
-            <CardContent className="space-y-4 p-5">
-              <div className="max-h-[540px] space-y-4 overflow-y-auto pr-1">
+            </CardContent>
+          </Card>
+        </aside>
+
+        <section className="flex min-h-0 flex-col overflow-hidden">
+          {actionError || streamError ? (
+            <Alert variant="destructive" className="mb-3 shrink-0">
+              {actionError ?? streamError}
+            </Alert>
+          ) : null}
+
+          {isScorecardPhase ? (
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
+              <InterviewScorecardView
+                session={session}
+                onSessionUpdated={setSession}
+                onPracticeRound={(roundType) => setNextRoundModal(roundType)}
+              />
+
+              <div className="rounded-xl border border-slate-200 bg-white">
+                <button
+                  type="button"
+                  onClick={() => setShowTranscriptInScorecard((prev) => !prev)}
+                  className="flex w-full items-center justify-between px-5 py-3.5 text-left text-sm font-semibold text-slate-900 hover:bg-slate-50"
+                >
+                  <span>Full Interview Transcript ({session.messages.length} turns)</span>
+                  {showTranscriptInScorecard ? (
+                    <ChevronUp className="h-4 w-4 text-slate-500" />
+                  ) : (
+                    <ChevronDown className="h-4 w-4 text-slate-500" />
+                  )}
+                </button>
+                {showTranscriptInScorecard ? (
+                  <div className="space-y-3 border-t border-slate-200 p-5">
+                    {session.messages.map((msg) => (
+                      <TranscriptMessageCard
+                        key={msg.id}
+                        message={msg}
+                        activeMode={activeHintTab[msg.id] ?? null}
+                        hintLoading={hintLoadingId === msg.id}
+                        allowFetchHint={false}
+                        onToggleHint={handleToggleHint}
+                      />
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          ) : (
+            <Card className="flex h-full min-h-0 flex-col overflow-hidden">
+              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 sm:p-5">
                 {session.messages.map((msg) => (
                   <TranscriptMessageCard
                     key={msg.id}
@@ -438,7 +492,7 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
                 ))}
 
                 {isStreaming ? (
-                  <div className="mr-8 rounded-xl border border-blue-200 bg-blue-50/70 p-4">
+                  <div className="mr-6 rounded-xl border border-blue-200 bg-blue-50/70 p-4">
                     <div className="mb-1.5 flex items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-blue-900">
                         Interviewer (Streaming...)
@@ -464,109 +518,87 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
               </div>
 
               {effectiveReadyToFinish && session.status === "IN_PROGRESS" ? (
-                <Alert className="flex flex-wrap items-center justify-between gap-3 border-emerald-200 bg-emerald-50 text-emerald-900">
-                  <span>
-                    All interview stages are complete. Submit to generate your detailed Scorecard.
-                  </span>
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={handleFinishInterview}
-                    disabled={isFinishing}
-                  >
-                    <Flag className="h-3.5 w-3.5" />
-                    {isFinishing ? "Submitting..." : "Finish & Score Now"}
-                  </Button>
-                </Alert>
+                <div className="shrink-0 border-t border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <span>
+                      All interview stages are complete. Submit to generate your detailed Scorecard.
+                    </span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={handleFinishInterview}
+                      disabled={isFinishing}
+                    >
+                      <Flag className="h-3.5 w-3.5" />
+                      {isFinishing ? "Submitting..." : "Finish & Score Now"}
+                    </Button>
+                  </div>
+                </div>
               ) : null}
 
               {session.status === "IN_PROGRESS" ? (
                 <form
                   onSubmit={handleSubmitAnswer}
-                  className="space-y-3 border-t border-slate-200 pt-4"
+                  className="shrink-0 space-y-2.5 border-t border-slate-200 bg-white p-4"
                 >
-                  {voice.isListening || voice.draftTranscript || voice.error ? (
-                    <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-semibold text-blue-900">
-                          {voice.isListening
-                            ? "Listening... speak naturally, then click OK to insert."
-                            : "Voice Draft Ready"}
-                        </span>
-                        <div className="flex items-center gap-1.5">
-                          {voice.isListening ? (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              onClick={voice.stop}
-                              className="h-7 text-xs"
-                            >
-                              Pause Mic
-                            </Button>
-                          ) : null}
-                          <Button
-                            type="button"
-                            size="sm"
-                            onClick={handleCommitVoice}
-                            disabled={!voice.draftTranscript}
-                            className="h-7 text-xs"
-                          >
-                            <Check className="h-3.5 w-3.5" />
-                            OK — Insert
-                          </Button>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            onClick={voice.cancel}
-                            className="h-7 text-xs"
-                          >
-                            Cancel
-                          </Button>
-                        </div>
-                      </div>
-                      {voice.error ? (
-                        <p className="mt-1.5 text-red-700">{voice.error}</p>
-                      ) : (
-                        <p className="mt-1.5 min-h-[20px] italic text-slate-800">
-                          {voice.draftTranscript || "Waiting for speech..."}
-                        </p>
-                      )}
-                    </div>
+                  {voice.error ? (
+                    <p className="text-xs text-red-600">{voice.error}</p>
+                  ) : voice.isListening ? (
+                    <p className="flex items-center gap-1.5 text-xs font-medium text-blue-700">
+                      <span className="h-2 w-2 animate-pulse rounded-full bg-red-500" />
+                      Listening — dictating directly into answer box (click Mic again to stop and edit)...
+                    </p>
                   ) : null}
 
                   <Textarea
                     value={answerDraft}
                     onChange={(event) => setAnswerDraft(event.target.value)}
                     onKeyDown={(event) => {
+                      if (voice.isListening) return;
                       if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
                         event.preventDefault();
                         void handleSubmitAnswer();
                       }
                     }}
+                    readOnly={voice.isListening}
                     disabled={isStreaming || effectiveReadyToFinish}
                     placeholder={
                       session.language === "VI"
-                        ? "Nhập câu trả lời của bạn (hoặc bấm Voice để đọc nháp rồi chỉnh thuật ngữ) · Ctrl+Enter để gửi"
-                        : "Type your answer (or use Voice to dictate and edit terms) · Ctrl+Enter to send"
+                        ? "Nhập câu trả lời của bạn hoặc bấm Mic để nói trực tiếp vào ô · Ctrl+Enter để gửi"
+                        : "Type your answer or click Mic to dictate directly · Ctrl+Enter to send"
                     }
-                    className="min-h-[110px]"
+                    className={`min-h-[88px] max-h-[140px] resize-none ${
+                      voice.isListening ? "border-blue-400 bg-blue-50/30 ring-2 ring-blue-200" : ""
+                    }`}
                   />
 
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={isStreaming || effectiveReadyToFinish}
+                      onClick={() => handleQuickAction("skip")}
+                    >
+                      <SkipForward className="h-4 w-4" />
+                      Skip Question
+                    </Button>
+
+                    <div className="flex items-center gap-2">
                       <Button
                         type="button"
                         variant={voice.isListening ? "destructive" : "outline"}
                         size="sm"
-                        disabled={isStreaming || effectiveReadyToFinish || !voice.isSupported}
-                        onClick={() =>
-                          voice.isListening ? voice.stop() : voice.start()
+                        disabled={
+                          isStreaming || effectiveReadyToFinish || !voice.isSupported
                         }
+                        onClick={() => voice.toggle(answerDraft)}
+                        aria-label={voice.isListening ? "Stop voice input" : "Start voice input"}
                         title={
                           voice.isSupported
-                            ? "Dictate response using browser Speech Recognition"
+                            ? voice.isListening
+                              ? "Stop microphone"
+                              : "Dictate directly into answer box"
                             : "Web Speech API is not supported in this browser"
                         }
                       >
@@ -575,39 +607,31 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
                         ) : (
                           <Mic className="h-4 w-4" />
                         )}
-                        {voice.isListening ? "Stop Mic" : "Voice"}
+                        {voice.isListening ? "Stop" : "Mic"}
                       </Button>
 
                       <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
+                        type="submit"
                         disabled={isStreaming || effectiveReadyToFinish}
-                        onClick={() => handleQuickAction("skip")}
                       >
-                        <SkipForward className="h-4 w-4" />
-                        Skip Question
+                        <Send className="h-4 w-4" />
+                        {isStreaming ? "Streaming..." : "Send Answer"}
                       </Button>
                     </div>
-
-                    <Button
-                      type="submit"
-                      disabled={isStreaming || effectiveReadyToFinish}
-                    >
-                      <Send className="h-4 w-4" />
-                      {isStreaming ? "Streaming..." : "Send Answer"}
-                    </Button>
                   </div>
                 </form>
               ) : (
-                <Alert>
-                  This interview session has been marked as <strong>{session.status}</strong>.
-                </Alert>
+                <div className="shrink-0 border-t border-slate-200 p-4">
+                  <Alert>
+                    This interview session has been marked as{" "}
+                    <strong>{formatInterviewStatusLabel(session.status)}</strong>.
+                  </Alert>
+                </div>
               )}
-            </CardContent>
-          </Card>
-        </div>
-      )}
+            </Card>
+          )}
+        </section>
+      </div>
 
       <StartInterviewModal
         isOpen={nextRoundModal !== null}

@@ -8,7 +8,6 @@ import type {
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getSessionState } from "@/features/auth/server/auth-session";
-import { InterviewPipelineBar } from "@/features/interview";
 import { PowerEditWorkspace } from "@/features/scanner";
 import { serverApiFetch } from "@/lib/server-api";
 
@@ -67,14 +66,6 @@ export default async function ScannerDetailPage({
         </Link>
       </div>
 
-      <InterviewPipelineBar
-        jobApplicationId={application.id}
-        companyName={application.companyName}
-        jobTitle={application.jobTitle}
-        defaultLanguage={application.language as InterviewLanguage}
-        sessions={interviewSessions}
-      />
-
       <PowerEditWorkspace
         applicationId={application.id}
         userName={session.user.name}
@@ -91,6 +82,8 @@ export default async function ScannerDetailPage({
         xyzSuggestions={scanResult.xyzSuggestions}
         generatedEmails={scanResult.generatedEmails}
         generatedCoverLetters={scanResult.generatedCoverLetters}
+        language={application.language as InterviewLanguage}
+        interviewSessions={interviewSessions}
       />
     </main>
   );

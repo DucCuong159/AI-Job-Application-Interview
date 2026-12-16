@@ -2,16 +2,29 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Award, Clock, Play, RotateCcw } from "lucide-react";
+import {
+  Award,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  Play,
+  RotateCcw,
+} from "lucide-react";
 import {
   INTERVIEW_ROUND_TYPES,
   type InterviewLanguage,
   type InterviewRoundType,
-  type InterviewSessionSummaryDto
+  type InterviewSessionSummaryDto,
 } from "@career-os/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { StartInterviewModal } from "./StartInterviewModal";
 
 interface InterviewPipelineBarProps {
@@ -21,6 +34,8 @@ interface InterviewPipelineBarProps {
   defaultLanguage?: InterviewLanguage;
   sessions: readonly InterviewSessionSummaryDto[];
   compact?: boolean;
+  collapsible?: boolean;
+  defaultOpen?: boolean;
 }
 
 const SHORT_ROUND_META: Record<
@@ -30,23 +45,23 @@ const SHORT_ROUND_META: Record<
   HR_SCREENING: {
     step: "R1",
     label: "HR Screening",
-    subtitle: "Motivation, JD fit & Gross/Net"
+    subtitle: "Motivation, JD fit & Gross/Net",
   },
   SPECIALIST_TECHNICAL: {
     step: "R2",
     label: "Specialist Panel",
-    subtitle: "CV deep-dive & live case/system"
+    subtitle: "CV deep-dive & live case/system",
   },
   CEO_EXECUTIVE: {
     step: "R3",
     label: "CEO / Executive",
-    subtitle: "ROI, ownership & ambiguity"
+    subtitle: "ROI, ownership & ambiguity",
   },
   OFFER_NEGOTIATION: {
     step: "R4",
     label: "Deal Offer",
-    subtitle: "Negotiate salary & win HR ally"
-  }
+    subtitle: "Negotiate salary & win HR ally",
+  },
 };
 
 function getScoreBadgeClass(score: number): string {
@@ -61,16 +76,17 @@ function getScoreBadgeClass(score: number): string {
 
 function summarizeRound(
   sessions: readonly InterviewSessionSummaryDto[],
-  roundType: InterviewRoundType
+  roundType: InterviewRoundType,
 ) {
   const matching = sessions.filter((item) => item.roundType === roundType);
   const activeSession =
     matching.find(
-      (item) => item.status === "IN_PROGRESS" || item.status === "SCORING"
+      (item) => item.status === "IN_PROGRESS" || item.status === "SCORING",
     ) ?? null;
 
   const completed = matching.filter(
-    (item) => item.status === "COMPLETED" && typeof item.overallScore === "number"
+    (item) =>
+      item.status === "COMPLETED" && typeof item.overallScore === "number",
   );
   let bestScore: number | null = null;
   let bestSessionId: string | null = null;
@@ -91,7 +107,7 @@ function summarizeRound(
     activeSession,
     failedSession,
     bestScore,
-    bestSessionId: bestSessionId ?? completed[0]?.id ?? null
+    bestSessionId: bestSessionId ?? completed[0]?.id ?? null,
   };
 }
 
@@ -101,11 +117,13 @@ export function InterviewPipelineBar({
   jobTitle,
   defaultLanguage = "EN",
   sessions,
-  compact = false
+  compact = false,
+  collapsible = false,
+  defaultOpen = true,
 }: InterviewPipelineBarProps) {
-  const [selectedRound, setSelectedRound] = React.useState<InterviewRoundType | null>(
-    null
-  );
+  const [selectedRound, setSelectedRound] =
+    React.useState<InterviewRoundType | null>(null);
+  const [isOpen, setIsOpen] = React.useState(defaultOpen);
 
   if (compact) {
     return (
@@ -127,7 +145,9 @@ export function InterviewPipelineBar({
                     {meta.step}: {meta.label}
                   </span>
                   <span className="rounded bg-blue-100 px-1 text-[10px]">
-                    {summary.activeSession.status === "SCORING" ? "Scoring" : "Resume"}
+                    {summary.activeSession.status === "SCORING"
+                      ? "Scoring"
+                      : "Resume"}
                   </span>
                 </Link>
               );
@@ -165,9 +185,7 @@ export function InterviewPipelineBar({
                     href={`/interview/${summary.failedSession.id}`}
                     className="inline-flex items-center gap-1 rounded-md border border-red-300 bg-red-50 px-2 py-1 text-[11px] font-medium text-red-700 transition-colors hover:bg-red-100"
                   >
-                    <span>
-                      {meta.step}: Retry Score
-                    </span>
+                    <span>{meta.step}: Retry Score</span>
                   </Link>
                   <button
                     type="button"
@@ -211,103 +229,153 @@ export function InterviewPipelineBar({
     );
   }
 
+  const expanded = collapsible ? isOpen : true;
+
   return (
     <>
       <Card>
-        <CardHeader className="pb-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <CardTitle className="text-base">
-                Mock Interview Pipeline (4 Rounds)
-              </CardTitle>
-              <CardDescription>
-                Practice any round freely with live SSE questioning, CV-grounded hints, and BullMQ scoring.
-              </CardDescription>
+        <CardHeader className={expanded ? "pb-2.5" : "py-3.5"}>
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <CardTitle className="text-base">
+                  Mock Interview Pipeline (4 Rounds)
+                </CardTitle>
+                <Badge variant="outline" className="text-[11px]">
+                  {sessions.length} session{sessions.length === 1 ? "" : "s"}
+                </Badge>
+              </div>
+              {expanded ? (
+                <CardDescription className="mt-0.5 text-xs">
+                  Practice any round with live SSE questioning, hints, and
+                  BullMQ scoring.
+                </CardDescription>
+              ) : null}
             </div>
-            <Badge variant="outline">
-              {sessions.length} session{sessions.length === 1 ? "" : "s"}
-            </Badge>
+
+            {collapsible ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-expanded={expanded}
+                aria-label="Toggle Mock Interview Pipeline"
+                onClick={() => setIsOpen((prev) => !prev)}
+                className="h-7 w-7 shrink-0 p-0 text-slate-500 hover:text-slate-900"
+              >
+                {expanded ? (
+                  <ChevronUp className="h-4 w-4" />
+                ) : (
+                  <ChevronDown className="h-4 w-4" />
+                )}
+              </Button>
+            ) : null}
           </div>
         </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {INTERVIEW_ROUND_TYPES.map((roundType) => {
-              const meta = SHORT_ROUND_META[roundType];
-              const summary = summarizeRound(sessions, roundType);
 
-              return (
-                <div
-                  key={roundType}
-                  className="flex flex-col justify-between rounded-lg border border-slate-200 bg-slate-50/70 p-3.5"
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <Badge variant="secondary" className="text-[11px]">
-                        {meta.step}
-                      </Badge>
-                      {summary.bestScore !== null ? (
-                        <Badge
-                          variant="outline"
-                          className={getScoreBadgeClass(summary.bestScore)}
+        {expanded ? (
+          <CardContent className="pt-0">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {INTERVIEW_ROUND_TYPES.map((roundType) => {
+                const meta = SHORT_ROUND_META[roundType];
+                const summary = summarizeRound(sessions, roundType);
+
+                return (
+                  <div
+                    key={roundType}
+                    className="flex flex-col justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50/70 p-2.5"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-1.5">
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <Badge
+                            variant="secondary"
+                            className="px-1.5 py-0 text-[10px]"
+                          >
+                            {meta.step}
+                          </Badge>
+                          <h3 className="truncate text-xs font-semibold text-slate-900">
+                            {meta.label}
+                          </h3>
+                        </div>
+                        {summary.bestScore !== null ? (
+                          <Badge
+                            variant="outline"
+                            className={`shrink-0 px-1.5 py-0 text-[10px] ${getScoreBadgeClass(summary.bestScore)}`}
+                          >
+                            {summary.bestScore}%
+                          </Badge>
+                        ) : (
+                          <span className="shrink-0 text-[10px] text-slate-500">
+                            Not started
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-0.5 truncate text-[11px] text-slate-500">
+                        {meta.subtitle}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      {summary.activeSession ? (
+                        <Link
+                          href={`/interview/${summary.activeSession.id}`}
+                          className={buttonVariants({
+                            size: "sm",
+                            className: "h-7 w-full px-2.5 text-xs",
+                          })}
                         >
-                          Best: {summary.bestScore}/100
-                        </Badge>
+                          <Clock className="h-3 w-3" />
+                          {summary.activeSession.status === "SCORING"
+                            ? "Scoring"
+                            : "Resume"}
+                        </Link>
                       ) : (
-                        <span className="text-[11px] text-slate-500">Not attempted</span>
+                        <>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant={
+                              summary.bestScore !== null ? "outline" : "default"
+                            }
+                            className="h-7 flex-1 px-2.5 text-xs"
+                            onClick={() => setSelectedRound(roundType)}
+                          >
+                            <Play className="h-3 w-3" />
+                            {summary.bestScore !== null ? "Retry" : "Start"}
+                          </Button>
+                          {summary.bestSessionId ? (
+                            <Link
+                              href={`/interview/${summary.bestSessionId}`}
+                              className={buttonVariants({
+                                size: "sm",
+                                variant: "ghost",
+                                className: "h-7 px-2 text-xs",
+                              })}
+                            >
+                              Score
+                            </Link>
+                          ) : summary.failedSession ? (
+                            <Link
+                              href={`/interview/${summary.failedSession.id}`}
+                              className={buttonVariants({
+                                size: "sm",
+                                variant: "outline",
+                                className: "h-7 px-2 text-xs",
+                              })}
+                            >
+                              Retry Score
+                            </Link>
+                          ) : null}
+                        </>
                       )}
                     </div>
-                    <h3 className="mt-2 text-sm font-semibold text-slate-900">
-                      {meta.label}
-                    </h3>
-                    <p className="mt-0.5 text-xs text-slate-600">{meta.subtitle}</p>
                   </div>
-
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
-                    {summary.activeSession ? (
-                      <Link
-                        href={`/interview/${summary.activeSession.id}`}
-                        className={buttonVariants({ size: "sm", className: "w-full" })}
-                      >
-                        <Clock className="h-3.5 w-3.5" />
-                        {summary.activeSession.status === "SCORING"
-                          ? "View Scoring"
-                          : "Resume Session"}
-                      </Link>
-                    ) : (
-                      <>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant={summary.bestScore !== null ? "outline" : "default"}
-                          className="flex-1"
-                          onClick={() => setSelectedRound(roundType)}
-                        >
-                          <Play className="h-3.5 w-3.5" />
-                          {summary.bestScore !== null ? "Practice Again" : "Start Round"}
-                        </Button>
-                        {summary.bestSessionId ? (
-                          <Link
-                            href={`/interview/${summary.bestSessionId}`}
-                            className={buttonVariants({ size: "sm", variant: "ghost" })}
-                          >
-                            Scorecard
-                          </Link>
-                        ) : summary.failedSession ? (
-                          <Link
-                            href={`/interview/${summary.failedSession.id}`}
-                            className={buttonVariants({ size: "sm", variant: "outline" })}
-                          >
-                            Retry Score
-                          </Link>
-                        ) : null}
-                      </>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </CardContent>
+                );
+              })}
+            </div>
+          </CardContent>
+        ) : null}
       </Card>
 
       <StartInterviewModal
