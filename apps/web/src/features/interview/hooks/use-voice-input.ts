@@ -55,17 +55,56 @@ export function mapInterviewLanguageToSpeechLocale(language: InterviewLanguage):
   return language === "VI" ? "vi-VN" : "en-US";
 }
 
+export const VOICE_PAUSE_MERGE_WINDOW_MS = 3500;
+
+export function mergeVoiceFinalSegment(
+  prev: string,
+  nextRaw: string,
+  elapsedMs: number | null,
+  language: InterviewLanguage = "VI"
+): string {
+  const next = nextRaw.trim();
+  if (!next) {
+    return prev;
+  }
+  if (!prev) {
+    return next;
+  }
+
+  if (elapsedMs !== null && elapsedMs < VOICE_PAUSE_MERGE_WINDOW_MS) {
+    const strippedPrev = prev.replace(/\.+\s*$/, "").trimEnd();
+    const firstWord = next.split(/\s+/)[0] ?? "";
+    const shouldLowercase =
+      /^[A-ZÀ-Ỹ][a-zà-ỹ]*$/.test(firstWord) &&
+      !(language === "EN" && firstWord === "I");
+    const normalizedNext = shouldLowercase
+      ? `${next.charAt(0).toLowerCase()}${next.slice(1)}`
+      : next;
+    return `${strippedPrev} ${normalizedNext}`.trim();
+  }
+
+  return `${prev} ${next}`.trim();
+}
+
 export function createVoiceInputController(options: {
   getRecognitionConstructor: () => SpeechRecognitionConstructor | null;
   onStateChange: (snapshot: VoiceInputSnapshot) => void;
   onTranscriptChange: (nextText: string) => void;
+  now?: () => number;
 }) {
   let recognition: SpeechRecognitionLike | null = null;
   let isListening = false;
+  let shouldListen = false;
+  let activeLanguage: InterviewLanguage = "EN";
+  let networkRetryCount = 0;
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
   let baseText = "";
   let finalTranscript = "";
   let interimTranscript = "";
   let error: string | null = null;
+  let lastFinalAtMs: number | null = null;
+
+  const MAX_NETWORK_RETRIES = 2;
 
   function buildCombinedText(): string {
     return [baseText.trim(), finalTranscript.trim(), interimTranscript.trim()]
@@ -76,6 +115,13 @@ export function createVoiceInputController(options: {
 
   function emitState(): void {
     options.onStateChange({ isListening, error });
+  }
+
+  function clearRetryTimer(): void {
+    if (retryTimer !== null) {
+      clearTimeout(retryTimer);
+      retryTimer = null;
+    }
   }
 
   function releaseRecognition(shouldAbort: boolean): void {
@@ -96,39 +142,50 @@ export function createVoiceInputController(options: {
     }
   }
 
-  function start(language: InterviewLanguage, existingText = ""): void {
+  function launchInstance(): void {
     const Ctor = options.getRecognitionConstructor();
     if (!Ctor) {
+      shouldListen = false;
+      isListening = false;
       error = "Voice input is not supported in this browser. You can type your answer directly.";
       emitState();
       return;
     }
 
     releaseRecognition(true);
-    baseText = existingText.trim();
-    finalTranscript = "";
-    interimTranscript = "";
-    error = null;
 
     try {
       const instance = new Ctor();
-      instance.lang = mapInterviewLanguageToSpeechLocale(language);
+      instance.lang = mapInterviewLanguageToSpeechLocale(activeLanguage);
       instance.interimResults = true;
       instance.continuous = true;
 
       instance.onresult = (event) => {
+        networkRetryCount = 0;
         let nextInterim = "";
         for (let i = event.resultIndex; i < event.results.length; i += 1) {
           const result = event.results[i];
           const transcript = result?.[0]?.transcript ?? "";
           if (!transcript) continue;
           if (result?.isFinal) {
-            finalTranscript = `${finalTranscript} ${transcript}`.trim();
+            const nowMs = options.now ? options.now() : Date.now();
+            const elapsedMs = lastFinalAtMs === null ? null : nowMs - lastFinalAtMs;
+            finalTranscript = mergeVoiceFinalSegment(
+              finalTranscript,
+              transcript,
+              elapsedMs,
+              activeLanguage
+            );
+            lastFinalAtMs = nowMs;
           } else {
             nextInterim = `${nextInterim} ${transcript}`.trim();
           }
         }
         interimTranscript = nextInterim;
+        if (error !== null) {
+          error = null;
+          emitState();
+        }
         options.onTranscriptChange(buildCombinedText());
       };
 
@@ -137,18 +194,42 @@ export function createVoiceInputController(options: {
         if (code === "aborted") {
           return;
         }
+        if (code === "network" && shouldListen && networkRetryCount < MAX_NETWORK_RETRIES) {
+          baseText = buildCombinedText();
+          finalTranscript = "";
+          interimTranscript = "";
+          networkRetryCount += 1;
+          releaseRecognition(false);
+          clearRetryTimer();
+          const delayMs = networkRetryCount === 1 ? 400 : 1000;
+          retryTimer = setTimeout(() => {
+            retryTimer = null;
+            if (!shouldListen) return;
+            launchInstance();
+          }, delayMs);
+          return;
+        }
+
+        shouldListen = false;
+        clearRetryTimer();
         error =
           code === "not-allowed"
             ? "Microphone permission was denied. Allow microphone access or type your answer."
             : code === "no-speech"
               ? "No speech detected. Try speaking closer to your microphone."
-              : `Voice recognition error (${code}).`;
+              : code === "network"
+                ? "Voice network connection dropped. Your spoken text was kept — click Mic to resume or keep typing."
+                : `Voice recognition error (${code}).`;
         isListening = false;
         releaseRecognition(false);
         emitState();
       };
 
       instance.onend = () => {
+        if (retryTimer !== null) {
+          return;
+        }
+        shouldListen = false;
         isListening = false;
         releaseRecognition(false);
         emitState();
@@ -159,6 +240,7 @@ export function createVoiceInputController(options: {
       emitState();
       instance.start();
     } catch {
+      shouldListen = false;
       isListening = false;
       releaseRecognition(false);
       error = "Unable to start voice recognition.";
@@ -166,7 +248,32 @@ export function createVoiceInputController(options: {
     }
   }
 
+  function start(language: InterviewLanguage, existingText = ""): void {
+    const Ctor = options.getRecognitionConstructor();
+    if (!Ctor) {
+      shouldListen = false;
+      isListening = false;
+      error = "Voice input is not supported in this browser. You can type your answer directly.";
+      emitState();
+      return;
+    }
+
+    clearRetryTimer();
+    shouldListen = true;
+    activeLanguage = language;
+    networkRetryCount = 0;
+    baseText = existingText.trim();
+    finalTranscript = "";
+    interimTranscript = "";
+    error = null;
+    lastFinalAtMs = null;
+
+    launchInstance();
+  }
+
   function stop(): void {
+    shouldListen = false;
+    clearRetryTimer();
     if (!recognition) {
       isListening = false;
       emitState();
@@ -192,6 +299,8 @@ export function createVoiceInputController(options: {
   }
 
   function dispose(): void {
+    shouldListen = false;
+    clearRetryTimer();
     releaseRecognition(true);
     isListening = false;
   }
