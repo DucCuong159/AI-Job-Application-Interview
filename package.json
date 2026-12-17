@@ -4,18 +4,18 @@
   "packageManager": "pnpm@12.29.0",
   "scripts": {
     "prepare": "husky",
-    "dev": "pnpm --filter @career-os/web dev",
-    "build": "pnpm --filter @career-os/web build",
+    "dev": "pnpm --parallel --stream --filter @career-os/api --filter @career-os/web dev",
+    "build": "pnpm --filter @career-os/api build && pnpm --filter @career-os/web build",
     "typecheck": "pnpm -r typecheck",
     "lint": "pnpm -r lint",
     "test": "pnpm -r test",
-    "db:up": "docker compose up -d postgres",
+    "db:up": "docker compose up -d postgres redis",
     "db:down": "docker compose down",
-    "db:validate": "pnpm --filter @career-os/web prisma:validate",
-    "db:generate": "pnpm --filter @career-os/web prisma:generate",
-    "db:migrate": "pnpm --filter @career-os/web prisma:migrate",
-    "db:seed": "pnpm --filter @career-os/web prisma:seed",
-    "db:studio": "pnpm --filter @career-os/web exec prisma studio"
+    "db:validate": "pnpm --filter @career-os/api prisma:validate",
+    "db:generate": "pnpm --filter @career-os/api prisma:generate",
+    "db:migrate": "pnpm --filter @career-os/api prisma:migrate",
+    "db:seed": "pnpm --filter @career-os/api prisma:seed",
+    "db:studio": "pnpm --filter @career-os/api exec prisma studio"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",

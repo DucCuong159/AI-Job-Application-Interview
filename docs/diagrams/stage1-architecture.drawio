@@ -1,0 +1,112 @@
+<mxGraphModel adaptiveColors="auto">
+  <root>
+    <mxCell id="0"/>
+    <mxCell id="1" parent="0"/>
+
+    <mxCell id="title" value="Kiến trúc Chặng 1: Next.js 16 (Pure FE + BFF) ↔ NestJS (apps/api) + Redis 7" style="text;html=1;fontSize=20;fontStyle=1;align=left;verticalAlign=middle;strokeColor=none;fillColor=none;" vertex="1" parent="1">
+      <mxGeometry x="40" y="10" width="840" height="36" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="browser" value="Trình duyệt (Browser)&lt;br&gt;&lt;small&gt;React 19 · apiFetch · HttpOnly Cookies&lt;/small&gt;" style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#E7F6EC;strokeColor=#8BCB9F;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="1">
+      <mxGeometry x="260" y="60" width="320" height="60" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="shared" value="packages/shared&lt;br&gt;&lt;small&gt;Zod Schemas · ATS Engine&lt;/small&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F2F4F7;strokeColor=#B8C0CC;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="1">
+      <mxGeometry x="660" y="60" width="220" height="60" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="web_box" value="apps/web — Next.js 16 (:3000 · Thuần Frontend &amp; BFF Proxy)" style="swimlane;startSize=32;whiteSpace=wrap;html=1;fillColor=#F4F8FF;strokeColor=#9DB8F2;fontColor=#1B1F24;fontSize=14;fontStyle=1;" vertex="1" parent="1">
+      <mxGeometry x="40" y="160" width="840" height="120" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="web_proxy" value="src/proxy.ts&lt;br&gt;&lt;small&gt;jose JWT Edge Check&lt;/small&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EEF4FF;strokeColor=#9DB8F2;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="web_box">
+      <mxGeometry x="20" y="45" width="220" height="60" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="web_ssr" value="RSC Pages (/dashboard, /scanner)&lt;br&gt;&lt;small&gt;serverApiFetch + Cookie&lt;/small&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EEF4FF;strokeColor=#9DB8F2;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="web_box">
+      <mxGeometry x="300" y="45" width="240" height="60" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="web_bff" value="/api/[...path] BFF Proxy&lt;br&gt;&lt;small&gt;getSetCookie · Multipart · SSE · 303&lt;/small&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EEF4FF;strokeColor=#9DB8F2;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="web_box">
+      <mxGeometry x="590" y="45" width="230" height="60" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="api_box" value="apps/api — NestJS (:4000 · Modular Backend &amp; Single DB Owner)" style="swimlane;startSize=32;whiteSpace=wrap;html=1;fillColor=#F5FBF7;strokeColor=#8BCB9F;fontColor=#1B1F24;fontSize=14;fontStyle=1;" vertex="1" parent="1">
+      <mxGeometry x="40" y="330" width="840" height="200" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="api_pipe" value="Pipeline Bảo vệ: JwtAuthGuard · RedisRateLimitGuard · IdempotencyInterceptor · ZodValidationPipe · ExceptionFilter" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFF6E0;strokeColor=#E8C36A;fontColor=#1B1F24;fontSize=13;fontStyle=1;" vertex="1" parent="api_box">
+      <mxGeometry x="20" y="44" width="800" height="44" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="mod_auth" value="AuthModule&lt;br&gt;&lt;small&gt;/api/auth/* · Rotation · CAS 409&lt;/small&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EEF4FF;strokeColor=#9DB8F2;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="api_box">
+      <mxGeometry x="20" y="114" width="240" height="66" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="mod_scans" value="ScansModule&lt;br&gt;&lt;small&gt;/api/scans/* · unpdf · Email/CL&lt;/small&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EEF4FF;strokeColor=#9DB8F2;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="api_box">
+      <mxGeometry x="300" y="114" width="240" height="66" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="mod_infra" value="Health &amp; QueueModule&lt;br&gt;&lt;small&gt;/api/health · BullMQ Ready&lt;/small&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EEF4FF;strokeColor=#9DB8F2;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="api_box">
+      <mxGeometry x="580" y="114" width="240" height="66" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="pg" value="PostgreSQL 16&lt;br&gt;&lt;small&gt;apps/api/prisma · relationJoins&lt;/small&gt;" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=10;whiteSpace=wrap;html=1;fillColor=#F3EEFF;strokeColor=#B9A6F0;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="1">
+      <mxGeometry x="70" y="590" width="210" height="80" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="redis" value="Redis 7 (Docker)&lt;br&gt;&lt;small&gt;RateLimit · Idempotency · BullMQ&lt;/small&gt;" style="shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=10;whiteSpace=wrap;html=1;fillColor=#FFF0E5;strokeColor=#F0B48A;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="1">
+      <mxGeometry x="350" y="590" width="220" height="80" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="gemini" value="Google Gemini API&lt;br&gt;&lt;small&gt;@google/genai / Mock Mode&lt;/small&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F2F4F7;strokeColor=#B8C0CC;fontColor=#1B1F24;fontSize=14;" vertex="1" parent="1">
+      <mxGeometry x="650" y="590" width="210" height="80" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="e1" value="HTTPS" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#5C6B7A;labelBackgroundColor=default;defaultLabelBackgroundColor=page;labelPlacement=auto;" edge="1" source="browser" target="web_proxy" parent="1">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="e2" value="Allow" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#1E7F3E;fontColor=#1E7F3E;labelBackgroundColor=default;defaultLabelBackgroundColor=page;verticalAlign=bottom;labelPlacement=auto;" edge="1" source="web_proxy" target="web_ssr" parent="web_box">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="e3" value="API / Refresh" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#5C6B7A;labelBackgroundColor=default;defaultLabelBackgroundColor=page;labelPlacement=auto;" edge="1" source="browser" target="web_bff" parent="1">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="e4" value="Internal HTTP" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#5C6B7A;labelBackgroundColor=default;defaultLabelBackgroundColor=page;labelPlacement=auto;" edge="1" source="web_ssr" target="api_pipe" parent="1">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="e5" value="Stream + Cookies" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#5C6B7A;labelBackgroundColor=default;defaultLabelBackgroundColor=page;labelPlacement=auto;" edge="1" source="web_bff" target="api_pipe" parent="1">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="e6" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#5C6B7A;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" edge="1" source="api_pipe" target="mod_auth" parent="api_box">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="e7" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#5C6B7A;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" edge="1" source="api_pipe" target="mod_scans" parent="api_box">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="e8" value="" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#5C6B7A;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" edge="1" source="api_pipe" target="mod_infra" parent="api_box">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="e9" value="Prisma" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#6E56CF;labelBackgroundColor=default;defaultLabelBackgroundColor=page;labelPlacement=auto;" edge="1" source="mod_auth" target="pg" parent="1">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="e10" value="Prisma" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#6E56CF;labelBackgroundColor=default;defaultLabelBackgroundColor=page;labelPlacement=auto;" edge="1" source="mod_scans" target="pg" parent="1">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="e11" value="Pipeline / NX" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#D97706;labelBackgroundColor=default;defaultLabelBackgroundColor=page;labelPlacement=auto;" edge="1" source="api_pipe" target="redis" parent="1">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="e12" value="PING / BullMQ" style="edgeStyle=orthogonalEdgeStyle;html=1;dashed=1;strokeColor=#D97706;labelBackgroundColor=default;defaultLabelBackgroundColor=page;labelPlacement=auto;" edge="1" source="mod_infra" target="redis" parent="1">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="e13" value="AI Scan / Outreach" style="edgeStyle=orthogonalEdgeStyle;html=1;strokeColor=#5C6B7A;labelBackgroundColor=default;defaultLabelBackgroundColor=page;labelPlacement=auto;" edge="1" source="mod_scans" target="gemini" parent="1">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="e14" value="Import types" style="edgeStyle=orthogonalEdgeStyle;html=1;dashed=1;strokeColor=#8A94A6;labelBackgroundColor=default;defaultLabelBackgroundColor=page;labelPlacement=auto;" edge="1" source="shared" target="web_box" parent="1">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+    <mxCell id="e15" value="Zod schemas" style="edgeStyle=orthogonalEdgeStyle;html=1;dashed=1;strokeColor=#8A94A6;labelBackgroundColor=default;defaultLabelBackgroundColor=page;labelPlacement=auto;" edge="1" source="shared" target="api_box" parent="1">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+  </root>
+</mxGraphModel>

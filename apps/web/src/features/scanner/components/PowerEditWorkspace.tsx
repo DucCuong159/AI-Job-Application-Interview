@@ -10,13 +10,13 @@ import {
   evaluateRecruiterTips,
   evaluateSearchability,
   type GeneratedCoverLettersMap,
-  type GeneratedEmailsMap
+  type GeneratedEmailsMap,
+  type XyzSuggestion
 } from "@career-os/shared";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { apiFetch } from "@/lib/api-client";
-import type { XyzSuggestion } from "@/features/scanner/server/scanner-analyzer";
 import { CoverLetterPanel } from "./CoverLetterPanel";
 import { EmailGeneratorPanel } from "./EmailGeneratorPanel";
 import {

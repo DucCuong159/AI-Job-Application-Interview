@@ -1,9 +1,9 @@
 import { cookies } from "next/headers";
-import type { AuthUserSummary } from "./auth-service";
+import type { AuthUserSummary } from "@career-os/shared";
 import { ACCESS_COOKIE_NAME } from "@/lib/cookies";
 import { getServerEnv } from "@/lib/env";
 import { verifyAccessToken } from "@/lib/jwt";
-import { prisma } from "@/lib/prisma";
+import { serverApiFetch } from "@/lib/server-api";
 
 export type SessionState =
   | { status: "unauthenticated" }
@@ -46,14 +46,15 @@ export async function getSessionState(): Promise<SessionState> {
   return resolveSessionState({
     accessToken,
     accessSecret: env.JWT_ACCESS_SECRET,
-    findUserById: (id) =>
-      prisma.user.findUnique({
-        where: { id },
-        select: {
-          id: true,
-          email: true,
-          name: true
-        }
-      })
+    findUserById: async () => {
+      const response = await serverApiFetch<{ user: AuthUserSummary }>("/api/auth/me");
+      if (response.status === 404 || response.status === 401) {
+        return null;
+      }
+      if (!response.ok || !response.data) {
+        throw new Error(`Failed to verify session with backend API (${response.status})`);
+      }
+      return response.data.user;
+    }
   });
 }
