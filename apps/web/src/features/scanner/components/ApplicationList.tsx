@@ -4,15 +4,23 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Briefcase, Trash2 } from "lucide-react";
-import { INDUSTRY_LABELS, type ApplicationListItem, type IndustryType } from "@career-os/shared";
+import {
+  INDUSTRY_LABELS,
+  type ApplicationListItem,
+  type IndustryType,
+  type InterviewLanguage,
+  type InterviewSessionSummaryDto
+} from "@career-os/shared";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { InterviewPipelineBar } from "@/features/interview";
 import { apiFetch } from "@/lib/api-client";
 
 interface ApplicationListProps {
   applications: ApplicationListItem[];
+  interviewSessionsByApp?: Record<string, InterviewSessionSummaryDto[]>;
 }
 
 function getHistoryScoreBadgeClass(score: number): string {
@@ -25,7 +33,10 @@ function getHistoryScoreBadgeClass(score: number): string {
   return "border-red-300 bg-red-50 text-red-700";
 }
 
-export function ApplicationList({ applications }: ApplicationListProps) {
+export function ApplicationList({
+  applications,
+  interviewSessionsByApp = {}
+}: ApplicationListProps) {
   const router = useRouter();
   const [confirmingId, setConfirmingId] = React.useState<string | null>(null);
   const [deletingId, setDeletingId] = React.useState<string | null>(null);
@@ -84,39 +95,52 @@ export function ApplicationList({ applications }: ApplicationListProps) {
               return (
                 <li
                   key={app.id}
-                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-slate-50"
+                  className="flex flex-wrap items-start justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-slate-50"
                 >
-                  <Link href={`/scanner/${app.id}`} className="flex min-w-0 flex-1 items-start gap-3">
-                    <Briefcase className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-slate-900">
-                        {app.jobTitle} — {app.companyName}
-                      </p>
-                      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                        <span>{industryLabel}</span>
-                        <span>•</span>
-                        <span>{app.language}</span>
-                        {app.scanResult ? (
-                          <Badge variant="outline" className="text-[11px]">
-                            {app.scanResult.provider}
-                          </Badge>
-                        ) : null}
-                        {app.isEdited ? (
-                          <Badge
-                            variant="secondary"
-                            className="border-amber-200 bg-amber-50 text-[11px] text-amber-800"
-                          >
-                            Edited
-                          </Badge>
+                  <div className="min-w-0 flex-1">
+                    <Link href={`/scanner/${app.id}`} className="flex items-start gap-3">
+                      <Briefcase className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-slate-900">
+                          {app.jobTitle} — {app.companyName}
+                        </p>
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                          <span>{industryLabel}</span>
+                          <span>•</span>
+                          <span>{app.language}</span>
+                          {app.scanResult ? (
+                            <Badge variant="outline" className="text-[11px]">
+                              {app.scanResult.provider}
+                            </Badge>
+                          ) : null}
+                          {app.isEdited ? (
+                            <Badge
+                              variant="secondary"
+                              className="border-amber-200 bg-amber-50 text-[11px] text-amber-800"
+                            >
+                              Edited
+                            </Badge>
+                          ) : null}
+                        </div>
+                        {app.jdPreview ? (
+                          <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-600">
+                            {app.jdPreview}
+                          </p>
                         ) : null}
                       </div>
-                      {app.jdPreview ? (
-                        <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-600">
-                          {app.jdPreview}
-                        </p>
-                      ) : null}
+                    </Link>
+
+                    <div className="pl-7">
+                      <InterviewPipelineBar
+                        compact
+                        jobApplicationId={app.id}
+                        companyName={app.companyName}
+                        jobTitle={app.jobTitle}
+                        defaultLanguage={app.language as InterviewLanguage}
+                        sessions={interviewSessionsByApp[app.id] ?? []}
+                      />
                     </div>
-                  </Link>
+                  </div>
 
                   <div className="flex shrink-0 items-center gap-2">
                     <Badge variant="outline" className={getHistoryScoreBadgeClass(score)}>

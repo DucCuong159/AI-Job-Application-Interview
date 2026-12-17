@@ -11,11 +11,14 @@ import {
   evaluateSearchability,
   type GeneratedCoverLettersMap,
   type GeneratedEmailsMap,
+  type InterviewLanguage,
+  type InterviewSessionSummaryDto,
   type XyzSuggestion
 } from "@career-os/shared";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { InterviewPipelineBar } from "@/features/interview";
 import { apiFetch } from "@/lib/api-client";
 import { CoverLetterPanel } from "./CoverLetterPanel";
 import { EmailGeneratorPanel } from "./EmailGeneratorPanel";
@@ -46,6 +49,8 @@ export interface PowerEditWorkspaceProps {
   xyzSuggestions: XyzSuggestion[];
   generatedEmails?: GeneratedEmailsMap | null;
   generatedCoverLetters?: GeneratedCoverLettersMap | null;
+  language?: InterviewLanguage;
+  interviewSessions?: readonly InterviewSessionSummaryDto[];
 }
 
 const AUTO_SAVE_DEBOUNCE_MS = 1500;
@@ -65,7 +70,9 @@ export function PowerEditWorkspace({
   summary,
   xyzSuggestions,
   generatedEmails = null,
-  generatedCoverLetters = null
+  generatedCoverLetters = null,
+  language = "EN",
+  interviewSessions = []
 }: PowerEditWorkspaceProps) {
   const router = useRouter();
   const [cvText, setCvText] = React.useState(initialCvText);
@@ -424,6 +431,15 @@ export function PowerEditWorkspace({
 
         <div className="space-y-4">
           <ScoreSummary scannedScore={scannedScore} provider={provider} liveAts={liveAts} />
+
+          <InterviewPipelineBar
+            collapsible
+            jobApplicationId={applicationId}
+            companyName={companyName}
+            jobTitle={jobTitle}
+            defaultLanguage={language}
+            sessions={interviewSessions}
+          />
 
           {summary ? (
             <Card>

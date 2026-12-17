@@ -1,6 +1,10 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import type { JobApplicationWithScan } from "@career-os/shared";
+import type {
+  InterviewLanguage,
+  InterviewSessionSummaryDto,
+  JobApplicationWithScan,
+} from "@career-os/shared";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getSessionState } from "@/features/auth/server/auth-session";
@@ -23,11 +27,16 @@ export default async function ScannerDetailPage({
   }
 
   const { id } = await params;
-  const scanResponse = await serverApiFetch<{ application: JobApplicationWithScan }>(
-    `/api/scans/${encodeURIComponent(id)}`
-  );
+  const [scanResponse, interviewsResponse] = await Promise.all([
+    serverApiFetch<{ application: JobApplicationWithScan }>(
+      `/api/scans/${encodeURIComponent(id)}`
+    ),
+    serverApiFetch<{ sessions: InterviewSessionSummaryDto[] }>(
+      `/api/interviews?jobApplicationId=${encodeURIComponent(id)}`
+    ),
+  ]);
 
-  if (scanResponse.status === 401) {
+  if (scanResponse.status === 401 || interviewsResponse.status === 401) {
     redirect("/login");
   }
   if (scanResponse.status === 404) {
@@ -41,6 +50,10 @@ export default async function ScannerDetailPage({
   }
   const application = scanResponse.data.application;
   const scanResult = application.scanResult!;
+  const interviewSessions =
+    interviewsResponse.ok && interviewsResponse.data?.sessions
+      ? interviewsResponse.data.sessions
+      : [];
 
   return (
     <main className="mx-auto w-full max-w-[1680px] space-y-5 px-4 py-6 sm:px-6 lg:px-8">
@@ -69,6 +82,8 @@ export default async function ScannerDetailPage({
         xyzSuggestions={scanResult.xyzSuggestions}
         generatedEmails={scanResult.generatedEmails}
         generatedCoverLetters={scanResult.generatedCoverLetters}
+        language={application.language as InterviewLanguage}
+        interviewSessions={interviewSessions}
       />
     </main>
   );
