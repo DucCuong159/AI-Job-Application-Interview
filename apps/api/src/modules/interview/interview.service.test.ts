@@ -208,7 +208,26 @@ describe("InterviewService", () => {
   });
 
   it("finishes session and enqueues BullMQ scoring job with exponential backoff", async () => {
-    const { db, aiProvider, scoringQueue, redisService } = makeDeps();
+    const { db, aiProvider, scoringQueue, redisService, session } = makeDeps();
+    vi.mocked(db.findSessionForUser).mockResolvedValue({
+      ...session,
+      messages: [
+        ...session.messages,
+        {
+          id: "msg_cand",
+          sessionId: "sess_1",
+          role: "CANDIDATE",
+          turnKind: "MAIN",
+          stageOrder: 1,
+          content: "I built high-scale React portals.",
+          hintUsed: false,
+          hint: null,
+          feedback: null,
+          sequenceNo: 2,
+          createdAt: session.startedAt.toISOString()
+        }
+      ]
+    });
     const service = createInterviewService({ db, aiProvider, scoringQueue, redisService });
 
     const finished = await service.finishSession("user_1", "sess_1");
@@ -224,8 +243,38 @@ describe("InterviewService", () => {
     );
   });
 
-  it("removes an old failed BullMQ job before re-enqueueing finishSession retry", async () => {
+  it("rejects finishSession when an IN_PROGRESS session has zero candidate answers", async () => {
     const { db, aiProvider, scoringQueue, redisService } = makeDeps();
+    const service = createInterviewService({ db, aiProvider, scoringQueue, redisService });
+
+    await expect(service.finishSession("user_1", "sess_1")).rejects.toMatchObject({
+      code: "INTERVIEW_NO_ANSWERS",
+      statusCode: 400
+    });
+    expect(db.markSessionScoring).not.toHaveBeenCalled();
+  });
+
+  it("removes an old failed BullMQ job before re-enqueueing finishSession retry", async () => {
+    const { db, aiProvider, scoringQueue, redisService, session } = makeDeps();
+    vi.mocked(db.findSessionForUser).mockResolvedValue({
+      ...session,
+      messages: [
+        ...session.messages,
+        {
+          id: "msg_cand",
+          sessionId: "sess_1",
+          role: "CANDIDATE",
+          turnKind: "MAIN",
+          stageOrder: 1,
+          content: "Answer",
+          hintUsed: false,
+          hint: null,
+          feedback: null,
+          sequenceNo: 2,
+          createdAt: session.startedAt.toISOString()
+        }
+      ]
+    });
     const removeMock = vi.fn().mockResolvedValue(undefined);
     vi.mocked(scoringQueue.getJob).mockResolvedValue({
       getState: vi.fn().mockResolvedValue("failed"),
@@ -241,6 +290,25 @@ describe("InterviewService", () => {
 
   it("recovers orphan SCORING sessions missing from BullMQ and avoids active jobId collisions", async () => {
     const { db, aiProvider, scoringQueue, redisService, session } = makeDeps();
+    vi.mocked(db.findSessionForUser).mockResolvedValue({
+      ...session,
+      messages: [
+        ...session.messages,
+        {
+          id: "msg_cand",
+          sessionId: "sess_1",
+          role: "CANDIDATE",
+          turnKind: "MAIN",
+          stageOrder: 1,
+          content: "Answer",
+          hintUsed: false,
+          hint: null,
+          feedback: null,
+          sequenceNo: 2,
+          createdAt: session.startedAt.toISOString()
+        }
+      ]
+    });
     vi.mocked(db.markSessionScoring).mockResolvedValue({
       session: { ...session, status: "SCORING" },
       alreadyQueued: true
@@ -279,6 +347,7 @@ describe("InterviewService", () => {
         onEvent: () => undefined
       })
     ).rejects.toMatchObject({ code: "INTERVIEW_TURN_IN_PROGRESS", statusCode: 409 });
+    expect(acquireLock).toHaveBeenCalledWith("interview:turn-lock:sess_1", 180);
   });
 
   it("closes subscribeScoreEvents immediately when Redis subscriber emits error in wait state", async () => {

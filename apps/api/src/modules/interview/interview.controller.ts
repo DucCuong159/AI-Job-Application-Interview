@@ -130,13 +130,26 @@ export class InterviewController {
   @Get()
   async list(
     @CurrentUser() user: AuthenticatedUserContext,
-    @Query("jobApplicationId") jobApplicationId?: string
+    @Query("jobApplicationId") jobApplicationId?: string,
+    @Query("jobApplicationIds") jobApplicationIdsRaw?: string
   ) {
     const cleanAppId = jobApplicationId?.trim();
-    const sessions = await this.interviewService.listSessions(
-      user.userId,
-      cleanAppId ? cleanAppId : undefined
-    );
+    const cleanAppIds = jobApplicationIdsRaw
+      ?.split(",")
+      .map((item) => item.trim())
+      .filter((item) => item.length > 0)
+      .slice(0, 100);
+    const sessions =
+      cleanAppIds && cleanAppIds.length > 0
+        ? await this.interviewService.listSessions(
+            user.userId,
+            cleanAppId ? cleanAppId : undefined,
+            cleanAppIds
+          )
+        : await this.interviewService.listSessions(
+            user.userId,
+            cleanAppId ? cleanAppId : undefined
+          );
     return { sessions };
   }
 

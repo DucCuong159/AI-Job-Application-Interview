@@ -108,7 +108,8 @@ export interface InterviewDb {
 
   listSessionsForUser(
     userId: string,
-    jobApplicationId?: string
+    jobApplicationId?: string,
+    jobApplicationIds?: readonly string[]
   ): Promise<InterviewSessionSummaryDto[]>;
 
   findSessionForUser(

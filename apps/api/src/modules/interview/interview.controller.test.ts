@@ -118,6 +118,8 @@ describe("InterviewController", () => {
     ).toEqual({ session: sessionDto });
     expect(await controller.list(user, " app_1 ")).toEqual({ sessions: [] });
     expect(service.listSessions).toHaveBeenCalledWith("user_1", "app_1");
+    expect(await controller.list(user, undefined, "app_1, app_2")).toEqual({ sessions: [] });
+    expect(service.listSessions).toHaveBeenCalledWith("user_1", undefined, ["app_1", "app_2"]);
     expect(await controller.requestHint(user, "sess_1", "msg_1")).toEqual({
       message: messageDto
     });

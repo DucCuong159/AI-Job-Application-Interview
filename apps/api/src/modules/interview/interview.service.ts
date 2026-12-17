@@ -48,7 +48,11 @@ export interface InterviewService {
     input: CreateInterviewInput,
     signal?: AbortSignal
   ): Promise<InterviewSessionDetailDto>;
-  listSessions(userId: string, jobApplicationId?: string): Promise<InterviewSessionSummaryDto[]>;
+  listSessions(
+    userId: string,
+    jobApplicationId?: string,
+    jobApplicationIds?: readonly string[]
+  ): Promise<InterviewSessionSummaryDto[]>;
   getSession(userId: string, sessionId: string): Promise<InterviewSessionDetailDto>;
   streamTurn(params: StreamTurnParams): Promise<{
     session: InterviewSessionDetailDto;
@@ -144,8 +148,8 @@ export function createInterviewService(deps: {
       return toSessionDetailDto(created);
     },
 
-    async listSessions(userId, jobApplicationId) {
-      return db.listSessionsForUser(userId, jobApplicationId);
+    async listSessions(userId, jobApplicationId, jobApplicationIds) {
+      return db.listSessionsForUser(userId, jobApplicationId, jobApplicationIds);
     },
 
     async getSession(userId, sessionId) {
@@ -158,7 +162,7 @@ export function createInterviewService(deps: {
 
     async streamTurn({ userId, sessionId, input, signal, onEvent }) {
       const turnLockKey = `interview:turn-lock:${sessionId}`;
-      const lockToken = await redisService.acquireLock(turnLockKey, 60);
+      const lockToken = await redisService.acquireLock(turnLockKey, 180);
       if (!lockToken) {
         throw new InterviewServiceError(
           "INTERVIEW_TURN_IN_PROGRESS",
@@ -435,6 +439,21 @@ export function createInterviewService(deps: {
     },
 
     async finishSession(userId, sessionId, forceRescore = false) {
+      const existing = await db.findSessionForUser(userId, sessionId);
+      if (!existing) {
+        throw new InterviewServiceError("INTERVIEW_NOT_FOUND", "Interview session not found", 404);
+      }
+      if (
+        existing.status === "IN_PROGRESS" &&
+        !existing.messages.some((msg) => msg.role === "CANDIDATE")
+      ) {
+        throw new InterviewServiceError(
+          "INTERVIEW_NO_ANSWERS",
+          "Submit at least one answer before finishing and scoring.",
+          400
+        );
+      }
+
       const { session, alreadyQueued } = await db.markSessionScoring({
         userId,
         sessionId,

@@ -232,15 +232,23 @@ export function createPrismaInterviewDb(prisma: PrismaClient): InterviewDb {
       return mapSessionDetailRow(row);
     },
 
-    async listSessionsForUser(userId, jobApplicationId) {
+    async listSessionsForUser(userId, jobApplicationId, jobApplicationIds) {
+      const uniqueAppIds =
+        jobApplicationIds && jobApplicationIds.length > 0
+          ? Array.from(new Set(jobApplicationIds)).slice(0, 100)
+          : undefined;
       const rows = await prisma.interviewSession.findMany({
         relationLoadStrategy: "join",
         where: {
           userId,
-          ...(jobApplicationId ? { jobApplicationId } : {})
+          ...(uniqueAppIds && uniqueAppIds.length > 0
+            ? { jobApplicationId: { in: uniqueAppIds } }
+            : jobApplicationId
+              ? { jobApplicationId }
+              : {})
         },
         orderBy: { updatedAt: "desc" },
-        take: 50,
+        take: uniqueAppIds && uniqueAppIds.length > 0 ? 500 : 50,
         select: {
           id: true,
           jobApplicationId: true,
@@ -469,6 +477,16 @@ export function createPrismaInterviewDb(prisma: PrismaClient): InterviewDb {
             "INTERVIEW_ABORTED",
             "Cannot score an aborted interview session",
             409
+          );
+        }
+        if (
+          existing.status === "IN_PROGRESS" &&
+          !existing.messages.some((msg) => msg.role === "CANDIDATE")
+        ) {
+          throw new InterviewServiceError(
+            "INTERVIEW_NO_ANSWERS",
+            "Submit at least one answer before finishing and scoring.",
+            400
           );
         }
 

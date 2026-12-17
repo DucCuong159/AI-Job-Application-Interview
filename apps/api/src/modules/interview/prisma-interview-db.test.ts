@@ -51,6 +51,17 @@ describe("createPrismaInterviewDb", () => {
       overallScore: 88,
       hireVerdict: "STRONG_HIRE"
     });
+
+    await db.listSessionsForUser("user_1", undefined, ["app_1", "app_2"]);
+    expect(findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        take: 500,
+        where: {
+          userId: "user_1",
+          jobApplicationId: { in: ["app_1", "app_2"] }
+        }
+      })
+    );
   });
 
   it("enforces optimistic expectedLastSequenceNo inside appendTurnMessages transaction", async () => {
