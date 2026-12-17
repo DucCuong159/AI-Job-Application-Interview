@@ -16,11 +16,11 @@ if (existsSync(appEnvPath)) {
 const prisma = new PrismaClient();
 
 async function main(): Promise<void> {
-  const demoPasswordHash = await bcrypt.hash("DemoPass123!", 12);
+  const demoPasswordHash = await bcrypt.hash("123123123123", 12);
 
   const demoUser = await prisma.user.upsert({
     where: { email: "demo@careeros.dev" },
-    update: { name: "Cuong Pham" },
+    update: { name: "Cuong Pham", passwordHash: demoPasswordHash },
     create: {
       email: "demo@careeros.dev",
       name: "Cuong Pham",

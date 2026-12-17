@@ -98,7 +98,7 @@ const CERT_LANGUAGE_ENTRIES: ReadonlyArray<{ label: string; aliases: string[] }>
   { label: "GCP", aliases: ["google cloud certified", "gcp certified"] },
   { label: "PMP", aliases: ["pmp"] },
   { label: "CFA", aliases: ["cfa"] },
-  { label: "CPA", aliases: ["cpa"] },
+  { label: "CPA", aliases: ["cpa", "gpa"] },
   { label: "ISTQB", aliases: ["istqb"] },
   { label: "Scrum Master", aliases: ["scrum master", "csm", "psm"] }
 ];
