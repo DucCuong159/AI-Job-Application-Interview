@@ -5,9 +5,12 @@ import {
   INDUSTRY_INTERVIEW_ADAPTERS,
   interviewHintSchema,
   interviewScorecardSchema,
+  interviewTurnFeedbackSchema,
   type HireVerdict,
   type InterviewHint,
+  type InterviewRoundType,
   type InterviewScorecardPayload,
+  type InterviewTurnFeedback,
   type ScorecardDimension
 } from "@career-os/shared";
 import type { ApiEnv } from "../../config/env";
@@ -16,6 +19,7 @@ import {
   buildInterviewerSystemInstruction,
   buildInterviewerTurnInput,
   buildScorecardPromptInput,
+  buildTurnFeedbackPromptInput,
   type InterviewPromptContext
 } from "./interview-prompts";
 
@@ -23,10 +27,24 @@ export type InterviewAiHintContext = Omit<InterviewPromptContext, "turnKind"> & 
   targetQuestion: string;
 };
 
+export type InterviewAiTurnFeedbackContext = Omit<InterviewPromptContext, "turnKind"> & {
+  targetQuestion: string;
+  candidateAnswer: string;
+};
+
 export type InterviewAiEvaluateContext = Omit<InterviewPromptContext, "stageOrder" | "turnKind">;
+
+export interface InterviewModelStatus {
+  id: string;
+  label: string;
+  status: "available" | "rate_limited" | "overloaded" | "error";
+  lastLatencyMs: number | null;
+  updatedAt: string | null;
+}
 
 export interface InterviewAiProvider {
   readonly mode: "mock" | "gemini";
+  getModelStatuses(): InterviewModelStatus[];
   generateOpeningQuestion(
     context: InterviewPromptContext,
     signal?: AbortSignal
@@ -40,25 +58,63 @@ export interface InterviewAiProvider {
     context: InterviewAiHintContext,
     signal?: AbortSignal
   ): Promise<InterviewHint>;
+  evaluateTurnAnswer(
+    context: InterviewAiTurnFeedbackContext,
+    signal?: AbortSignal
+  ): Promise<InterviewTurnFeedback>;
   evaluateSession(
     context: InterviewAiEvaluateContext,
     signal?: AbortSignal
   ): Promise<InterviewScorecardPayload>;
 }
 
-const DEFAULT_FALLBACK_MODELS = [
+const STRONG_FALLBACK_MODELS = [
   "gemini-4-hydrogen",
+  "gemini-3.8-flash",
+  "gemini-3.6-flash",
   "gemini-3.5-flash-lite",
   "gemini-3.1-flash-lite"
 ] as const;
 
-export function buildInterviewModelChain(primaryModel: string): string[] {
+const LITE_FALLBACK_MODELS = [
+  "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite",
+  "gemini-3.6-flash",
+  "gemini-3.8-flash",
+  "gemini-4-hydrogen"
+] as const;
+
+export type InterviewModelTier = "strong" | "lite";
+
+export function resolveModelTierForTurn(
+  roundType?: InterviewRoundType,
+  stageOrder?: number
+): InterviewModelTier {
+  if (roundType === "SPECIALIST_TECHNICAL" && (stageOrder === 2 || stageOrder === 3)) {
+    return "strong";
+  }
+  return "lite";
+}
+
+export function buildInterviewModelChain(
+  primaryModel: string,
+  tierOrRound?: InterviewModelTier | InterviewRoundType
+): string[] {
+  const tier: InterviewModelTier =
+    tierOrRound === "strong" || tierOrRound === "lite"
+      ? tierOrRound
+      : resolveModelTierForTurn(tierOrRound);
   const unique = new Set<string>();
-  if (primaryModel.trim().length > 0) {
+  const ordered = tier === "strong" ? STRONG_FALLBACK_MODELS : LITE_FALLBACK_MODELS;
+
+  if (primaryModel.trim().length > 0 && tier === "lite") {
     unique.add(primaryModel.trim());
   }
-  for (const model of DEFAULT_FALLBACK_MODELS) {
+  for (const model of ordered) {
     unique.add(model);
+  }
+  if (primaryModel.trim().length > 0 && tier === "strong") {
+    unique.add(primaryModel.trim());
   }
   return Array.from(unique);
 }
@@ -123,9 +179,17 @@ export function isFallbackEligibleError(error: unknown): boolean {
   return (
     message.includes("rate limit") ||
     message.includes("quota") ||
+    message.includes("rpd") ||
+    message.includes("rpm") ||
+    message.includes("tpm") ||
+    message.includes("resource_exhausted") ||
     message.includes("overloaded") ||
     message.includes("unavailable") ||
-    message.includes("not found")
+    message.includes("high demand") ||
+    message.includes("try again later") ||
+    message.includes("not found") ||
+    message.includes("429") ||
+    message.includes("503")
   );
 }
 
@@ -279,6 +343,15 @@ export function createMockInterviewAiProvider(): InterviewAiProvider {
 
   return {
     mode: "mock",
+    getModelStatuses() {
+      return STRONG_FALLBACK_MODELS.map((id) => ({
+        id,
+        label: id,
+        status: "available" as const,
+        lastLatencyMs: 12,
+        updatedAt: null
+      }));
+    },
     async generateOpeningQuestion(context, signal) {
       if (signal?.aborted) {
         throw new DOMException("Aborted", "AbortError");
@@ -341,6 +414,38 @@ export function createMockInterviewAiProvider(): InterviewAiProvider {
         keyEvidenceFromCv: [cvEvidence]
       };
     },
+    async evaluateTurnAnswer(context, signal) {
+      if (signal?.aborted) {
+        throw new DOMException("Aborted", "AbortError");
+      }
+      const isVi = context.language === "VI";
+      const cvEvidence = extractFirstCvSnippet(context.cvText);
+      const length = context.candidateAnswer.trim().length;
+      const scoreOutOf10 = length >= 140 ? 8 : length >= 60 ? 7 : 5;
+
+      return {
+        scoreOutOf10,
+        strengths: [
+          isVi
+            ? "Trả lời đi đúng trọng tâm câu hỏi và giữ thái độ chủ động."
+            : "Addressed the interviewer's question directly with structured clarity.",
+          isVi
+            ? `Liên kết được bối cảnh thực tế cho vị trí ${context.jobTitle}.`
+            : `Connected practical experience to the ${context.jobTitle} scope.`
+        ],
+        blindSpots: [
+          isVi
+            ? "Chưa nêu rõ số liệu đo lường trước/sau và phần đóng góp trực tiếp của cá nhân."
+            : "Missing explicit before/after metrics and clear delineation of personal ownership vs team.",
+          isVi
+            ? "Nên bổ sung ngắn gọn 1 rủi ro hoặc bài học rút ra để tăng độ tin cậy."
+            : "Could tighten STAR outcome framing with one concrete trade-off or lesson learned."
+        ],
+        optimalAnswer: isVi
+          ? `Trong dự án "${cvEvidence}", em trực tiếp chịu trách nhiệm phân tích bài toán và triển khai giải pháp tối ưu cho ${context.companyName}. Thay vì xử lý cảm tính, em đo lường baseline trước-sau rõ ràng, giúp cải thiện hiệu quả vận hành thực tế và giảm rủi ro khi mở rộng.`
+          : `In my work on "${cvEvidence}", I personally owned scoping the trade-offs, executing the core solution, and tracking before/after metrics. That structured approach delivered measurable improvements while keeping edge-case risks low.`
+      };
+    },
     async evaluateSession(context, signal) {
       if (signal?.aborted) {
         throw new DOMException("Aborted", "AbortError");
@@ -396,18 +501,29 @@ export function createMockInterviewAiProvider(): InterviewAiProvider {
         }
       ];
 
+      const cvEvidence = extractFirstCvSnippet(context.cvText);
       const evidenceItems = nonSkippedTurns.slice(0, 2).map((turn, idx) => {
         const previousQuestion = context.transcript
           .slice(0, context.transcript.indexOf(turn))
           .reverse()
           .find((item) => item.role === "INTERVIEWER");
+        const assessment = (turn.content.length >= 60 ? "STRONG" : "ADEQUATE") as
+          | "STRONG"
+          | "ADEQUATE";
         return {
           questionExcerpt: (previousQuestion?.content ?? "Interview prompt").slice(0, 140),
           candidateExcerpt: turn.content.slice(0, 160),
-          assessment: (turn.content.length >= 60 ? "STRONG" : "ADEQUATE") as "STRONG" | "ADEQUATE",
+          assessment,
           feedback: isVi
             ? `Lượt trả lời #${idx + 1} bám sát câu hỏi; nên bổ sung thêm 1 con số định lượng cụ thể.`
-            : `Response #${idx + 1} stays on-topic; strengthen further with one concrete before/after metric.`
+            : `Response #${idx + 1} stays on-topic; strengthen further with one concrete before/after metric.`,
+          ...(assessment !== "STRONG"
+            ? {
+                suggestedAnswer: isVi
+                  ? `Trong dự án "${cvEvidence}", em trực tiếp chịu trách nhiệm triển khai giải pháp, kiểm soát rủi ro và đo lường kết quả trước-sau rõ ràng phù hợp yêu cầu ${context.jobTitle} tại ${context.companyName}.`
+                  : `In "${cvEvidence}", I personally owned execution trade-offs and tracked before/after metrics directly aligned with ${context.jobTitle} at ${context.companyName}.`
+              }
+            : {})
         };
       });
 
@@ -453,47 +569,113 @@ export function createMockInterviewAiProvider(): InterviewAiProvider {
 }
 
 export function createGeminiInterviewAiProvider(
-  env: Pick<ApiEnv, "GEMINI_API_KEY" | "GEMINI_MODEL" | "AI_REQUEST_TIMEOUT_MS">,
+  env: Pick<ApiEnv, "GEMINI_API_KEY" | "GEMINI_MODEL" | "AI_REQUEST_TIMEOUT_MS"> &
+    Partial<Pick<ApiEnv, "GEMINI_FALLBACK_API_KEY">>,
   clientOverride?: GoogleGenAI
 ): InterviewAiProvider {
   if (!env.GEMINI_API_KEY && !clientOverride) {
     throw new Error("GEMINI_API_KEY is required when AI_PROVIDER_MODE=gemini");
   }
 
-  const client = clientOverride ?? new GoogleGenAI({ apiKey: env.GEMINI_API_KEY });
-  const modelChain = buildInterviewModelChain(env.GEMINI_MODEL);
+  const primaryClient = clientOverride ?? new GoogleGenAI({ apiKey: env.GEMINI_API_KEY });
+  const fallbackKey = env.GEMINI_FALLBACK_API_KEY?.trim();
+  const clients: GoogleGenAI[] =
+    !clientOverride && fallbackKey && fallbackKey !== env.GEMINI_API_KEY.trim()
+      ? [primaryClient, new GoogleGenAI({ apiKey: fallbackKey })]
+      : [primaryClient];
 
-  function computeAttemptTimeoutMs(remainingMs: number, hasMore: boolean): number {
-    if (!hasMore || remainingMs <= 13_000) {
-      return Math.max(1000, remainingMs);
-    }
-    return Math.max(5000, Math.min(remainingMs - 8000, Math.floor(remainingMs * 0.65)));
+  const modelStatusMap = new Map<string, InterviewModelStatus>(
+    STRONG_FALLBACK_MODELS.map((id) => [
+      id,
+      { id, label: id, status: "available", lastLatencyMs: null, updatedAt: null }
+    ])
+  );
+
+  function recordModelOutcome(
+    model: string,
+    outcome: "available" | "rate_limited" | "overloaded" | "error",
+    latencyMs: number
+  ) {
+    modelStatusMap.set(model, {
+      id: model,
+      label: model,
+      status: outcome,
+      lastLatencyMs: latencyMs,
+      updatedAt: new Date().toISOString()
+    });
   }
+
+  const PER_MODEL_TIMEOUT_MS = 90_000;
 
   async function runWithModelFallback<T>(
     totalBudgetMs: number,
     signal: AbortSignal | undefined,
-    operation: (model: string, remainingTimeoutMs: number) => Promise<T>,
-    canFallback?: () => boolean
+    operation: (
+      model: string,
+      remainingTimeoutMs: number,
+      activeClient: GoogleGenAI
+    ) => Promise<T>,
+    canFallback?: () => boolean,
+    tier: InterviewModelTier = "lite"
   ): Promise<T> {
-    let lastError: unknown;
-    const deadline = Date.now() + totalBudgetMs;
+    const attemptTimeoutMs = Math.max(totalBudgetMs, PER_MODEL_TIMEOUT_MS);
+    const now = Date.now();
+    const rawChain = buildInterviewModelChain(env.GEMINI_MODEL, tier);
+    const modelChain = [...rawChain].sort((a, b) => {
+      const aState = modelStatusMap.get(a);
+      const bState = modelStatusMap.get(b);
+      const aCooling =
+        aState?.status === "rate_limited" &&
+        aState.updatedAt !== null &&
+        now - Date.parse(aState.updatedAt) < 120_000;
+      const bCooling =
+        bState?.status === "rate_limited" &&
+        bState.updatedAt !== null &&
+        now - Date.parse(bState.updatedAt) < 120_000;
+      if (aCooling === bCooling) return 0;
+      return aCooling ? 1 : -1;
+    });
+    const attempts: Array<{ model: string; activeClient: GoogleGenAI }> = [];
+    for (const activeClient of clients) {
+      for (const model of modelChain) {
+        attempts.push({ model, activeClient });
+      }
+    }
 
-    for (const [index, model] of modelChain.entries()) {
-      const hasMore = index < modelChain.length - 1;
-      const attemptTimeoutMs = computeAttemptTimeoutMs(deadline - Date.now(), hasMore);
+    let lastError: unknown;
+
+    for (let index = 0; index < attempts.length; index += 1) {
+      const attempt = attempts[index];
+      if (!attempt) continue;
+      const hasMore = index < attempts.length - 1;
+      const startedAt = Date.now();
       try {
-        return await operation(model, attemptTimeoutMs);
+        const result = await operation(attempt.model, attemptTimeoutMs, attempt.activeClient);
+        recordModelOutcome(attempt.model, "available", Date.now() - startedAt);
+        return result;
       } catch (error) {
         lastError = error;
-        const remainingAfterFailure = deadline - Date.now();
+        const msg =
+          error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+        const status = getHttpStatusCode(error);
+        const outcome: InterviewModelStatus["status"] =
+          status === 429 ||
+          msg.includes("rate limit") ||
+          msg.includes("quota") ||
+          msg.includes("rpd") ||
+          msg.includes("rpm") ||
+          msg.includes("tpm")
+            ? "rate_limited"
+            : status === 503 || msg.includes("high demand") || msg.includes("overloaded")
+              ? "overloaded"
+              : "error";
+        recordModelOutcome(attempt.model, outcome, Date.now() - startedAt);
         const fallbackAllowed = canFallback ? canFallback() : true;
         if (
           !hasMore ||
           signal?.aborted ||
           !fallbackAllowed ||
-          !isFallbackEligibleError(error) ||
-          (isTimeoutLikeError(error) && remainingAfterFailure < 5000)
+          !isFallbackEligibleError(error)
         ) {
           throw error;
         }
@@ -504,12 +686,15 @@ export function createGeminiInterviewAiProvider(
 
   return {
     mode: "gemini",
+    getModelStatuses() {
+      return Array.from(modelStatusMap.values());
+    },
     async generateOpeningQuestion(context, signal) {
       const systemInstruction = buildInterviewerSystemInstruction(context);
       const input = buildInterviewerTurnInput(context);
 
-      return runWithModelFallback(env.AI_REQUEST_TIMEOUT_MS, signal, async (model, timeoutMs) => {
-        const interaction = await client.interactions.create(
+      return runWithModelFallback(env.AI_REQUEST_TIMEOUT_MS, signal, async (model, timeoutMs, activeClient) => {
+        const interaction = await activeClient.interactions.create(
           {
             model,
             input,
@@ -518,8 +703,8 @@ export function createGeminiInterviewAiProvider(
             automatic_continuation: false,
             generation_config: {
               temperature: 0.55,
-              max_output_tokens: 600,
-              thinking_level: "low"
+              max_output_tokens: 1500,
+              ...(model.includes("flash-lite") ? {} : { thinking_level: "low" })
             }
           },
           {
@@ -534,7 +719,7 @@ export function createGeminiInterviewAiProvider(
           throw new Error("Gemini returned empty opening interview question");
         }
         return text;
-      });
+      }, undefined, resolveModelTierForTurn(context.roundType, context.stageOrder));
     },
 
     async streamNextTurn(context, onToken, signal) {
@@ -545,9 +730,9 @@ export function createGeminiInterviewAiProvider(
       return runWithModelFallback(
         env.AI_REQUEST_TIMEOUT_MS,
         signal,
-        async (model, timeoutMs) => {
+        async (model, timeoutMs, activeClient) => {
           let collected = "";
-          const stream = await client.interactions.create(
+          const stream = await activeClient.interactions.create(
             {
               model,
               input,
@@ -557,8 +742,8 @@ export function createGeminiInterviewAiProvider(
               automatic_continuation: false,
               generation_config: {
                 temperature: 0.55,
-                max_output_tokens: 700,
-                thinking_level: "low"
+                max_output_tokens: 1600,
+                ...(model.includes("flash-lite") ? {} : { thinking_level: "low" })
               }
             },
             {
@@ -601,7 +786,8 @@ export function createGeminiInterviewAiProvider(
           }
           return trimmed;
         },
-        () => !emittedAnyToken
+        () => !emittedAnyToken,
+        resolveModelTierForTurn(context.roundType, context.stageOrder)
       );
     },
 
@@ -609,8 +795,8 @@ export function createGeminiInterviewAiProvider(
       const { systemInstruction, input } = buildHintPromptInput(context);
       const responseFormat = toInteractionsJsonResponseFormat(interviewHintSchema);
 
-      return runWithModelFallback(env.AI_REQUEST_TIMEOUT_MS, signal, async (model, timeoutMs) => {
-        const interaction = await client.interactions.create(
+      return runWithModelFallback(env.AI_REQUEST_TIMEOUT_MS, signal, async (model, timeoutMs, activeClient) => {
+        const interaction = await activeClient.interactions.create(
           {
             model,
             input,
@@ -619,7 +805,8 @@ export function createGeminiInterviewAiProvider(
             response_format: responseFormat,
             generation_config: {
               temperature: 0.35,
-              max_output_tokens: 1200
+              max_output_tokens: 1200,
+              ...(model.includes("flash-lite") ? {} : { thinking_level: "low" })
             }
           },
           {
@@ -632,16 +819,47 @@ export function createGeminiInterviewAiProvider(
         const raw = stripJsonCodeFences(extractInteractionResponseText(interaction));
         const parsed = JSON.parse(raw) as unknown;
         return interviewHintSchema.parse(parsed);
-      });
+      }, undefined, "lite");
+    },
+
+    async evaluateTurnAnswer(context, signal) {
+      const { systemInstruction, input } = buildTurnFeedbackPromptInput(context);
+      const responseFormat = toInteractionsJsonResponseFormat(interviewTurnFeedbackSchema);
+
+      return runWithModelFallback(env.AI_REQUEST_TIMEOUT_MS, signal, async (model, timeoutMs, activeClient) => {
+        const interaction = await activeClient.interactions.create(
+          {
+            model,
+            input,
+            system_instruction: systemInstruction,
+            store: false,
+            response_format: responseFormat,
+            generation_config: {
+              temperature: 0.3,
+              max_output_tokens: 1400,
+              ...(model.includes("flash-lite") ? {} : { thinking_level: "low" })
+            }
+          },
+          {
+            signal,
+            timeout_ms: timeoutMs,
+            retries: { strategy: "none" }
+          }
+        );
+
+        const raw = stripJsonCodeFences(extractInteractionResponseText(interaction));
+        const parsed = JSON.parse(raw) as unknown;
+        return interviewTurnFeedbackSchema.parse(parsed);
+      }, undefined, "strong");
     },
 
     async evaluateSession(context, signal) {
       const { systemInstruction, input } = buildScorecardPromptInput(context);
       const responseFormat = toInteractionsJsonResponseFormat(interviewScorecardSchema);
-      const scorecardBudgetMs = Math.max(env.AI_REQUEST_TIMEOUT_MS, 60_000);
+      const scorecardBudgetMs = Math.max(env.AI_REQUEST_TIMEOUT_MS, 120_000);
 
-      return runWithModelFallback(scorecardBudgetMs, signal, async (model, timeoutMs) => {
-        const interaction = await client.interactions.create(
+      return runWithModelFallback(scorecardBudgetMs, signal, async (model, timeoutMs, activeClient) => {
+        const interaction = await activeClient.interactions.create(
           {
             model,
             input,
@@ -650,7 +868,8 @@ export function createGeminiInterviewAiProvider(
             response_format: responseFormat,
             generation_config: {
               temperature: 0.2,
-              max_output_tokens: 2400
+              max_output_tokens: 2400,
+              ...(model.includes("flash-lite") ? {} : { thinking_level: "low" })
             }
           },
           {
@@ -663,13 +882,14 @@ export function createGeminiInterviewAiProvider(
         const raw = stripJsonCodeFences(extractInteractionResponseText(interaction));
         const parsed = JSON.parse(raw) as unknown;
         return interviewScorecardSchema.parse(parsed);
-      });
+      }, undefined, "strong");
     }
   };
 }
 
 export function createInterviewAiProvider(
-  env: Pick<ApiEnv, "AI_PROVIDER_MODE" | "GEMINI_API_KEY" | "GEMINI_MODEL" | "AI_REQUEST_TIMEOUT_MS">
+  env: Pick<ApiEnv, "AI_PROVIDER_MODE" | "GEMINI_API_KEY" | "GEMINI_MODEL" | "AI_REQUEST_TIMEOUT_MS"> &
+    Partial<Pick<ApiEnv, "GEMINI_FALLBACK_API_KEY">>
 ): InterviewAiProvider {
   if (env.AI_PROVIDER_MODE === "gemini") {
     return createGeminiInterviewAiProvider(env);

@@ -20,6 +20,7 @@ function makeSession(): InterviewSessionWithContext {
     cvTextSnapshot: "- Optimized 7,000-node tree validation from 10s to <1s",
     roundType: "SPECIALIST_TECHNICAL",
     language: "VI",
+    feedbackMode: "END_OF_SESSION",
     status: "IN_PROGRESS",
     currentStage: 1,
     totalStages: 5,
@@ -37,6 +38,7 @@ function makeSession(): InterviewSessionWithContext {
         content: "Please introduce yourself in 60-90 seconds.",
         hintUsed: false,
         hint: null,
+        feedback: null,
         sequenceNo: 1,
         createdAt: now.toISOString()
       }
@@ -73,6 +75,7 @@ function makeDeps() {
                 ...input.candidateTurn,
                 hintUsed: false,
                 hint: null,
+                feedback: input.candidateTurn.feedback ?? null,
                 sequenceNo: 2,
                 createdAt: new Date().toISOString()
               }
@@ -86,6 +89,7 @@ function makeDeps() {
                 ...input.interviewerTurn,
                 hintUsed: false,
                 hint: null,
+                feedback: null,
                 sequenceNo: 3,
                 createdAt: new Date().toISOString()
               }
@@ -215,8 +219,7 @@ describe("InterviewService", () => {
       { sessionId: "sess_1", userId: "user_1" },
       expect.objectContaining({
         jobId: "score_sess_1",
-        attempts: 3,
-        backoff: { type: "exponential", delay: 2000 }
+        attempts: 1
       })
     );
   });
@@ -330,5 +333,64 @@ describe("InterviewService", () => {
     expect(events[0]).toMatchObject({ type: "status", scorecardStatus: "PENDING" });
     expect(disconnect).toHaveBeenCalledTimes(1);
     expect(fakeSubscriber.quit).not.toHaveBeenCalled();
+  });
+
+  it("evaluates answer per turn and emits turn_feedback when feedbackMode is AFTER_EACH_TURN", async () => {
+    const { db, aiProvider, scoringQueue, redisService, session } = makeDeps();
+    vi.mocked(db.findSessionForUser).mockResolvedValue({
+      ...session,
+      feedbackMode: "AFTER_EACH_TURN"
+    });
+    const spyEvaluateTurn = vi.spyOn(aiProvider, "evaluateTurnAnswer");
+    const service = createInterviewService({ db, aiProvider, scoringQueue, redisService });
+
+    const events: InterviewStreamEvent[] = [];
+    const result = await service.streamTurn({
+      userId: "user_1",
+      sessionId: "sess_1",
+      input: {
+        action: "answer",
+        content: "Em là Phạm Đức Cương, Frontend Engineer 2 năm kinh nghiệm tại Samsung R&D."
+      },
+      signal: new AbortController().signal,
+      onEvent: (event) => events.push(event)
+    });
+
+    expect(spyEvaluateTurn).toHaveBeenCalledTimes(1);
+    const feedbackEvent = events.find((ev) => ev.type === "turn_feedback");
+    expect(feedbackEvent).toBeDefined();
+    expect(db.appendTurnMessages).toHaveBeenCalledWith(
+      expect.objectContaining({
+        candidateTurn: expect.objectContaining({
+          feedback: expect.objectContaining({ scoreOutOf10: expect.any(Number) })
+        })
+      })
+    );
+    expect(result.session.messages[1]?.feedback).toMatchObject({
+      scoreOutOf10: expect.any(Number)
+    });
+  });
+
+  it("fails open if per-turn feedback evaluation fails so the interview stream still finishes", async () => {
+    const { db, aiProvider, scoringQueue, redisService, session } = makeDeps();
+    vi.mocked(db.findSessionForUser).mockResolvedValue({
+      ...session,
+      feedbackMode: "AFTER_EACH_TURN"
+    });
+    vi.spyOn(aiProvider, "evaluateTurnAnswer").mockRejectedValue(new Error("Gemini rate limit"));
+    const service = createInterviewService({ db, aiProvider, scoringQueue, redisService });
+
+    const events: InterviewStreamEvent[] = [];
+    await service.streamTurn({
+      userId: "user_1",
+      sessionId: "sess_1",
+      input: { action: "answer", content: "I built the dynamic form engine cleanly." },
+      signal: new AbortController().signal,
+      onEvent: (event) => events.push(event)
+    });
+
+    expect(events.some((ev) => ev.type === "turn_feedback")).toBe(false);
+    expect(events[events.length - 1]?.type).toBe("done");
+    expect(db.appendTurnMessages).toHaveBeenCalledTimes(1);
   });
 });

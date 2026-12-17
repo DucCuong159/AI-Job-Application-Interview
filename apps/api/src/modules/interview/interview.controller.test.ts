@@ -16,6 +16,7 @@ function makeSessionDto(): InterviewSessionDetailDto {
     industry: "SOFTWARE_ENGINEERING",
     roundType: "SPECIALIST_TECHNICAL",
     language: "VI",
+    feedbackMode: "END_OF_SESSION",
     status: "IN_PROGRESS",
     currentStage: 1,
     totalStages: 5,
@@ -92,11 +93,13 @@ describe("InterviewController", () => {
         sampleAnswer: "Sample",
         keyEvidenceFromCv: ["CV item"]
       },
+      feedback: null,
       sequenceNo: 1,
       createdAt: "2026-12-15T10:00:00.000Z"
     };
 
     const service = {
+      getModelStatuses: vi.fn().mockReturnValue([]),
       createSession: vi.fn().mockResolvedValue(sessionDto),
       listSessions: vi.fn().mockResolvedValue([]),
       getSession: vi.fn().mockResolvedValue(sessionDto),

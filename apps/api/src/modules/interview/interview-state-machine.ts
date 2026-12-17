@@ -1,7 +1,6 @@
 import {
   getStageBlueprint,
-  MAX_FOLLOW_UPS_PER_STAGE,
-  MAX_MAIN_QUESTIONS_PER_STAGE,
+  getStageTurnLimits,
   ROUND_STAGE_BLUEPRINTS,
   type InterviewAction,
   type InterviewLanguage,
@@ -72,6 +71,7 @@ export function buildStageInfoDto(input: {
   const clampedStage = Math.min(Math.max(1, input.currentStage), blueprints.length);
   const blueprint = getStageBlueprint(input.roundType, clampedStage);
   const counters = countStageTurns(input.messages, clampedStage);
+  const { maxMainQuestions, maxFollowUps } = getStageTurnLimits(input.roundType, clampedStage);
 
   return {
     stageOrder: clampedStage,
@@ -81,9 +81,9 @@ export function buildStageInfoDto(input: {
     targetDurationLabel: blueprint.targetDurationLabel,
     mainQuestionsAsked: counters.mainQuestionsAsked,
     followUpsAsked: counters.followUpsAsked,
-    maxMainQuestions: MAX_MAIN_QUESTIONS_PER_STAGE,
-    maxFollowUps: MAX_FOLLOW_UPS_PER_STAGE,
-    canAskFollowUp: counters.followUpsAsked < MAX_FOLLOW_UPS_PER_STAGE,
+    maxMainQuestions,
+    maxFollowUps,
+    canAskFollowUp: counters.followUpsAsked < maxFollowUps,
     canAdvanceStage: clampedStage < blueprints.length
   };
 }
@@ -119,6 +119,7 @@ export function computeNextTurnDecision(input: {
     };
   }
   const counters = countStageTurns(input.messages, clampedStage);
+  const { maxMainQuestions, maxFollowUps } = getStageTurnLimits(input.roundType, clampedStage);
 
   if (input.action === "next_stage") {
     if (clampedStage < totalStages) {
@@ -141,7 +142,7 @@ export function computeNextTurnDecision(input: {
   }
 
   if (input.action === "skip") {
-    if (counters.mainQuestionsAsked < MAX_MAIN_QUESTIONS_PER_STAGE) {
+    if (counters.mainQuestionsAsked < maxMainQuestions) {
       return {
         nextStageOrder: clampedStage,
         nextTurnKind: "MAIN",
@@ -172,8 +173,9 @@ export function computeNextTurnDecision(input: {
 
   // action === "answer"
   if (
-    counters.consecutiveFollowUpsSinceLastMain === 0 &&
-    counters.followUpsAsked < MAX_FOLLOW_UPS_PER_STAGE
+    counters.followUpsAsked < maxFollowUps &&
+    (counters.consecutiveFollowUpsSinceLastMain === 0 ||
+      counters.mainQuestionsAsked >= maxMainQuestions)
   ) {
     return {
       nextStageOrder: clampedStage,
@@ -184,7 +186,7 @@ export function computeNextTurnDecision(input: {
     };
   }
 
-  if (counters.mainQuestionsAsked < MAX_MAIN_QUESTIONS_PER_STAGE) {
+  if (counters.mainQuestionsAsked < maxMainQuestions) {
     return {
       nextStageOrder: clampedStage,
       nextTurnKind: "MAIN",

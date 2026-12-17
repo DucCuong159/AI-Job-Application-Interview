@@ -4,6 +4,8 @@ import {
   HIRE_VERDICTS,
   INTERVIEW_ACTIONS,
   INTERVIEW_ANSWER_MAX_CHARS,
+  INTERVIEW_FEEDBACK_MODES,
+  type InterviewFeedbackMode,
   INTERVIEW_MESSAGE_ROLES,
   INTERVIEW_ROUND_TYPES,
   INTERVIEW_SESSION_STATUSES,
@@ -24,6 +26,7 @@ export const interviewLanguageSchema = emailLanguageSchema;
 export const salaryCurrencySchema = z.enum(SALARY_CURRENCIES);
 export const salaryBasisSchema = z.enum(SALARY_BASES);
 export const interviewActionSchema = z.enum(INTERVIEW_ACTIONS);
+export const interviewFeedbackModeSchema = z.enum(INTERVIEW_FEEDBACK_MODES);
 
 export type InterviewLanguage = z.infer<typeof interviewLanguageSchema>;
 
@@ -42,6 +45,7 @@ export const createInterviewSchema = z.object({
   jobApplicationId: z.string().trim().min(1, "Job application ID is required"),
   roundType: interviewRoundTypeSchema,
   language: interviewLanguageSchema.optional(),
+  feedbackMode: interviewFeedbackModeSchema.default("END_OF_SESSION").optional(),
   salaryContext: salaryContextSchema.optional()
 });
 
@@ -85,6 +89,15 @@ export const interviewHintSchema = z.object({
 
 export type InterviewHint = z.infer<typeof interviewHintSchema>;
 
+export const interviewTurnFeedbackSchema = z.object({
+  scoreOutOf10: z.number().int().min(0).max(10),
+  strengths: z.array(z.string().trim().min(1)).min(1).max(4),
+  blindSpots: z.array(z.string().trim().min(1)).min(1).max(4),
+  optimalAnswer: z.string().trim().min(1).max(3000)
+});
+
+export type InterviewTurnFeedback = z.infer<typeof interviewTurnFeedbackSchema>;
+
 export const scorecardDimensionSchema = z.object({
   key: z.string().trim().min(1),
   label: z.string().trim().min(1),
@@ -102,7 +115,8 @@ export const scorecardEvidenceSchema = z.object({
   questionExcerpt: z.string().trim().min(1),
   candidateExcerpt: z.string().trim().min(1),
   assessment: scorecardEvidenceAssessmentSchema,
-  feedback: z.string().trim().min(1)
+  feedback: z.string().trim().min(1),
+  suggestedAnswer: z.string().trim().min(1).max(2000).optional()
 });
 
 export type ScorecardEvidence = z.infer<typeof scorecardEvidenceSchema>;
@@ -140,6 +154,7 @@ export interface InterviewMessageDto {
   content: string;
   hintUsed: boolean;
   hint: InterviewHint | null;
+  feedback: InterviewTurnFeedback | null;
   sequenceNo: number;
   createdAt: string;
 }
@@ -178,6 +193,7 @@ export interface InterviewSessionSummaryDto {
   industry: (typeof INDUSTRIES)[number];
   roundType: (typeof INTERVIEW_ROUND_TYPES)[number];
   language: InterviewLanguage;
+  feedbackMode: InterviewFeedbackMode;
   status: (typeof INTERVIEW_SESSION_STATUSES)[number];
   currentStage: number;
   totalStages: number;
@@ -207,6 +223,10 @@ export type InterviewStreamEvent =
   | {
       type: "token";
       delta: string;
+    }
+  | {
+      type: "turn_feedback";
+      feedback: InterviewTurnFeedback;
     }
   | {
       type: "done";

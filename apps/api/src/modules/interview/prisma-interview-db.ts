@@ -2,10 +2,12 @@ import { Prisma, type PrismaClient } from "@prisma/client";
 import {
   interviewHintSchema,
   interviewScorecardSchema,
+  interviewTurnFeedbackSchema,
   salaryContextSchema,
   type InterviewHint,
   type InterviewMessageDto,
   type InterviewScorecardDto,
+  type InterviewTurnFeedback,
   type SalaryContext
 } from "@career-os/shared";
 import {
@@ -23,6 +25,7 @@ const SESSION_DETAIL_SELECT = {
   jobApplicationId: true,
   roundType: true,
   language: true,
+  feedbackMode: true,
   status: true,
   currentStage: true,
   totalStages: true,
@@ -50,6 +53,7 @@ const SESSION_DETAIL_SELECT = {
       content: true,
       hintUsed: true,
       hintJson: true,
+      feedbackJson: true,
       sequenceNo: true,
       createdAt: true
     }
@@ -89,6 +93,14 @@ function parseHintJson(raw: Prisma.JsonValue | null): InterviewHint | null {
   return parsed.success ? parsed.data : null;
 }
 
+function parseTurnFeedbackJson(raw: Prisma.JsonValue | null): InterviewTurnFeedback | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return null;
+  }
+  const parsed = interviewTurnFeedbackSchema.safeParse(raw);
+  return parsed.success ? parsed.data : null;
+}
+
 function mapMessageRow(row: SelectedSessionRow["messages"][number]): InterviewMessageDto {
   return {
     id: row.id,
@@ -99,6 +111,7 @@ function mapMessageRow(row: SelectedSessionRow["messages"][number]): InterviewMe
     content: row.content,
     hintUsed: row.hintUsed,
     hint: parseHintJson(row.hintJson),
+    feedback: parseTurnFeedbackJson(row.feedbackJson),
     sequenceNo: row.sequenceNo,
     createdAt: row.createdAt.toISOString()
   };
@@ -136,6 +149,7 @@ function mapSessionDetailRow(row: SelectedSessionRow): InterviewSessionWithConte
     cvTextSnapshot: row.jobApplication.cvTextSnapshot,
     roundType: row.roundType,
     language: row.language,
+    feedbackMode: row.feedbackMode,
     status: row.status,
     currentStage: row.currentStage,
     totalStages: row.totalStages,
@@ -196,6 +210,7 @@ export function createPrismaInterviewDb(prisma: PrismaClient): InterviewDb {
             jobApplicationId: input.jobApplicationId,
             roundType: input.roundType,
             language: input.language,
+            feedbackMode: input.feedbackMode,
             status: "IN_PROGRESS",
             currentStage: 1,
             totalStages: input.totalStages,
@@ -231,6 +246,7 @@ export function createPrismaInterviewDb(prisma: PrismaClient): InterviewDb {
           jobApplicationId: true,
           roundType: true,
           language: true,
+          feedbackMode: true,
           status: true,
           currentStage: true,
           totalStages: true,
@@ -264,6 +280,7 @@ export function createPrismaInterviewDb(prisma: PrismaClient): InterviewDb {
           industry: row.jobApplication.industry,
           roundType: row.roundType,
           language: row.language,
+          feedbackMode: row.feedbackMode,
           status: row.status,
           currentStage: row.currentStage,
           totalStages: row.totalStages,
@@ -344,6 +361,9 @@ export function createPrismaInterviewDb(prisma: PrismaClient): InterviewDb {
             turnKind: input.candidateTurn.turnKind,
             stageOrder: input.candidateTurn.stageOrder,
             content: input.candidateTurn.content,
+            ...(input.candidateTurn.feedback
+              ? { feedbackJson: input.candidateTurn.feedback as unknown as Prisma.InputJsonValue }
+              : {}),
             sequenceNo: nextSeq
           });
           nextSeq += 1;
@@ -415,6 +435,7 @@ export function createPrismaInterviewDb(prisma: PrismaClient): InterviewDb {
             content: true,
             hintUsed: true,
             hintJson: true,
+            feedbackJson: true,
             sequenceNo: true,
             createdAt: true
           }
@@ -440,7 +461,7 @@ export function createPrismaInterviewDb(prisma: PrismaClient): InterviewDb {
         if (existing.status === "SCORING") {
           return { session: mapSessionDetailRow(existing), alreadyQueued: true };
         }
-        if (existing.status === "COMPLETED") {
+        if (existing.status === "COMPLETED" && !input.forceRescore) {
           return { session: mapSessionDetailRow(existing), alreadyQueued: true };
         }
         if (existing.status === "ABORTED") {
@@ -462,13 +483,18 @@ export function createPrismaInterviewDb(prisma: PrismaClient): InterviewDb {
                 create: {
                   status: "PENDING"
                 },
-                update: {
-                  status: "PENDING",
-                  errorMessage: null,
-                  overallScore: null,
-                  hireVerdict: null,
-                  payload: Prisma.JsonNull
-                }
+                update: input.forceRescore
+                  ? {
+                      status: "PENDING",
+                      errorMessage: null
+                    }
+                  : {
+                      status: "PENDING",
+                      errorMessage: null,
+                      overallScore: null,
+                      hireVerdict: null,
+                      payload: Prisma.JsonNull
+                    }
               }
             }
           },

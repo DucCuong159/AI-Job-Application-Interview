@@ -4,27 +4,53 @@ import {
   buildInterviewModelChain,
   createGeminiInterviewAiProvider,
   createMockInterviewAiProvider,
-  isFallbackEligibleError
+  isFallbackEligibleError,
+  resolveModelTierForTurn
 } from "./interview-ai.provider";
 
 describe("interview-ai.provider", () => {
-  it("builds deduplicated fallback model chain prioritizing configured model", () => {
+  it("builds deduplicated fallback model chain prioritizing configured model and round tier", () => {
     expect(buildInterviewModelChain("gemini-2.5-flash")).toEqual([
       "gemini-2.5-flash",
-      "gemini-4-hydrogen",
       "gemini-3.5-flash-lite",
-      "gemini-3.1-flash-lite"
+      "gemini-3.1-flash-lite",
+      "gemini-3.6-flash",
+      "gemini-3.8-flash",
+      "gemini-4-hydrogen"
     ]);
-    expect(buildInterviewModelChain("gemini-4-hydrogen")).toEqual([
-      "gemini-4-hydrogen",
+    expect(buildInterviewModelChain("gemini-2.5-flash", "SPECIALIST_TECHNICAL")).toEqual([
+      "gemini-2.5-flash",
       "gemini-3.5-flash-lite",
-      "gemini-3.1-flash-lite"
+      "gemini-3.1-flash-lite",
+      "gemini-3.6-flash",
+      "gemini-3.8-flash",
+      "gemini-4-hydrogen"
+    ]);
+    expect(resolveModelTierForTurn("SPECIALIST_TECHNICAL", 1)).toBe("lite");
+    expect(resolveModelTierForTurn("SPECIALIST_TECHNICAL", 2)).toBe("strong");
+    expect(resolveModelTierForTurn("SPECIALIST_TECHNICAL", 3)).toBe("strong");
+    expect(resolveModelTierForTurn("SPECIALIST_TECHNICAL", 4)).toBe("lite");
+    expect(resolveModelTierForTurn("HR_SCREENING", 2)).toBe("lite");
+    expect(buildInterviewModelChain("gemini-2.5-flash", "strong")).toEqual([
+      "gemini-4-hydrogen",
+      "gemini-3.8-flash",
+      "gemini-3.6-flash",
+      "gemini-3.5-flash-lite",
+      "gemini-3.1-flash-lite",
+      "gemini-2.5-flash"
     ]);
   });
 
   it("classifies transient/rate-limit errors as fallback-eligible but ignores AbortError", () => {
     expect(isFallbackEligibleError({ status: 429 })).toBe(true);
     expect(isFallbackEligibleError({ status: 503 })).toBe(true);
+    expect(
+      isFallbackEligibleError(
+        new Error(
+          "gemini-4-hydrogen is currently experiencing high demand, spikes in demand are usually temporary. Please try again later."
+        )
+      )
+    ).toBe(true);
     expect(isFallbackEligibleError(new DOMException("Aborted", "AbortError"))).toBe(false);
   });
 
@@ -119,6 +145,26 @@ describe("interview-ai.provider", () => {
     });
     expect(scorecard.overallScore).toBeGreaterThan(50);
     expect(scorecard.negotiationInsights?.length).toBeGreaterThan(0);
+
+    const turnFeedback = await provider.evaluateTurnAnswer({
+      companyName: "Viettel IDC",
+      jobTitle: "Frontend Engineer",
+      industry: "SOFTWARE_ENGINEERING",
+      roundType: "SPECIALIST_TECHNICAL",
+      language: "VI",
+      stageOrder: 2,
+      cvText: "- Optimized 7,000-node dynamic form engine from 10s to <1s",
+      jdText: "ReactJS, TypeScript",
+      salaryContext: null,
+      transcript: [],
+      targetQuestion: "Tell me about optimizing the form engine.",
+      candidateAnswer:
+        "I replaced recursive walks with indexed flat lookups, cutting validation latency from 10s to under 1s."
+    });
+    expect(turnFeedback.scoreOutOf10).toBeGreaterThanOrEqual(7);
+    expect(turnFeedback.strengths.length).toBeGreaterThan(0);
+    expect(turnFeedback.blindSpots.length).toBeGreaterThan(0);
+    expect(turnFeedback.optimalAnswer).toContain("7,000-node");
   });
 
   it("gemini provider streams text deltas via interactions.create and falls back on 429", async () => {
@@ -340,7 +386,55 @@ describe("interview-ai.provider", () => {
 
     expect(createMock).toHaveBeenCalledTimes(2);
     const firstOpts = createMock.mock.calls[0]?.[1] as { timeout_ms: number };
-    expect(firstOpts.timeout_ms).toBeLessThanOrEqual(12_000);
+    expect(firstOpts.timeout_ms).toBe(90_000);
     expect(opening).toBe("Welcome to Stage 1.");
+  });
+
+  it("gemini provider evaluates candidate turn with structured turn feedback schema", async () => {
+    const createMock = vi.fn().mockResolvedValue({
+      output_text: JSON.stringify({
+        scoreOutOf10: 8,
+        strengths: ["Clear ownership and measurable latency win"],
+        blindSpots: ["State benchmark dataset size explicitly"],
+        optimalAnswer: "At Samsung R&D, I rebuilt the 7,000-node validator using indexed maps..."
+      })
+    });
+
+    const provider = createGeminiInterviewAiProvider(
+      {
+        GEMINI_API_KEY: "test-key",
+        GEMINI_MODEL: "gemini-2.5-flash",
+        AI_REQUEST_TIMEOUT_MS: 20_000
+      },
+      { interactions: { create: createMock } } as unknown as GoogleGenAI
+    );
+
+    const feedback = await provider.evaluateTurnAnswer({
+      companyName: "Viettel IDC",
+      jobTitle: "Frontend Engineer",
+      industry: "SOFTWARE_ENGINEERING",
+      roundType: "SPECIALIST_TECHNICAL",
+      language: "EN",
+      stageOrder: 2,
+      cvText: "7,000-node tree optimization",
+      jdText: "React TypeScript",
+      salaryContext: null,
+      transcript: [],
+      targetQuestion: "How did you optimize rendering?",
+      candidateAnswer: "Used flat maps and memoization."
+    });
+
+    expect(feedback.scoreOutOf10).toBe(8);
+    const params = createMock.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(params.model).toBe("gemini-4-hydrogen");
+    expect(params.response_mime_type).toBeUndefined();
+    const format = params.response_format as {
+      type: string;
+      mime_type: string;
+      schema: Record<string, unknown>;
+    };
+    expect(format.type).toBe("text");
+    expect(format.mime_type).toBe("application/json");
+    expect(format.schema.$schema).toBeUndefined();
   });
 });

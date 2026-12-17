@@ -71,9 +71,38 @@ export const INTERVIEW_ACTIONS = ["answer", "skip", "next_stage"] as const;
 
 export type InterviewAction = (typeof INTERVIEW_ACTIONS)[number];
 
+export const INTERVIEW_FEEDBACK_MODES = ["END_OF_SESSION", "AFTER_EACH_TURN"] as const;
+
+export type InterviewFeedbackMode = (typeof INTERVIEW_FEEDBACK_MODES)[number];
+
 export const MAX_MAIN_QUESTIONS_PER_STAGE = 3;
 export const MAX_FOLLOW_UPS_PER_STAGE = 3;
 export const INTERVIEW_ANSWER_MAX_CHARS = 8000;
+
+export function getStageTurnLimits(
+  roundType: InterviewRoundType,
+  stageOrder?: number
+): {
+  maxMainQuestions: number;
+  maxFollowUps: number;
+} {
+  if (roundType === "SPECIALIST_TECHNICAL") {
+    if (stageOrder === 1) {
+      return {
+        maxMainQuestions: 1,
+        maxFollowUps: 2
+      };
+    }
+    return {
+      maxMainQuestions: MAX_MAIN_QUESTIONS_PER_STAGE,
+      maxFollowUps: MAX_FOLLOW_UPS_PER_STAGE
+    };
+  }
+  return {
+    maxMainQuestions: 2,
+    maxFollowUps: 2
+  };
+}
 
 export interface InterviewStageBlueprint {
   readonly stageOrder: number;
@@ -95,8 +124,10 @@ export const ROUND_STAGE_BLUEPRINTS: Record<
       key: "hr_intro_motivation",
       titleEn: "Introduction & Motivation",
       titleVi: "Giới thiệu & Động lực ứng tuyển",
-      focusEn: "Verify concise background positioning, why this company/role, and career trajectory alignment.",
-      focusVi: "Kiểm tra khả năng giới thiệu súc tích, lý do chọn công ty/vị trí và định hướng nghề nghiệp.",
+      focusEn:
+        "Warm-up & 1-1.5m Elevator Pitch: verify confidence, concise structure, career trajectory, and why this company/role — strictly WITHOUT deep experience interrogation, salary, or technical trivia.",
+      focusVi:
+        "Chào hỏi & Giới thiệu bản thân (1-1.5 phút): kiểm tra sự tự tin, cấu trúc súc tích, động lực chọn công ty/vị trí và định hướng cá nhân — tuyệt đối KHÔNG hỏi sâu chi tiết dự án hay mức lương.",
       targetDurationLabel: "3-5 min"
     },
     {
@@ -104,8 +135,10 @@ export const ROUND_STAGE_BLUEPRINTS: Record<
       key: "hr_core_fit",
       titleEn: "Core Experience & JD Alignment",
       titleVi: "Kinh nghiệm cốt lõi & Độ khớp JD",
-      focusEn: "Validate must-have requirements from JD against CV milestones, work stability, and role scope.",
-      focusVi: "Đối chiếu các yêu cầu bắt buộc trong JD với kinh nghiệm thực tế trên CV và độ ổn định công việc.",
+      focusEn:
+        "Validate must-have JD requirements against real CV milestones, direct personal ownership (vs team), quantified outcomes, and work stability — strictly WITHOUT asking salary/Gross/Net or notice period yet.",
+      focusVi:
+        "Đối chiếu yêu cầu bắt buộc trong JD với kinh nghiệm thực chiến trên CV, mức độ đóng góp trực tiếp của cá nhân, con số đo lường và lý do chuyển việc — tuyệt đối KHÔNG hỏi mức lương hay thời gian nhận việc ở bước này.",
       targetDurationLabel: "5-7 min"
     },
     {
@@ -122,8 +155,10 @@ export const ROUND_STAGE_BLUEPRINTS: Record<
       key: "hr_reverse_qa",
       titleEn: "Candidate Reverse Q&A",
       titleVi: "Ứng viên đặt câu hỏi ngược lại cho HR",
-      focusEn: "Assess candidate curiosity about hiring timeline, team structure, and evaluation criteria.",
-      focusVi: "Đánh giá cách ứng viên đặt câu hỏi về quy trình phỏng vấn tiếp theo, văn hóa và kỳ vọng vị trí.",
+      focusEn:
+        "Invite the candidate to ask questions to HR, evaluate question sharpness, answer realistically as HR about hiring timeline/team culture/evaluation criteria, and close with 1 high-impact follow-up suggestion.",
+      focusVi:
+        "Mời ứng viên đặt câu hỏi cho HR, đánh giá độ sắc sảo của câu hỏi, trả lời đúng vai HR về quy trình/văn hóa/tiêu chí đánh giá và gợi ý 1 câu phản hồi chốt hạ ghi điểm.",
       targetDurationLabel: "3 min"
     }
   ],
@@ -142,8 +177,10 @@ export const ROUND_STAGE_BLUEPRINTS: Record<
       key: "tech_cv_deep_dive_delivery",
       titleEn: "CV Deep-Dive, Ownership & Production Delivery",
       titleVi: "Đào sâu CV, Dự án thực chiến & Vận hành/Release",
-      focusEn: "Probe concrete projects on CV: individual ownership, team size, design/execution choices, monitoring, error handling, and rollback/release workflows.",
-      focusVi: "Bóc tách trực tiếp dự án trên CV: vai trò thực tế, bài toán khó nhất, quy trình release/vận hành và cách xử lý sự cố/rollback.",
+      focusEn:
+        "Probe concrete projects on CV: authenticity, individual contribution vs team, measurable metrics, gap checks, monitoring, error handling, and rollback/release workflows.",
+      focusVi:
+        "Bóc tách trực tiếp dự án trên CV: tính xác thực, đóng góp trực tiếp của cá nhân (thay vì nói chung chung về team), tư duy đo lường kết quả, lỗ hổng kinh nghiệm và quy trình release/rollback.",
       targetDurationLabel: "15-20 min"
     },
     {
@@ -151,8 +188,10 @@ export const ROUND_STAGE_BLUEPRINTS: Record<
       key: "tech_fundamentals_case_design",
       titleEn: "Core Fundamentals & Practical Case / System Design",
       titleVi: "Kiến thức cốt lõi & Giải bài toán thiết kế thực tế",
-      focusEn: "Test foundational mechanics and solve a realistic domain scenario involving constraints, bottlenecks, trade-offs, and failure modes.",
-      focusVi: "Kiểm tra kiến thức nền tảng và giải quyết tình huống thực chiến sát sản phẩm/nghiệp vụ của công ty cùng các đánh đổi giải pháp.",
+      focusEn:
+        "Test core domain mechanics and 1 realistic day-to-day case/system design scenario checking logical methodology, trade-offs, bottlenecks, and edge-case handling.",
+      focusVi:
+        "Kiểm tra kiến thức nền tảng cốt lõi và 1 bài toán tình huống thực tế (Case Study / System Design) đánh giá tư duy logic, phương pháp luận, đánh đổi giải pháp và xử lý ngoại lệ (edge cases).",
       targetDurationLabel: "15-20 min"
     },
     {
@@ -160,8 +199,10 @@ export const ROUND_STAGE_BLUEPRINTS: Record<
       key: "tech_team_fit_behavioral",
       titleEn: "Cross-Team Collaboration, Mindset & Alignment",
       titleVi: "Phối hợp liên phòng ban, Thái độ & Định hướng",
-      focusEn: "Evaluate collaboration with peer functions, learning velocity in new domains, handling technical disagreement, and expectations.",
-      focusVi: "Đánh giá cách phối hợp liên phòng ban, khả năng tự học domain mới và xử lý bất đồng quan điểm chuyên môn.",
+      focusEn:
+        "Behavioral & Culture Fit via STAR (Situation-Task-Action-Result): collaboration across functions, handling disagreement with manager/peers, ownership under pressure, and adapting to new domains.",
+      focusVi:
+        "Câu hỏi hành vi (Behavioral & Culture Fit) đánh giá theo khung STAR: phối hợp liên phòng ban, xử lý áp lực/sự cố, bất đồng quan điểm với sếp/đồng nghiệp, thái độ cầu thị và tinh thần Ownership.",
       targetDurationLabel: "5-10 min"
     },
     {
@@ -169,8 +210,10 @@ export const ROUND_STAGE_BLUEPRINTS: Record<
       key: "tech_reverse_qa",
       titleEn: "Candidate Reverse Q&A",
       titleVi: "Ứng viên đặt câu hỏi cho Hội đồng chuyên môn",
-      focusEn: "Probe candidate insight through strategic questions about current architecture, workflow, bottlenecks, and 60-90 day probation goals.",
-      focusVi: "Đánh giá chiều sâu tư duy qua câu hỏi ngược lại về kiến trúc hệ thống, quy trình làm việc và mục tiêu 2-3 tháng thử việc.",
+      focusEn:
+        "Invite strategic questions for the Hiring Manager/Tech Lead, rate question sharpness, answer realistically about architecture/workflow/probation goals, and suggest 1 high-impact closing follow-up line.",
+      focusVi:
+        "Mời ứng viên đặt câu hỏi cho Hội đồng chuyên môn, đánh giá độ sắc sảo, đóng vai trả lời thực tế về kiến trúc/quy trình/mục tiêu thử việc và gợi ý 1 câu phản hồi chốt hạ ghi điểm.",
       targetDurationLabel: "5 min"
     }
   ],

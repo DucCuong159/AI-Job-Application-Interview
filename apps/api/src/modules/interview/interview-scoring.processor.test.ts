@@ -20,6 +20,7 @@ function makeSessionFixture(): InterviewSessionWithContext {
     cvTextSnapshot: "2 years Samsung R&D",
     roundType: "SPECIALIST_TECHNICAL",
     language: "VI",
+    feedbackMode: "END_OF_SESSION",
     status: "SCORING",
     currentStage: 2,
     totalStages: 5,
@@ -37,6 +38,7 @@ function makeSessionFixture(): InterviewSessionWithContext {
         content: "Tell me about yourself",
         hintUsed: false,
         hint: null,
+        feedback: null,
         sequenceNo: 1,
         createdAt: now.toISOString()
       },
@@ -49,6 +51,7 @@ function makeSessionFixture(): InterviewSessionWithContext {
         content: "I led frontend at Samsung R&D",
         hintUsed: false,
         hint: null,
+        feedback: null,
         sequenceNo: 2,
         createdAt: now.toISOString()
       }

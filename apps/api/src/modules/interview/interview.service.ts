@@ -7,11 +7,12 @@ import {
   type InterviewSessionDetailDto,
   type InterviewSessionSummaryDto,
   type InterviewStreamEvent,
+  type InterviewTurnFeedback,
   type RespondInterviewInput,
   type ScorecardStatus
 } from "@career-os/shared";
 import type { RedisService } from "../redis/redis.service";
-import type { InterviewAiProvider } from "./interview-ai.provider";
+import type { InterviewAiProvider, InterviewModelStatus } from "./interview-ai.provider";
 import {
   getInterviewScoreChannel,
   INTERVIEW_SCORING_JOB_NAME,
@@ -41,6 +42,7 @@ export interface SubscribeScoreParams {
 }
 
 export interface InterviewService {
+  getModelStatuses(): InterviewModelStatus[];
   createSession(
     userId: string,
     input: CreateInterviewInput,
@@ -59,7 +61,11 @@ export interface InterviewService {
     messageId: string;
     signal?: AbortSignal;
   }): Promise<InterviewMessageDto>;
-  finishSession(userId: string, sessionId: string): Promise<InterviewSessionDetailDto>;
+  finishSession(
+    userId: string,
+    sessionId: string,
+    forceRescore?: boolean
+  ): Promise<InterviewSessionDetailDto>;
   abortSession(userId: string, sessionId: string): Promise<InterviewSessionDetailDto>;
   subscribeScoreEvents(params: SubscribeScoreParams): Promise<void>;
 }
@@ -89,6 +95,9 @@ export function createInterviewService(deps: {
   const { db, aiProvider, scoringQueue, redisService } = deps;
 
   return {
+    getModelStatuses() {
+      return aiProvider.getModelStatuses();
+    },
     async createSession(userId, input, signal) {
       const app = await db.findJobApplicationForUser(userId, input.jobApplicationId);
       if (!app) {
@@ -100,6 +109,7 @@ export function createInterviewService(deps: {
       }
 
       const language = input.language ?? app.language;
+      const feedbackMode = input.feedbackMode ?? "END_OF_SESSION";
       const blueprints = ROUND_STAGE_BLUEPRINTS[input.roundType];
       const salaryContext = input.salaryContext ?? null;
 
@@ -125,6 +135,7 @@ export function createInterviewService(deps: {
         jobApplicationId: app.id,
         roundType: input.roundType,
         language,
+        feedbackMode,
         totalStages: blueprints.length,
         salaryContext,
         openingContent
@@ -190,7 +201,15 @@ export function createInterviewService(deps: {
           .reverse()
           .find((msg) => msg.role === "INTERVIEWER");
 
-        const candidateTurn =
+        let candidateTurn:
+          | {
+              role: "CANDIDATE";
+              turnKind: "MAIN" | "FOLLOW_UP" | "HINT_REQUEST" | "TRANSITION";
+              stageOrder: number;
+              content: string;
+              feedback?: InterviewTurnFeedback | null;
+            }
+          | undefined =
           input.action === "answer"
             ? {
                 role: "CANDIDATE" as const,
@@ -227,31 +246,71 @@ export function createInterviewService(deps: {
             }
           | undefined;
 
+        const shouldEvaluateTurn =
+          session.feedbackMode === "AFTER_EACH_TURN" &&
+          input.action === "answer" &&
+          Boolean(candidateTurn);
+
+        const feedbackPromise: Promise<InterviewTurnFeedback | null> = shouldEvaluateTurn
+          ? aiProvider
+              .evaluateTurnAnswer(
+                {
+                  companyName: session.companyName,
+                  jobTitle: session.jobTitle,
+                  industry: session.industry,
+                  roundType: session.roundType,
+                  language: session.language,
+                  stageOrder: session.currentStage,
+                  cvText: session.cvTextSnapshot,
+                  jdText: session.jdText,
+                  salaryContext: session.salaryContext,
+                  transcript: toTranscript(session.messages),
+                  targetQuestion: lastInterviewerTurn?.content ?? "",
+                  candidateAnswer: candidateTurn?.content ?? ""
+                },
+                signal
+              )
+              .catch((error: unknown) => {
+                if (signal.aborted || (error instanceof Error && error.name === "AbortError")) {
+                  throw error;
+                }
+                return null;
+              })
+          : Promise.resolve(null);
+
         if (decision.shouldGenerateAiReply) {
           const promptTranscript = toTranscript(session.messages);
           if (candidateTurn) {
             promptTranscript.push(candidateTurn);
           }
 
-          const aiReply = await aiProvider.streamNextTurn(
-            {
-              companyName: session.companyName,
-              jobTitle: session.jobTitle,
-              industry: session.industry,
-              roundType: session.roundType,
-              language: session.language,
-              stageOrder: decision.nextStageOrder,
-              turnKind: decision.nextTurnKind,
-              cvText: session.cvTextSnapshot,
-              jdText: session.jdText,
-              salaryContext: session.salaryContext,
-              transcript: promptTranscript
-            },
-            (delta) => {
-              onEvent({ type: "token", delta });
-            },
-            signal
-          );
+          const [aiReply, turnFeedback] = await Promise.all([
+            aiProvider.streamNextTurn(
+              {
+                companyName: session.companyName,
+                jobTitle: session.jobTitle,
+                industry: session.industry,
+                roundType: session.roundType,
+                language: session.language,
+                stageOrder: decision.nextStageOrder,
+                turnKind: decision.nextTurnKind,
+                cvText: session.cvTextSnapshot,
+                jdText: session.jdText,
+                salaryContext: session.salaryContext,
+                transcript: promptTranscript
+              },
+              (delta) => {
+                onEvent({ type: "token", delta });
+              },
+              signal
+            ),
+            feedbackPromise
+          ]);
+
+          if (turnFeedback && candidateTurn) {
+            candidateTurn = { ...candidateTurn, feedback: turnFeedback };
+            onEvent({ type: "turn_feedback", feedback: turnFeedback });
+          }
 
           interviewerTurn = {
             role: "INTERVIEWER",
@@ -259,18 +318,26 @@ export function createInterviewService(deps: {
             stageOrder: decision.nextStageOrder,
             content: aiReply
           };
-        } else if (decision.readyToFinish) {
-          const wrapUp =
-            session.language === "VI"
-              ? "Chúng ta đã hoàn tất tất cả các chặng phỏng vấn. Bạn có thể bấm Hoàn tất phỏng vấn để hệ thống chấm điểm và xuất Scorecard chi tiết."
-              : "We have completed all stages of this interview round. Click Finish Interview to generate your detailed Scorecard.";
-          onEvent({ type: "token", delta: wrapUp });
-          interviewerTurn = {
-            role: "INTERVIEWER",
-            turnKind: "TRANSITION",
-            stageOrder: decision.nextStageOrder,
-            content: wrapUp
-          };
+        } else {
+          const turnFeedback = await feedbackPromise;
+          if (turnFeedback && candidateTurn) {
+            candidateTurn = { ...candidateTurn, feedback: turnFeedback };
+            onEvent({ type: "turn_feedback", feedback: turnFeedback });
+          }
+
+          if (decision.readyToFinish) {
+            const wrapUp =
+              session.language === "VI"
+                ? "Chúng ta đã hoàn tất tất cả các chặng phỏng vấn. Bạn có thể bấm Hoàn tất phỏng vấn để hệ thống chấm điểm và xuất Scorecard chi tiết."
+                : "We have completed all stages of this interview round. Click Finish Interview to generate your detailed Scorecard.";
+            onEvent({ type: "token", delta: wrapUp });
+            interviewerTurn = {
+              role: "INTERVIEWER",
+              turnKind: "TRANSITION",
+              stageOrder: decision.nextStageOrder,
+              content: wrapUp
+            };
+          }
         }
 
         if (signal.aborted) {
@@ -367,10 +434,11 @@ export function createInterviewService(deps: {
       });
     },
 
-    async finishSession(userId, sessionId) {
+    async finishSession(userId, sessionId, forceRescore = false) {
       const { session, alreadyQueued } = await db.markSessionScoring({
         userId,
-        sessionId
+        sessionId,
+        forceRescore
       });
 
       if (session.status === "COMPLETED") {
@@ -402,8 +470,7 @@ export function createInterviewService(deps: {
           { sessionId: session.id, userId },
           {
             jobId,
-            attempts: 3,
-            backoff: { type: "exponential", delay: 2000 },
+            attempts: 1,
             removeOnComplete: 100,
             removeOnFail: 200
           }

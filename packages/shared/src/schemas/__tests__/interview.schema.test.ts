@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { INDUSTRIES } from "../../constants/industries";
 import {
+  getStageTurnLimits,
   INDUSTRY_INTERVIEW_ADAPTERS,
+  INTERVIEW_FEEDBACK_MODES,
   INTERVIEW_ROUND_TYPES,
   MAX_FOLLOW_UPS_PER_STAGE,
   MAX_MAIN_QUESTIONS_PER_STAGE,
@@ -11,6 +13,7 @@ import {
   createInterviewSchema,
   interviewHintSchema,
   interviewScorecardSchema,
+  interviewTurnFeedbackSchema,
   respondInterviewSchema
 } from "../interview.schema";
 
@@ -34,6 +37,15 @@ describe("Module 2 interview blueprints & schemas", () => {
         expect(stage.stageOrder).toBe(index + 1);
       });
     }
+
+    expect(getStageTurnLimits("SPECIALIST_TECHNICAL", 1)).toEqual({
+      maxMainQuestions: 1,
+      maxFollowUps: 2
+    });
+    expect(getStageTurnLimits("SPECIALIST_TECHNICAL", 2)).toEqual({
+      maxMainQuestions: 3,
+      maxFollowUps: 3
+    });
   });
 
   it("provides domain interview adapters for every supported industry", () => {
@@ -45,11 +57,20 @@ describe("Module 2 interview blueprints & schemas", () => {
     }
   });
 
-  it("validates createInterviewSchema with optional salaryContext", () => {
+  it("validates createInterviewSchema with optional salaryContext and feedbackMode", () => {
+    expect(INTERVIEW_FEEDBACK_MODES).toEqual(["END_OF_SESSION", "AFTER_EACH_TURN"]);
+
+    const defaultFeedbackParsed = createInterviewSchema.parse({
+      jobApplicationId: "app_123",
+      roundType: "HR_SCREENING"
+    });
+    expect(defaultFeedbackParsed.feedbackMode).toBe("END_OF_SESSION");
+
     const parsed = createInterviewSchema.parse({
       jobApplicationId: "app_123",
       roundType: "OFFER_NEGOTIATION",
       language: "VI",
+      feedbackMode: "AFTER_EACH_TURN",
       salaryContext: {
         currency: "VND",
         basis: "GROSS",
@@ -61,6 +82,7 @@ describe("Module 2 interview blueprints & schemas", () => {
 
     expect(parsed.salaryContext?.basis).toBe("GROSS");
     expect(parsed.language).toBe("VI");
+    expect(parsed.feedbackMode).toBe("AFTER_EACH_TURN");
 
     expect(() =>
       createInterviewSchema.parse({
@@ -115,7 +137,8 @@ describe("Module 2 interview blueprints & schemas", () => {
           questionExcerpt: "How did you cut validation from 10s to <1s?",
           candidateExcerpt: "I replaced recursive tree walks with flat indexed maps.",
           assessment: "STRONG",
-          feedback: "Clear algorithmic reasoning tied to user metrics."
+          feedback: "Clear algorithmic reasoning tied to user metrics.",
+          suggestedAnswer: "In addition to indexed maps, mention memory footprint benchmarks."
         }
       ],
       actionPlan: [
@@ -128,5 +151,22 @@ describe("Module 2 interview blueprints & schemas", () => {
       negotiationInsights: ["Anchor on measurable delivery ROI so HR can champion the 45M Gross request."]
     });
     expect(scorecard.overallScore).toBe(84);
+
+    const feedback = interviewTurnFeedbackSchema.parse({
+      scoreOutOf10: 8,
+      strengths: ["Clear STAR structure and direct individual metrics"],
+      blindSpots: ["Did not quantify latency baseline before optimization"],
+      optimalAnswer: "At Samsung R&D, I owned the 7,000-node validation tree refactor..."
+    });
+    expect(feedback.scoreOutOf10).toBe(8);
+
+    expect(() =>
+      interviewTurnFeedbackSchema.parse({
+        scoreOutOf10: 11,
+        strengths: ["Good"],
+        blindSpots: ["Missing metric"],
+        optimalAnswer: "Sample"
+      })
+    ).toThrow();
   });
 });

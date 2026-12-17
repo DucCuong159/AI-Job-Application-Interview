@@ -144,6 +144,11 @@ enum HireVerdict {
   NO_HIRE
 }
 
+enum InterviewFeedbackMode {
+  END_OF_SESSION
+  AFTER_EACH_TURN
+}
+
 model InterviewSession {
   id               String                 @id @default(cuid())
   userId           String
@@ -152,6 +157,7 @@ model InterviewSession {
   jobApplication   JobApplication         @relation(fields: [jobApplicationId], references: [id], onDelete: Cascade)
   roundType        InterviewRoundType
   language         JobLanguage            @default(EN)
+  feedbackMode     InterviewFeedbackMode  @default(END_OF_SESSION)
   status           InterviewSessionStatus @default(IN_PROGRESS)
   currentStage     Int                    @default(1)
   totalStages      Int
@@ -176,9 +182,10 @@ model InterviewMessage {
   turnKind   InterviewTurnKind    @default(MAIN)
   stageOrder Int
   content    String               @db.Text
-  hintUsed   Boolean              @default(false)
-  hintJson   Json?
-  sequenceNo Int
+  hintUsed     Boolean              @default(false)
+  hintJson     Json?
+  feedbackJson Json?
+  sequenceNo   Int
   createdAt  DateTime             @default(now())
 
   @@unique([sessionId, sequenceNo])

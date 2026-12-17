@@ -26,24 +26,24 @@ describe("interview-state-machine", () => {
     });
   });
 
-  it("enforces max 3 MAIN and max 3 FOLLOW_UP turns before auto-advancing stages", () => {
-    const stage1AtCap: StateMachineMessage[] = [
-      { role: "INTERVIEWER", turnKind: "MAIN", stageOrder: 1 },
-      { role: "INTERVIEWER", turnKind: "FOLLOW_UP", stageOrder: 1 },
-      { role: "INTERVIEWER", turnKind: "MAIN", stageOrder: 1 },
-      { role: "INTERVIEWER", turnKind: "FOLLOW_UP", stageOrder: 1 },
-      { role: "INTERVIEWER", turnKind: "MAIN", stageOrder: 1 },
-      { role: "INTERVIEWER", turnKind: "FOLLOW_UP", stageOrder: 1 }
+  it("enforces max 3 MAIN and max 3 FOLLOW_UP turns in Stage 2 before auto-advancing stages", () => {
+    const stage2AtCap: StateMachineMessage[] = [
+      { role: "INTERVIEWER", turnKind: "MAIN", stageOrder: 2 },
+      { role: "INTERVIEWER", turnKind: "FOLLOW_UP", stageOrder: 2 },
+      { role: "INTERVIEWER", turnKind: "MAIN", stageOrder: 2 },
+      { role: "INTERVIEWER", turnKind: "FOLLOW_UP", stageOrder: 2 },
+      { role: "INTERVIEWER", turnKind: "MAIN", stageOrder: 2 },
+      { role: "INTERVIEWER", turnKind: "FOLLOW_UP", stageOrder: 2 }
     ];
 
     const afterFollowUp1 = computeNextTurnDecision({
       roundType: "SPECIALIST_TECHNICAL",
-      currentStage: 1,
+      currentStage: 2,
       action: "answer",
-      messages: [{ role: "INTERVIEWER", turnKind: "MAIN", stageOrder: 1 }]
+      messages: [{ role: "INTERVIEWER", turnKind: "MAIN", stageOrder: 2 }]
     });
     expect(afterFollowUp1).toEqual({
-      nextStageOrder: 1,
+      nextStageOrder: 2,
       nextTurnKind: "FOLLOW_UP",
       stageAdvanced: false,
       readyToFinish: false,
@@ -52,11 +52,71 @@ describe("interview-state-machine", () => {
 
     const afterCap = computeNextTurnDecision({
       roundType: "SPECIALIST_TECHNICAL",
-      currentStage: 1,
+      currentStage: 2,
       action: "answer",
-      messages: stage1AtCap
+      messages: stage2AtCap
     });
     expect(afterCap).toEqual({
+      nextStageOrder: 3,
+      nextTurnKind: "MAIN",
+      stageAdvanced: true,
+      readyToFinish: false,
+      shouldGenerateAiReply: true
+    });
+  });
+
+  it("caps SPECIALIST_TECHNICAL Stage 1 at 1 MAIN and 2 FOLLOW_UP turns before advancing to Stage 2", () => {
+    const info = buildStageInfoDto({
+      roundType: "SPECIALIST_TECHNICAL",
+      language: "VI",
+      currentStage: 1,
+      messages: [{ role: "INTERVIEWER", turnKind: "MAIN", stageOrder: 1 }]
+    });
+    expect(info.maxMainQuestions).toBe(1);
+    expect(info.maxFollowUps).toBe(2);
+
+    const followUp1 = computeNextTurnDecision({
+      roundType: "SPECIALIST_TECHNICAL",
+      currentStage: 1,
+      action: "answer",
+      messages: [{ role: "INTERVIEWER", turnKind: "MAIN", stageOrder: 1 }]
+    });
+    expect(followUp1).toEqual({
+      nextStageOrder: 1,
+      nextTurnKind: "FOLLOW_UP",
+      stageAdvanced: false,
+      readyToFinish: false,
+      shouldGenerateAiReply: true
+    });
+
+    const followUp2 = computeNextTurnDecision({
+      roundType: "SPECIALIST_TECHNICAL",
+      currentStage: 1,
+      action: "answer",
+      messages: [
+        { role: "INTERVIEWER", turnKind: "MAIN", stageOrder: 1 },
+        { role: "INTERVIEWER", turnKind: "FOLLOW_UP", stageOrder: 1 }
+      ]
+    });
+    expect(followUp2).toEqual({
+      nextStageOrder: 1,
+      nextTurnKind: "FOLLOW_UP",
+      stageAdvanced: false,
+      readyToFinish: false,
+      shouldGenerateAiReply: true
+    });
+
+    const advanceToStage2 = computeNextTurnDecision({
+      roundType: "SPECIALIST_TECHNICAL",
+      currentStage: 1,
+      action: "answer",
+      messages: [
+        { role: "INTERVIEWER", turnKind: "MAIN", stageOrder: 1 },
+        { role: "INTERVIEWER", turnKind: "FOLLOW_UP", stageOrder: 1 },
+        { role: "INTERVIEWER", turnKind: "FOLLOW_UP", stageOrder: 1 }
+      ]
+    });
+    expect(advanceToStage2).toEqual({
       nextStageOrder: 2,
       nextTurnKind: "MAIN",
       stageAdvanced: true,
@@ -123,8 +183,8 @@ describe("interview-state-machine", () => {
     expect(info.stageOrder).toBe(2);
     expect(info.title).toContain("Thương lượng Lương");
     expect(info.mainQuestionsAsked).toBe(1);
-    expect(info.maxMainQuestions).toBe(3);
-    expect(info.maxFollowUps).toBe(3);
+    expect(info.maxMainQuestions).toBe(2);
+    expect(info.maxFollowUps).toBe(2);
     expect(info.canAdvanceStage).toBe(true);
   });
 

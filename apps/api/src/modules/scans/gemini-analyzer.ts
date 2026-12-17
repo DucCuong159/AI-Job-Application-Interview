@@ -151,7 +151,9 @@ export function isFallbackEligibleError(error: unknown): boolean {
       msg.includes("404") ||
       msg.includes("503") ||
       msg.includes("unavailable") ||
-      msg.includes("overloaded")
+      msg.includes("overloaded") ||
+      msg.includes("high demand") ||
+      msg.includes("try again later")
     );
   }
 

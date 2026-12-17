@@ -1,6 +1,7 @@
 import type {
   HireVerdict,
   IndustryType,
+  InterviewFeedbackMode,
   InterviewHint,
   InterviewLanguage,
   InterviewMessageDto,
@@ -11,6 +12,7 @@ import type {
   InterviewSessionDetailDto,
   InterviewSessionStatus,
   InterviewSessionSummaryDto,
+  InterviewTurnFeedback,
   InterviewTurnKind,
   SalaryContext,
   ScorecardStatus
@@ -50,6 +52,7 @@ export interface InterviewSessionWithContext {
   cvTextSnapshot: string;
   roundType: InterviewRoundType;
   language: InterviewLanguage;
+  feedbackMode: InterviewFeedbackMode;
   status: InterviewSessionStatus;
   currentStage: number;
   totalStages: number;
@@ -71,6 +74,7 @@ export interface AppendTurnInput {
     turnKind: InterviewTurnKind;
     stageOrder: number;
     content: string;
+    feedback?: InterviewTurnFeedback | null;
   };
   interviewerTurn?: {
     role: InterviewMessageRole;
@@ -96,6 +100,7 @@ export interface InterviewDb {
     jobApplicationId: string;
     roundType: InterviewRoundType;
     language: InterviewLanguage;
+    feedbackMode: InterviewFeedbackMode;
     totalStages: number;
     salaryContext: SalaryContext | null;
     openingContent: string;
@@ -125,6 +130,7 @@ export interface InterviewDb {
   markSessionScoring(input: {
     userId: string;
     sessionId: string;
+    forceRescore?: boolean;
   }): Promise<MarkScoringResult>;
 
   markScorecardProcessing(sessionId: string): Promise<void>;
@@ -152,6 +158,7 @@ export function toSessionSummaryDto(input: {
   industry: IndustryType;
   roundType: InterviewRoundType;
   language: InterviewLanguage;
+  feedbackMode: InterviewFeedbackMode;
   status: InterviewSessionStatus;
   currentStage: number;
   totalStages: number;
@@ -171,6 +178,7 @@ export function toSessionSummaryDto(input: {
     industry: input.industry,
     roundType: input.roundType,
     language: input.language,
+    feedbackMode: input.feedbackMode,
     status: input.status,
     currentStage: input.currentStage,
     totalStages: input.totalStages,
@@ -196,6 +204,7 @@ export function toSessionDetailDto(
       industry: record.industry,
       roundType: record.roundType,
       language: record.language,
+      feedbackMode: record.feedbackMode,
       status: record.status,
       currentStage: record.currentStage,
       totalStages: record.totalStages,

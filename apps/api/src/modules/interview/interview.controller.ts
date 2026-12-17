@@ -88,6 +88,11 @@ export class InterviewController {
     private readonly interviewService: InterviewService
   ) {}
 
+  @Get("model-status")
+  getModelStatus() {
+    return { models: this.interviewService.getModelStatuses() };
+  }
+
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @RateLimit({ limit: 20, windowSec: 3600, prefix: "interviews-create" })
@@ -275,9 +280,14 @@ export class InterviewController {
   @UseInterceptors(IdempotencyInterceptor)
   async finish(
     @CurrentUser() user: AuthenticatedUserContext,
-    @Param("id") id: string
+    @Param("id") id: string,
+    @Body() body?: { rescore?: boolean }
   ) {
-    const session = await this.interviewService.finishSession(user.userId, id);
+    const session = await this.interviewService.finishSession(
+      user.userId,
+      id,
+      Boolean(body?.rescore)
+    );
     return { session };
   }
 
