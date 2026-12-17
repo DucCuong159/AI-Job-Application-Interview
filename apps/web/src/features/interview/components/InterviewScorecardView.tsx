@@ -5,9 +5,12 @@ import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Handshake,
   Loader2,
   RotateCcw,
+  Sparkles,
   Target,
   TrendingUp
 } from "lucide-react";
@@ -19,6 +22,7 @@ import {
   type InterviewScoreStreamEvent,
   type InterviewSessionDetailDto
 } from "@career-os/shared";
+import { toast } from "sonner";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -81,6 +85,7 @@ export function InterviewScorecardView({
   );
   const [isRetrying, setIsRetrying] = React.useState(false);
   const [retryError, setRetryError] = React.useState<string | null>(null);
+  const [isExpanded, setIsExpanded] = React.useState(true);
 
   const fetchLatestSession = React.useCallback(async () => {
     try {
@@ -161,7 +166,7 @@ export function InterviewScorecardView({
     return () => clearInterval(timer);
   }, [session.status, fetchLatestSession]);
 
-  async function handleRetryScoring() {
+  async function handleRetryScoring(rescore = false) {
     if (isRetrying) return;
     setIsRetrying(true);
     setRetryError(null);
@@ -170,7 +175,11 @@ export function InterviewScorecardView({
         `/api/interviews/${encodeURIComponent(session.id)}/finish`,
         {
           method: "POST",
-          headers: { "Idempotency-Key": crypto.randomUUID() }
+          headers: {
+            "content-type": "application/json",
+            "Idempotency-Key": crypto.randomUUID()
+          },
+          body: JSON.stringify({ rescore })
         }
       );
       const json = (await response.json().catch(() => null)) as {
@@ -178,21 +187,23 @@ export function InterviewScorecardView({
         error?: { message?: string };
       } | null;
       if (!response.ok || !json?.session) {
-        setRetryError(
-          json?.error?.message ?? `Failed to requeue scoring (${response.status}).`
-        );
+        const msg =
+          json?.error?.message ?? `Failed to requeue scoring (${response.status}).`;
+        toast.error(msg);
         return;
       }
       setLiveStatus(json.session.scorecard?.status ?? "PENDING");
       onSessionUpdated(json.session);
     } catch {
-      setRetryError("Network error while retrying scoring.");
+      toast.error("Network error while retrying scoring.");
     } finally {
       setIsRetrying(false);
     }
   }
 
-  if (session.status === "SCORING") {
+  const hasPreviousPayload = Boolean(session.scorecard?.payload);
+
+  if (session.status === "SCORING" && !hasPreviousPayload) {
     return (
       <Card>
         <CardHeader>
@@ -216,7 +227,7 @@ export function InterviewScorecardView({
     );
   }
 
-  if (session.status === "FAILED" || !session.scorecard?.payload) {
+  if ((session.status === "FAILED" || !session.scorecard?.payload) && !hasPreviousPayload) {
     const errorMsg =
       session.scorecard?.errorMessage ?? "Scorecard generation failed or returned empty data.";
     return (
@@ -230,7 +241,7 @@ export function InterviewScorecardView({
         </CardHeader>
         <CardContent className="space-y-3">
           {retryError ? <Alert variant="destructive">{retryError}</Alert> : null}
-          <Button type="button" onClick={handleRetryScoring} disabled={isRetrying}>
+          <Button type="button" onClick={() => void handleRetryScoring(false)} disabled={isRetrying}>
             <RotateCcw className="h-4 w-4" />
             {isRetrying ? "Re-queueing..." : "Retry Scoring"}
           </Button>
@@ -239,12 +250,46 @@ export function InterviewScorecardView({
     );
   }
 
-  const payload = session.scorecard.payload;
+  const payload = session.scorecard!.payload!;
   const verdictMeta = VERDICT_META[payload.hireVerdict];
   const nextRound = getNextRound(session.roundType);
 
   return (
     <div className="space-y-5">
+      {session.status === "SCORING" ? (
+        <Alert>
+          <div className="flex items-center gap-2 text-xs text-slate-700">
+            <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
+            <span>
+              Re-scoring in progress ({liveStatus}). Showing your previous scorecard until calibration finishes.
+            </span>
+          </div>
+        </Alert>
+      ) : null}
+
+      {session.status === "FAILED" ? (
+        <Alert variant="destructive">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span>
+              Re-score failed: {session.scorecard?.errorMessage ?? "Unknown error"}. Showing your previous scorecard below.
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => void handleRetryScoring(true)}
+              disabled={isRetrying}
+              className="h-7 px-2.5 text-xs"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              {isRetrying ? "Re-queueing..." : "Retry Re-score"}
+            </Button>
+          </div>
+        </Alert>
+      ) : null}
+
+      {retryError ? <Alert variant="destructive">{retryError}</Alert> : null}
+
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -272,9 +317,36 @@ export function InterviewScorecardView({
               <Badge variant="outline" className={`px-3 py-1 text-xs ${verdictMeta.className}`}>
                 {verdictMeta.label}
               </Badge>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => void handleRetryScoring(true)}
+                disabled={isRetrying}
+                className="h-8 px-2.5 text-xs"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                {isRetrying ? "Re-scoring..." : "Re-score"}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => setIsExpanded((prev) => !prev)}
+                aria-expanded={isExpanded}
+                aria-label="Toggle Final Evaluation Scorecard"
+                className="h-8 w-8 p-0 text-slate-500 hover:text-slate-900"
+              >
+                {isExpanded ? (
+                  <ChevronUp className="h-4 w-4" />
+                ) : (
+                  <ChevronDown className="h-4 w-4" />
+                )}
+              </Button>
             </div>
           </div>
         </CardHeader>
+        {isExpanded ? (
         <CardContent className="space-y-4">
           <p className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-sm leading-relaxed text-slate-800">
             {payload.summary}
@@ -354,7 +426,13 @@ export function InterviewScorecardView({
                 {payload.evidence.map((ev, idx) => (
                   <div
                     key={idx}
-                    className="rounded-lg border border-slate-200 bg-white p-3.5 text-xs"
+                    className={`rounded-lg border p-3.5 text-xs ${
+                      ev.assessment === "WEAK"
+                        ? "border-red-200 bg-red-50/20"
+                        : ev.assessment === "ADEQUATE"
+                          ? "border-amber-200 bg-amber-50/20"
+                          : "border-slate-200 bg-white"
+                    }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-semibold text-slate-900">
@@ -377,6 +455,17 @@ export function InterviewScorecardView({
                       &ldquo;{ev.candidateExcerpt}&rdquo;
                     </p>
                     <p className="mt-1.5 text-slate-800">{ev.feedback}</p>
+                    {ev.suggestedAnswer ? (
+                      <div className="mt-2.5 rounded-md border border-indigo-200 border-l-4 border-l-indigo-500 bg-indigo-50/70 p-2.5">
+                        <p className="mb-1 flex items-center gap-1.5 font-semibold text-indigo-950">
+                          <Sparkles className="h-3.5 w-3.5 text-indigo-600" />
+                          Suggested Better Answer (Study &amp; Practice)
+                        </p>
+                        <p className="whitespace-pre-wrap leading-relaxed text-slate-800">
+                          {ev.suggestedAnswer}
+                        </p>
+                      </div>
+                    ) : null}
                   </div>
                 ))}
               </div>
@@ -423,6 +512,7 @@ export function InterviewScorecardView({
             ) : null}
           </div>
         </CardContent>
+        ) : null}
       </Card>
     </div>
   );

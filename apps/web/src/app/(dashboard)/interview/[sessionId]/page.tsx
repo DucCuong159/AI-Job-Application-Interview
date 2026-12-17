@@ -34,7 +34,7 @@ export default async function InterviewSessionPage({
   }
 
   return (
-    <main className="mx-auto flex h-dvh w-full max-w-[1680px] flex-col overflow-hidden px-4 py-4 sm:px-6 lg:px-8">
+    <main className="mx-auto flex min-h-dvh w-full max-w-[1680px] flex-col px-4 py-4 sm:px-6 lg:h-dvh lg:overflow-hidden lg:px-8">
       <InterviewRoomWorkspace
         key={response.data.session.id}
         initialSession={response.data.session}

@@ -5,6 +5,7 @@ import type {
   InterviewScoreStreamEvent,
   InterviewSessionDetailDto,
   InterviewStreamEvent,
+  InterviewTurnFeedback,
   InterviewTurnKind,
   RespondInterviewInput
 } from "@career-os/shared";
@@ -12,6 +13,7 @@ import { apiFetch } from "@/lib/api-client";
 import { consumeSseReadableStream } from "../lib/sse-parser";
 
 interface SendTurnCallbacks {
+  onTurnFeedback?: (feedback: InterviewTurnFeedback) => void;
   onDone: (session: InterviewSessionDetailDto, readyToFinish: boolean) => void;
   onError?: (message: string) => void;
 }
@@ -23,6 +25,7 @@ export async function executeInterviewTurnStream(params: {
   fetcher?: typeof apiFetch;
   onMeta?: (turnKind: InterviewTurnKind) => void;
   onToken?: (delta: string) => void;
+  onTurnFeedback?: (feedback: InterviewTurnFeedback) => void;
   onDone: (session: InterviewSessionDetailDto, readyToFinish: boolean) => void;
   onError?: (message: string) => void;
 }): Promise<boolean> {
@@ -33,6 +36,7 @@ export async function executeInterviewTurnStream(params: {
     fetcher = apiFetch,
     onMeta,
     onToken,
+    onTurnFeedback,
     onDone,
     onError
   } = params;
@@ -69,6 +73,8 @@ export async function executeInterviewTurnStream(params: {
         onMeta?.(event.turnKind);
       } else if (event.type === "token") {
         onToken?.(event.delta);
+      } else if (event.type === "turn_feedback") {
+        onTurnFeedback?.(event.feedback);
       } else if (event.type === "done") {
         completedNormally = true;
         onDone(event.session, event.readyToFinish);
@@ -162,6 +168,11 @@ export function useInterviewStream(sessionId: string) {
           onToken: (delta) => {
             if (abortControllerRef.current === controller) {
               setStreamingText((prev) => `${prev}${delta}`);
+            }
+          },
+          onTurnFeedback: (feedback) => {
+            if (abortControllerRef.current === controller) {
+              callbacks.onTurnFeedback?.(feedback);
             }
           },
           onDone: (session, readyToFinish) => {

@@ -327,7 +327,8 @@ function getServerVoiceSupportSnapshot(): boolean {
 
 export function useVoiceInput(
   language: InterviewLanguage,
-  onTranscriptChange: (nextText: string) => void
+  onTranscriptChange: (nextText: string) => void,
+  onError?: (message: string) => void
 ) {
   const isSupported = React.useSyncExternalStore(
     subscribeNoop,
@@ -345,12 +346,22 @@ export function useVoiceInput(
     onTranscriptChangeRef.current = onTranscriptChange;
   }, [onTranscriptChange]);
 
+  const onErrorRef = React.useRef(onError);
+  React.useEffect(() => {
+    onErrorRef.current = onError;
+  }, [onError]);
+
   const controllerRef = React.useRef<ReturnType<typeof createVoiceInputController> | null>(null);
 
   React.useEffect(() => {
     const controller = createVoiceInputController({
       getRecognitionConstructor: getBrowserSpeechRecognition,
-      onStateChange: setSnapshot,
+      onStateChange: (next) => {
+        setSnapshot(next);
+        if (next.error) {
+          onErrorRef.current?.(next.error);
+        }
+      },
       onTranscriptChange: (nextText) => onTranscriptChangeRef.current(nextText)
     });
     controllerRef.current = controller;

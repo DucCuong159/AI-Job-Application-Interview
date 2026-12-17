@@ -1,12 +1,13 @@
 # AI Career & Interview OS
 
-Monorepo starter built with `pnpm` workspaces, Next.js 16 (App Router), TypeScript Strict Mode, Tailwind CSS v4, and PostgreSQL 16 (Docker Compose).
+Monorepo application built with `pnpm` workspaces, NestJS 11 (`@career-os/api`), Next.js 16 App Router (`@career-os/web`), Prisma 6, TypeScript Strict Mode, Tailwind CSS v4, PostgreSQL 16, and Redis 7 + BullMQ (Docker Compose).
 
 ## Monorepo Structure
 
-- `apps/web` — Next.js 16 App Router starter application (`@career-os/web`)
-- `packages/shared` — Shared constants, helpers, and Zod contracts (`@career-os/shared`)
-- `docker-compose.yml` — Local PostgreSQL 16 service (`postgres:16-alpine`)
+- `apps/api` — NestJS 11 API server, Prisma 6 ORM, Auth/Scans/Interview modules, & BullMQ workers (`@career-os/api`)
+- `apps/web` — Next.js 16 App Router frontend & BFF proxy (`@career-os/web`)
+- `packages/shared` — Shared constants, deterministic ATS engine, interview contracts, and Zod schemas (`@career-os/shared`)
+- `docker-compose.yml` — Local PostgreSQL 16 (`postgres:16-alpine`) and Redis 7 (`redis:7-alpine`) services
 
 ## Prerequisites
 
@@ -24,11 +25,14 @@ Monorepo starter built with `pnpm` workspaces, Next.js 16 (App Router), TypeScri
    ```bash
    pnpm install
    ```
-3. (Optional) Start PostgreSQL 16 locally:
+3. Start PostgreSQL 16 & Redis 7 locally, then apply Prisma migrations & seed:
    ```bash
    pnpm db:up
+   pnpm db:validate
+   pnpm db:migrate
+   pnpm db:seed
    ```
-4. Start the development server:
+4. Start both `@career-os/api` and `@career-os/web` development servers:
    ```bash
    pnpm dev
    ```
@@ -36,6 +40,7 @@ Monorepo starter built with `pnpm` workspaces, Next.js 16 (App Router), TypeScri
 ## Verification Commands
 
 ```bash
+pnpm db:validate
 pnpm typecheck
 pnpm lint
 pnpm test

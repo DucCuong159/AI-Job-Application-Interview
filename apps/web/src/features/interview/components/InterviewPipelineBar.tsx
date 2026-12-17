@@ -147,7 +147,7 @@ export function InterviewPipelineBar({
                   <span className="rounded bg-blue-100 px-1 text-[10px]">
                     {summary.activeSession.status === "SCORING"
                       ? "Scoring"
-                      : "Resume"}
+                      : `Stage ${summary.activeSession.currentStage}/${summary.activeSession.totalStages} · Resume`}
                   </span>
                 </Link>
               );
@@ -298,13 +298,33 @@ export function InterviewPipelineBar({
                             {meta.label}
                           </h3>
                         </div>
-                        {summary.bestScore !== null ? (
+                        {summary.activeSession ? (
+                          <Badge
+                            variant="outline"
+                            className="shrink-0 border-blue-200 bg-blue-50 px-1.5 py-0 text-[10px] text-blue-700"
+                          >
+                            {summary.activeSession.status === "SCORING"
+                              ? "Scoring..."
+                              : `Stage ${summary.activeSession.currentStage}/${summary.activeSession.totalStages}`}
+                          </Badge>
+                        ) : summary.bestScore !== null ? (
                           <Badge
                             variant="outline"
                             className={`shrink-0 px-1.5 py-0 text-[10px] ${getScoreBadgeClass(summary.bestScore)}`}
                           >
                             {summary.bestScore}%
                           </Badge>
+                        ) : summary.failedSession ? (
+                          <Badge
+                            variant="outline"
+                            className="shrink-0 border-red-200 bg-red-50 px-1.5 py-0 text-[10px] text-red-700"
+                          >
+                            Score failed
+                          </Badge>
+                        ) : summary.attempts > 0 ? (
+                          <span className="shrink-0 text-[10px] text-slate-500">
+                            Ended
+                          </span>
                         ) : (
                           <span className="shrink-0 text-[10px] text-slate-500">
                             Not started

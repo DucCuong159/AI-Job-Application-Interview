@@ -14,6 +14,7 @@ function makeSessionFixture(): InterviewSessionDetailDto {
     industry: "SOFTWARE_ENGINEERING",
     roundType: "HR_SCREENING",
     language: "EN",
+    feedbackMode: "END_OF_SESSION",
     status: "IN_PROGRESS",
     currentStage: 1,
     totalStages: 4,
@@ -71,6 +72,19 @@ describe("use-interview-sse stream helpers", () => {
         );
         controller.enqueue(
           encoder.encode(
+            `event: turn_feedback\ndata: ${JSON.stringify({
+              type: "turn_feedback",
+              feedback: {
+                scoreOutOf10: 8,
+                strengths: ["Clear structure"],
+                blindSpots: ["Add concrete latency metric"],
+                optimalAnswer: "At Samsung R&D, I cut form latency from 10s to <1s."
+              }
+            })}\n\n`
+          )
+        );
+        controller.enqueue(
+          encoder.encode(
             `event: done\ndata: ${JSON.stringify({
               type: "done",
               session,
@@ -92,6 +106,7 @@ describe("use-interview-sse stream helpers", () => {
 
     const onMeta = vi.fn();
     const tokens: string[] = [];
+    const onTurnFeedback = vi.fn();
     const onDone = vi.fn();
 
     const completed = await executeInterviewTurnStream({
@@ -101,12 +116,16 @@ describe("use-interview-sse stream helpers", () => {
       fetcher,
       onMeta,
       onToken: (delta) => tokens.push(delta),
+      onTurnFeedback,
       onDone
     });
 
     expect(completed).toBe(true);
     expect(onMeta).toHaveBeenCalledWith("FOLLOW_UP");
     expect(tokens.join("")).toBe("Tell me more.");
+    expect(onTurnFeedback).toHaveBeenCalledWith(
+      expect.objectContaining({ scoreOutOf10: 8, strengths: ["Clear structure"] })
+    );
     expect(onDone).toHaveBeenCalledWith(session, false);
   });
 

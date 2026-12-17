@@ -6,6 +6,7 @@ import { Briefcase, Coins, MessageSquare, Sparkles, X } from "lucide-react";
 import {
   INTERVIEW_ROUND_LABELS,
   ROUND_STAGE_BLUEPRINTS,
+  type InterviewFeedbackMode,
   type InterviewLanguage,
   type InterviewRoundType,
   type InterviewSessionDetailDto,
@@ -52,6 +53,7 @@ function StartInterviewModalContent({
 }: StartInterviewModalProps) {
   const router = useRouter();
   const [language, setLanguage] = React.useState<InterviewLanguage>(defaultLanguage);
+  const [feedbackMode, setFeedbackMode] = React.useState<InterviewFeedbackMode>("END_OF_SESSION");
   const [currency, setCurrency] = React.useState<SalaryCurrency>("VND");
   const [basis, setBasis] = React.useState<SalaryBasis>("GROSS");
   const [currentSalary, setCurrentSalary] = React.useState("");
@@ -105,6 +107,7 @@ function StartInterviewModalContent({
           jobApplicationId,
           roundType,
           language,
+          feedbackMode,
           ...(showSalarySection && hasSalaryInput
             ? {
                 salaryContext: {
@@ -203,6 +206,44 @@ function StartInterviewModalContent({
                 disabled={isSubmitting}
               >
                 English (EN)
+              </Button>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label>Feedback Mode</Label>
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                type="button"
+                variant={feedbackMode === "END_OF_SESSION" ? "default" : "outline"}
+                onClick={() => setFeedbackMode("END_OF_SESSION")}
+                disabled={isSubmitting}
+                className="h-auto flex-col items-start px-3 py-2 text-left"
+              >
+                <span className="text-xs font-semibold">End of Session</span>
+                <span
+                  className={`text-[11px] font-normal ${
+                    feedbackMode === "END_OF_SESSION" ? "text-slate-200" : "text-slate-500"
+                  }`}
+                >
+                  Full Scorecard after finishing
+                </span>
+              </Button>
+              <Button
+                type="button"
+                variant={feedbackMode === "AFTER_EACH_TURN" ? "default" : "outline"}
+                onClick={() => setFeedbackMode("AFTER_EACH_TURN")}
+                disabled={isSubmitting}
+                className="h-auto flex-col items-start px-3 py-2 text-left"
+              >
+                <span className="text-xs font-semibold">After Each Answer</span>
+                <span
+                  className={`text-[11px] font-normal ${
+                    feedbackMode === "AFTER_EACH_TURN" ? "text-slate-200" : "text-slate-500"
+                  }`}
+                >
+                  Instant Step A Score/10 + Step B Sample
+                </span>
               </Button>
             </div>
           </div>
