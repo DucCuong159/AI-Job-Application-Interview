@@ -50,11 +50,10 @@ export default async function DashboardPage() {
   }
 
   const { user } = session;
-  const [scansResponse, interviewsResponse] = await Promise.all([
-    serverApiFetch<{ applications: ApplicationListItem[] }>("/api/scans"),
-    serverApiFetch<{ sessions: InterviewSessionSummaryDto[] }>("/api/interviews"),
-  ]);
-  if (scansResponse.status === 401 || interviewsResponse.status === 401) {
+  const scansResponse = await serverApiFetch<{
+    applications: ApplicationListItem[];
+  }>("/api/scans");
+  if (scansResponse.status === 401) {
     redirect("/login");
   }
   if (!scansResponse.ok || !scansResponse.data) {
@@ -62,11 +61,22 @@ export default async function DashboardPage() {
   }
   const applications = scansResponse.data.applications;
   const sessionsByApp: Record<string, InterviewSessionSummaryDto[]> = {};
-  if (interviewsResponse.ok && interviewsResponse.data?.sessions) {
-    for (const item of interviewsResponse.data.sessions) {
-      const bucket = sessionsByApp[item.jobApplicationId] ?? [];
-      bucket.push(item);
-      sessionsByApp[item.jobApplicationId] = bucket;
+  if (applications.length > 0) {
+    const appIdsParam = encodeURIComponent(
+      applications.map((item) => item.id).join(",")
+    );
+    const interviewsResponse = await serverApiFetch<{
+      sessions: InterviewSessionSummaryDto[];
+    }>(`/api/interviews?jobApplicationIds=${appIdsParam}`);
+    if (interviewsResponse.status === 401) {
+      redirect("/login");
+    }
+    if (interviewsResponse.ok && interviewsResponse.data?.sessions) {
+      for (const item of interviewsResponse.data.sessions) {
+        const bucket = sessionsByApp[item.jobApplicationId] ?? [];
+        bucket.push(item);
+        sessionsByApp[item.jobApplicationId] = bucket;
+      }
     }
   }
 
