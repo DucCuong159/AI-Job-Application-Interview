@@ -604,12 +604,26 @@ export function createGeminiInterviewAiProvider(
 
   const primaryClient = clientOverride ?? new GoogleGenAI({ apiKey: env.GEMINI_API_KEY });
   const fallbackKey = env.GEMINI_FALLBACK_API_KEY?.trim();
+  const hasDistinctFallbackKey = Boolean(fallbackKey && fallbackKey !== env.GEMINI_API_KEY.trim());
   const fallbackClient =
     fallbackClientOverride ??
-    (!clientOverride && fallbackKey && fallbackKey !== env.GEMINI_API_KEY.trim()
+    (!clientOverride && hasDistinctFallbackKey && fallbackKey
       ? new GoogleGenAI({ apiKey: fallbackKey })
       : null);
   const clients: GoogleGenAI[] = fallbackClient ? [primaryClient, fallbackClient] : [primaryClient];
+
+  // Gemini Transcribe 1 and transcription_config require the v1beta API version.
+  const primaryTranscribeClient =
+    clientOverride ??
+    new GoogleGenAI({ apiKey: env.GEMINI_API_KEY, httpOptions: { apiVersion: "v1beta" } });
+  const fallbackTranscribeClient =
+    fallbackClientOverride ??
+    (!clientOverride && hasDistinctFallbackKey && fallbackKey
+      ? new GoogleGenAI({ apiKey: fallbackKey, httpOptions: { apiVersion: "v1beta" } })
+      : null);
+  const transcribeClients: GoogleGenAI[] = fallbackTranscribeClient
+    ? [primaryTranscribeClient, fallbackTranscribeClient]
+    : [primaryTranscribeClient];
 
   const modelStatusMap = new Map<string, InterviewModelStatus>(
     STRONG_FALLBACK_MODELS.map((id) => [
@@ -644,7 +658,8 @@ export function createGeminiInterviewAiProvider(
     ) => Promise<T>,
     canFallback?: () => boolean,
     tier: InterviewModelTier = "lite",
-    pinnedModels?: readonly string[]
+    pinnedModels?: readonly string[],
+    clientPool: readonly GoogleGenAI[] = clients
   ): Promise<T> {
     const attemptTimeoutMs = Math.max(totalBudgetMs, PER_MODEL_TIMEOUT_MS);
     const now = Date.now();
@@ -664,7 +679,7 @@ export function createGeminiInterviewAiProvider(
       return aCooling ? 1 : -1;
     });
     const attempts: Array<{ model: string; activeClient: GoogleGenAI }> = [];
-    for (const activeClient of clients) {
+    for (const activeClient of clientPool) {
       for (const model of modelChain) {
         attempts.push({ model, activeClient });
       }
@@ -952,7 +967,8 @@ export function createGeminiInterviewAiProvider(
         },
         undefined,
         "lite",
-        [AUDIO_TRANSCRIPTION_MODEL]
+        [AUDIO_TRANSCRIPTION_MODEL],
+        transcribeClients
       );
     }
   };
