@@ -263,12 +263,12 @@ describe("InterviewController", () => {
       transcript: "Em dùng Prisma và Redis cho hệ thống này.",
       provider: "gemini"
     });
-    expect(service.transcribeAudio).toHaveBeenCalledWith(
-      "user_1",
-      "sess_1",
-      fakeFile.buffer,
-      "audio/webm"
-    );
+    expect(service.transcribeAudio).toHaveBeenCalledWith({
+      userId: "user_1",
+      sessionId: "sess_1",
+      buffer: fakeFile.buffer,
+      mimeType: "audio/webm"
+    });
   });
 
   it("rejects missing or empty audio file with 400 AUDIO_FILE_REQUIRED", async () => {

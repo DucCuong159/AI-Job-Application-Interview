@@ -9,6 +9,7 @@ import {
   HttpException,
   HttpStatus,
   Inject,
+  Logger,
   Param,
   Post,
   Query,
@@ -89,6 +90,8 @@ function writeSseEvent(res: Response, payload: unknown, eventName?: string): voi
 @Controller("interviews")
 @UseGuards(JwtAuthGuard, RedisRateLimitGuard)
 export class InterviewController {
+  private readonly logger = new Logger(InterviewController.name);
+
   constructor(
     @Inject(INTERVIEW_SERVICE_TOKEN)
     private readonly interviewService: InterviewService
@@ -417,6 +420,8 @@ export class InterviewController {
       if (isDomainOrHttpError(error)) {
         throw error;
       }
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      this.logger.error(`Audio transcription failed for session ${id}: ${errorMessage}`);
       if (isAbortOrTimeoutError(error)) {
         throw new GatewayTimeoutException({
           error: {
