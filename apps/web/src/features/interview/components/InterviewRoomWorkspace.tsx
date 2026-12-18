@@ -11,6 +11,7 @@ import {
   FastForward,
   Flag,
   Lightbulb,
+  Loader2,
   Mic,
   MicOff,
   PanelLeftClose,
@@ -43,6 +44,7 @@ import { useInterviewStream } from "../hooks/use-interview-sse";
 import { useVoiceInput } from "../hooks/use-voice-input";
 import { InterviewScorecardView } from "./InterviewScorecardView";
 import { StartInterviewModal } from "./StartInterviewModal";
+import { VoiceComposerStatus } from "./VoiceComposerStatus";
 
 interface InterviewRoomWorkspaceProps {
   initialSession: InterviewSessionDetailDto;
@@ -145,7 +147,7 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
   const handleVoiceError = React.useCallback((msg: string) => {
     toast.error(msg);
   }, []);
-  const voice = useVoiceInput(session.language, setAnswerDraft, handleVoiceError);
+  const voice = useVoiceInput(session.id, session.language, setAnswerDraft, handleVoiceError);
 
   const messageCount = session.messages.length;
   React.useEffect(() => {
@@ -208,10 +210,8 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
 
   async function handleSubmitAnswer(event?: React.FormEvent) {
     event?.preventDefault();
-    if (isStreaming || session.status !== "IN_PROGRESS") return;
-
-    if (voice.isListening) {
-      voice.stop();
+    if (isStreaming || voice.isListening || voice.isTranscribing || session.status !== "IN_PROGRESS") {
+      return;
     }
 
     const trimmed = answerDraft.trim();
@@ -256,9 +256,9 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
   }
 
   async function handleQuickAction(action: "skip" | "next_stage") {
-    if (isStreaming || session.status !== "IN_PROGRESS") return;
+    if (isStreaming || voice.isTranscribing || session.status !== "IN_PROGRESS") return;
     if (voice.isListening) {
-      voice.stop();
+      voice.cancel();
     }
 
     await sendTurn(
@@ -325,9 +325,9 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
   }
 
   async function handleFinishInterview() {
-    if (isFinishing || isStreaming) return;
+    if (isFinishing || isStreaming || voice.isTranscribing) return;
     if (voice.isListening) {
-      voice.stop();
+      voice.cancel();
     }
     setIsFinishing(true);
 
@@ -883,19 +883,30 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
                   onSubmit={handleSubmitAnswer}
                   className="shrink-0 space-y-1.5 border-t border-slate-200 bg-white px-3 py-2.5"
                 >
-                  {voice.isListening ? (
-                    <p className="flex items-center gap-1.5 text-xs font-medium text-blue-700">
-                      <span className="h-2 w-2 animate-pulse rounded-full bg-red-500" />
-                      Listening — dictating directly into answer box (click Mic again to stop and edit)...
-                    </p>
-                  ) : null}
+                  <VoiceComposerStatus
+                    isListening={voice.isListening}
+                    isTranscribing={voice.isTranscribing}
+                    canRetry={voice.canRetry}
+                    analyserNode={voice.analyserNode}
+                    elapsedMs={voice.elapsedMs}
+                    language={session.language}
+                    onStop={voice.stop}
+                    onCancel={voice.cancel}
+                    onRetry={voice.retry}
+                    onDiscardRetry={voice.discardRetry}
+                  />
 
                   <div className="flex items-end gap-2">
                     <Button
                       type="button"
                       variant="ghost"
                       size="sm"
-                      disabled={isStreaming || effectiveReadyToFinish}
+                      disabled={
+                        isStreaming ||
+                        effectiveReadyToFinish ||
+                        voice.isListening ||
+                        voice.isTranscribing
+                      }
                       onClick={() => handleQuickAction("skip")}
                       title="Skip Question"
                       aria-label="Skip Question"
@@ -910,13 +921,13 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
                       value={answerDraft}
                       onChange={(event) => setAnswerDraft(event.target.value)}
                       onKeyDown={(event) => {
-                        if (voice.isListening) return;
+                        if (voice.isListening || voice.isTranscribing) return;
                         if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
                           event.preventDefault();
                           void handleSubmitAnswer();
                         }
                       }}
-                      readOnly={voice.isListening}
+                      readOnly={voice.isListening || voice.isTranscribing}
                       disabled={isStreaming || effectiveReadyToFinish}
                       placeholder={
                         session.language === "VI"
@@ -924,7 +935,9 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
                           : "Type your answer or click Mic · Ctrl+Enter to send"
                       }
                       className={`min-h-[38px] max-h-[120px] flex-1 resize-y py-2 text-sm ${
-                        voice.isListening ? "border-blue-400 bg-blue-50/30 ring-2 ring-blue-200" : ""
+                        voice.isListening || voice.isTranscribing
+                          ? "border-blue-400 bg-blue-50/30 ring-2 ring-blue-200"
+                          : ""
                       }`}
                     />
 
@@ -933,31 +946,41 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
                       variant={voice.isListening ? "destructive" : "outline"}
                       size="sm"
                       disabled={
-                        isStreaming || effectiveReadyToFinish || !voice.isSupported
+                        isStreaming ||
+                        effectiveReadyToFinish ||
+                        !voice.isSupported ||
+                        voice.isTranscribing
                       }
                       onClick={() => voice.toggle(answerDraft)}
                       aria-label={voice.isListening ? "Stop voice input" : "Start voice input"}
                       title={
                         voice.isSupported
                           ? voice.isListening
-                            ? "Stop microphone"
-                            : "Dictate directly into answer box"
-                          : "Web Speech API is not supported in this browser"
+                            ? "Stop recording and transcribe"
+                            : "Record voice answer (Gemini Audio)"
+                          : "Microphone recording is not supported in this browser"
                       }
                       className="h-9 shrink-0 px-2.5 text-xs"
                     >
-                      {voice.isListening ? (
+                      {voice.isTranscribing ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : voice.isListening ? (
                         <MicOff className="h-3.5 w-3.5" />
                       ) : (
                         <Mic className="h-3.5 w-3.5" />
                       )}
-                      {voice.isListening ? "Stop" : "Mic"}
+                      {voice.isTranscribing ? "..." : voice.isListening ? "Stop" : "Mic"}
                     </Button>
 
                     <Button
                       type="submit"
                       size="sm"
-                      disabled={isStreaming || effectiveReadyToFinish}
+                      disabled={
+                        isStreaming ||
+                        effectiveReadyToFinish ||
+                        voice.isListening ||
+                        voice.isTranscribing
+                      }
                       className="h-9 shrink-0 px-3 text-xs"
                     >
                       <Send className="h-3.5 w-3.5" />
@@ -1089,7 +1112,7 @@ function TurnFeedbackCard({
   );
 }
 
-function TranscriptMessageCard({
+const TranscriptMessageCard = React.memo(function TranscriptMessageCard({
   message,
   activeMode,
   hintLoading,
@@ -1223,4 +1246,4 @@ function TranscriptMessageCard({
       ) : null}
     </div>
   );
-}
+});

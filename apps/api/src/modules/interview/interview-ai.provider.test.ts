@@ -437,4 +437,153 @@ describe("interview-ai.provider", () => {
     expect(format.mime_type).toBe("application/json");
     expect(format.schema.$schema).toBeUndefined();
   });
+
+  it("mock provider transcribes audio deterministically in VI and EN", async () => {
+    const provider = createMockInterviewAiProvider();
+
+    const viTranscript = await provider.transcribeAudio({
+      audioBase64: Buffer.from("fake-audio").toString("base64"),
+      mimeType: "audio/webm",
+      language: "VI",
+      jobTitle: "Frontend Engineer",
+      companyName: "Viettel IDC",
+      jdText: "React TypeScript"
+    });
+    expect(viTranscript).toContain("Frontend Engineer");
+
+    const enTranscript = await provider.transcribeAudio({
+      audioBase64: Buffer.from("fake-audio").toString("base64"),
+      mimeType: "audio/webm",
+      language: "EN",
+      jobTitle: "Backend Engineer",
+      companyName: "FPT Software",
+      jdText: "NestJS Prisma"
+    });
+    expect(enTranscript).toContain("Backend Engineer");
+  });
+
+  it("gemini provider transcribes audio pinned to gemini-transcribe-1 with transcription_config", async () => {
+    const createMock = vi.fn().mockResolvedValue({
+      output_text: "  Em tối ưu React hydration bằng useSyncExternalStore và code splitting.  "
+    });
+
+    const provider = createGeminiInterviewAiProvider(
+      {
+        GEMINI_API_KEY: "test-key",
+        GEMINI_MODEL: "gemini-2.5-flash",
+        AI_REQUEST_TIMEOUT_MS: 20_000
+      },
+      { interactions: { create: createMock } } as unknown as GoogleGenAI
+    );
+
+    const audioBase64 = Buffer.from("webm-bytes").toString("base64");
+    const transcript = await provider.transcribeAudio({
+      audioBase64,
+      mimeType: "audio/webm",
+      language: "VI",
+      jobTitle: "Frontend Engineer",
+      companyName: "Viettel IDC",
+      jdText: "Next.js 16 React 19 TypeScript PostgreSQL"
+    });
+
+    expect(transcript).toBe(
+      "Em tối ưu React hydration bằng useSyncExternalStore và code splitting."
+    );
+    expect(createMock).toHaveBeenCalledTimes(1);
+    const params = createMock.mock.calls[0]?.[0] as {
+      model: string;
+      input: Array<{ type: string; data?: string; mime_type?: string }>;
+      store: boolean;
+      automatic_continuation: boolean;
+      generation_config: {
+        transcription_config: {
+          language_codes: string[];
+          mode: string;
+          custom_vocabulary?: string[];
+        };
+      };
+    };
+    expect(params.model).toBe("gemini-transcribe-1");
+    expect(params.store).toBe(false);
+    expect(params.automatic_continuation).toBe(false);
+    expect(params.input).toEqual([
+      {
+        type: "audio",
+        data: audioBase64,
+        mime_type: "audio/webm"
+      }
+    ]);
+    expect(params.generation_config.transcription_config.language_codes).toEqual([
+      "vi-VN",
+      "en-US"
+    ]);
+    expect(params.generation_config.transcription_config.mode).toBe("smart");
+    expect(params.generation_config.transcription_config.custom_vocabulary).toEqual(
+      expect.arrayContaining(["Viettel IDC", "Frontend Engineer", "Next.js", "TypeScript"])
+    );
+  });
+
+  it("gemini provider falls back to fallback API key on 429 while staying pinned to gemini-transcribe-1", async () => {
+    const primaryCreateMock = vi
+      .fn()
+      .mockRejectedValue(Object.assign(new Error("429 RESOURCE_EXHAUSTED"), { status: 429 }));
+    const fallbackCreateMock = vi.fn().mockResolvedValue({
+      output_text: "Transcript recovered via fallback key."
+    });
+
+    const provider = createGeminiInterviewAiProvider(
+      {
+        GEMINI_API_KEY: "primary-key",
+        GEMINI_FALLBACK_API_KEY: "fallback-key",
+        GEMINI_MODEL: "gemini-2.5-flash",
+        AI_REQUEST_TIMEOUT_MS: 20_000
+      },
+      { interactions: { create: primaryCreateMock } } as unknown as GoogleGenAI,
+      { interactions: { create: fallbackCreateMock } } as unknown as GoogleGenAI
+    );
+
+    const transcript = await provider.transcribeAudio({
+      audioBase64: Buffer.from("webm-bytes").toString("base64"),
+      mimeType: "audio/webm",
+      language: "EN",
+      jobTitle: "Frontend Engineer",
+      companyName: "Viettel IDC",
+      jdText: "Next.js"
+    });
+
+    expect(transcript).toBe("Transcript recovered via fallback key.");
+    expect(primaryCreateMock).toHaveBeenCalledTimes(1);
+    expect(fallbackCreateMock).toHaveBeenCalledTimes(1);
+    expect(
+      (fallbackCreateMock.mock.calls[0]?.[0] as { model: string }).model
+    ).toBe("gemini-transcribe-1");
+  });
+
+  it("gemini provider does not fall back to other models when gemini-transcribe-1 hits 429 without a fallback key", async () => {
+    const createMock = vi
+      .fn()
+      .mockRejectedValue(Object.assign(new Error("429 RESOURCE_EXHAUSTED"), { status: 429 }));
+
+    const provider = createGeminiInterviewAiProvider(
+      {
+        GEMINI_API_KEY: "test-key",
+        GEMINI_MODEL: "gemini-2.5-flash",
+        AI_REQUEST_TIMEOUT_MS: 20_000
+      },
+      { interactions: { create: createMock } } as unknown as GoogleGenAI
+    );
+
+    await expect(
+      provider.transcribeAudio({
+        audioBase64: Buffer.from("webm-bytes").toString("base64"),
+        mimeType: "audio/webm",
+        language: "VI",
+        jobTitle: "Frontend Engineer",
+        companyName: "Viettel IDC",
+        jdText: "Next.js"
+      })
+    ).rejects.toThrow("429");
+
+    expect(createMock).toHaveBeenCalledTimes(1);
+  });
 });
