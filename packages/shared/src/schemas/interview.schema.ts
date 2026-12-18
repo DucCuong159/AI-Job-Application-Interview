@@ -247,3 +247,22 @@ export interface InterviewScoreStreamEvent {
   scorecard?: InterviewScorecardDto | null;
   errorMessage?: string | null;
 }
+
+export const INTERVIEW_AUDIO_MAX_BYTES = 10 * 1024 * 1024;
+export const INTERVIEW_AUDIO_MAX_DURATION_MS = 5 * 60 * 1000;
+export const INTERVIEW_AUDIO_ALLOWED_MIME_TYPES = [
+  "audio/webm",
+  "audio/mp4",
+  "audio/mpeg",
+  "audio/mp3",
+  "audio/ogg",
+  "audio/wav",
+  "audio/x-m4a"
+] as const;
+
+export const transcribeInterviewResponseSchema = z.object({
+  transcript: z.string(),
+  provider: z.enum(["gemini", "mock"])
+});
+
+export type TranscribeInterviewResponse = z.infer<typeof transcribeInterviewResponseSchema>;

@@ -9,7 +9,8 @@ import {
   type InterviewStreamEvent,
   type InterviewTurnFeedback,
   type RespondInterviewInput,
-  type ScorecardStatus
+  type ScorecardStatus,
+  type TranscribeInterviewResponse
 } from "@career-os/shared";
 import type { RedisService } from "../redis/redis.service";
 import type { InterviewAiProvider, InterviewModelStatus } from "./interview-ai.provider";
@@ -65,6 +66,13 @@ export interface InterviewService {
     messageId: string;
     signal?: AbortSignal;
   }): Promise<InterviewMessageDto>;
+  transcribeAudio(params: {
+    userId: string;
+    sessionId: string;
+    buffer: Buffer;
+    mimeType: string;
+    signal?: AbortSignal;
+  }): Promise<TranscribeInterviewResponse>;
   finishSession(
     userId: string,
     sessionId: string,
@@ -436,6 +444,38 @@ export function createInterviewService(deps: {
         messageId,
         hint
       });
+    },
+
+    async transcribeAudio({ userId, sessionId, buffer, mimeType, signal }) {
+      const session = await db.findSessionForUser(userId, sessionId);
+      if (!session) {
+        throw new InterviewServiceError("INTERVIEW_NOT_FOUND", "Interview session not found", 404);
+      }
+      if (session.status !== "IN_PROGRESS") {
+        throw new InterviewServiceError(
+          "INTERVIEW_NOT_ACTIVE",
+          `Cannot transcribe audio while session is ${session.status}`,
+          400
+        );
+      }
+
+      const rawTranscript = await aiProvider.transcribeAudio(
+        {
+          audioBase64: buffer.toString("base64"),
+          mimeType,
+          language: session.language,
+          jobTitle: session.jobTitle,
+          companyName: session.companyName,
+          jdText: session.jdText
+        },
+        signal
+      );
+
+      const transcript = rawTranscript.replaceAll("\u0000", "").trim();
+      return {
+        transcript,
+        provider: aiProvider.mode
+      };
     },
 
     async finishSession(userId, sessionId, forceRescore = false) {

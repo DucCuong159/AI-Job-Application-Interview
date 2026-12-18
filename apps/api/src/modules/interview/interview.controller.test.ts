@@ -240,4 +240,87 @@ describe("InterviewController", () => {
     expect(chunks.join("")).toContain("event: completed");
     expect(res.end).toHaveBeenCalledTimes(1);
   });
+
+  it("transcribes valid uploaded audio via POST /interviews/:id/transcribe", async () => {
+    const service = {
+      transcribeAudio: vi.fn().mockResolvedValue({
+        transcript: "Em dùng Prisma và Redis cho hệ thống này.",
+        provider: "gemini"
+      })
+    } as unknown as InterviewService;
+
+    const controller = new InterviewController(service);
+    const user = { userId: "user_1", email: "demo@careeros.dev", name: "Cuong Pham" };
+    const fakeFile = {
+      buffer: Buffer.from("fake-webm-audio"),
+      mimetype: "audio/webm;codecs=opus",
+      size: 15
+    } as Express.Multer.File;
+
+    const result = await controller.transcribe(user, "sess_1", fakeFile);
+
+    expect(result).toEqual({
+      transcript: "Em dùng Prisma và Redis cho hệ thống này.",
+      provider: "gemini"
+    });
+    expect(service.transcribeAudio).toHaveBeenCalledWith(
+      "user_1",
+      "sess_1",
+      fakeFile.buffer,
+      "audio/webm"
+    );
+  });
+
+  it("rejects missing or empty audio file with 400 AUDIO_FILE_REQUIRED", async () => {
+    const service = {
+      transcribeAudio: vi.fn()
+    } as unknown as InterviewService;
+
+    const controller = new InterviewController(service);
+    const user = { userId: "user_1", email: "demo@careeros.dev", name: "Cuong Pham" };
+
+    await expect(controller.transcribe(user, "sess_1", undefined)).rejects.toMatchObject({
+      status: 400
+    });
+    expect(service.transcribeAudio).not.toHaveBeenCalled();
+  });
+
+  it("rejects unsupported audio MIME type with 400 AUDIO_UNSUPPORTED_MIME", async () => {
+    const service = {
+      transcribeAudio: vi.fn()
+    } as unknown as InterviewService;
+
+    const controller = new InterviewController(service);
+    const user = { userId: "user_1", email: "demo@careeros.dev", name: "Cuong Pham" };
+    const invalidFile = {
+      buffer: Buffer.from("not-audio"),
+      mimetype: "application/pdf",
+      size: 9
+    } as Express.Multer.File;
+
+    await expect(controller.transcribe(user, "sess_1", invalidFile)).rejects.toMatchObject({
+      status: 400
+    });
+    expect(service.transcribeAudio).not.toHaveBeenCalled();
+  });
+
+  it("returns 504 GatewayTimeoutException when audio transcription times out", async () => {
+    const service = {
+      transcribeAudio: vi
+        .fn()
+        .mockRejectedValue(Object.assign(new Error("AI request timed out"), { name: "TimeoutError" }))
+    } as unknown as InterviewService;
+
+    const controller = new InterviewController(service);
+    const user = { userId: "user_1", email: "demo@careeros.dev", name: "Cuong Pham" };
+    const fakeFile = {
+      buffer: Buffer.from("fake-webm-audio"),
+      mimetype: "audio/webm",
+      size: 15
+    } as Express.Multer.File;
+
+    await expect(controller.transcribe(user, "sess_1", fakeFile)).rejects.toMatchObject({
+      status: 504
+    });
+  });
 });

@@ -8,6 +8,7 @@ import {
   interviewTurnFeedbackSchema,
   type HireVerdict,
   type InterviewHint,
+  type InterviewLanguage,
   type InterviewRoundType,
   type InterviewScorecardPayload,
   type InterviewTurnFeedback,
@@ -20,6 +21,7 @@ import {
   buildInterviewerTurnInput,
   buildScorecardPromptInput,
   buildTurnFeedbackPromptInput,
+  extractTranscriptionVocabulary,
   type InterviewPromptContext
 } from "./interview-prompts";
 
@@ -33,6 +35,15 @@ export type InterviewAiTurnFeedbackContext = Omit<InterviewPromptContext, "turnK
 };
 
 export type InterviewAiEvaluateContext = Omit<InterviewPromptContext, "stageOrder" | "turnKind">;
+
+export interface InterviewAiTranscribeContext {
+  audioBase64: string;
+  mimeType: string;
+  language: InterviewLanguage;
+  jobTitle: string;
+  companyName: string;
+  jdText: string;
+}
 
 export interface InterviewModelStatus {
   id: string;
@@ -66,6 +77,10 @@ export interface InterviewAiProvider {
     context: InterviewAiEvaluateContext,
     signal?: AbortSignal
   ): Promise<InterviewScorecardPayload>;
+  transcribeAudio(
+    context: InterviewAiTranscribeContext,
+    signal?: AbortSignal
+  ): Promise<string>;
 }
 
 const STRONG_FALLBACK_MODELS = [
@@ -83,6 +98,8 @@ const LITE_FALLBACK_MODELS = [
   "gemini-helium",
   "gemini-4-hydrogen"
 ] as const;
+
+export const AUDIO_TRANSCRIPTION_MODEL = "gemini-transcribe-1" as const;
 
 export type InterviewModelTier = "strong" | "lite";
 
@@ -564,6 +581,13 @@ export function createMockInterviewAiProvider(): InterviewAiProvider {
             }
           : {})
       };
+    },
+
+    async transcribeAudio(context) {
+      if (context.language === "VI") {
+        return `Em đã trực tiếp triển khai và tối ưu hệ thống cho vị trí ${context.jobTitle} tại ${context.companyName}.`;
+      }
+      return `I directly owned implementation and measurable optimization for the ${context.jobTitle} scope at ${context.companyName}.`;
     }
   };
 }
@@ -571,7 +595,8 @@ export function createMockInterviewAiProvider(): InterviewAiProvider {
 export function createGeminiInterviewAiProvider(
   env: Pick<ApiEnv, "GEMINI_API_KEY" | "GEMINI_MODEL" | "AI_REQUEST_TIMEOUT_MS"> &
     Partial<Pick<ApiEnv, "GEMINI_FALLBACK_API_KEY">>,
-  clientOverride?: GoogleGenAI
+  clientOverride?: GoogleGenAI,
+  fallbackClientOverride?: GoogleGenAI
 ): InterviewAiProvider {
   if (!env.GEMINI_API_KEY && !clientOverride) {
     throw new Error("GEMINI_API_KEY is required when AI_PROVIDER_MODE=gemini");
@@ -579,10 +604,12 @@ export function createGeminiInterviewAiProvider(
 
   const primaryClient = clientOverride ?? new GoogleGenAI({ apiKey: env.GEMINI_API_KEY });
   const fallbackKey = env.GEMINI_FALLBACK_API_KEY?.trim();
-  const clients: GoogleGenAI[] =
-    !clientOverride && fallbackKey && fallbackKey !== env.GEMINI_API_KEY.trim()
-      ? [primaryClient, new GoogleGenAI({ apiKey: fallbackKey })]
-      : [primaryClient];
+  const fallbackClient =
+    fallbackClientOverride ??
+    (!clientOverride && fallbackKey && fallbackKey !== env.GEMINI_API_KEY.trim()
+      ? new GoogleGenAI({ apiKey: fallbackKey })
+      : null);
+  const clients: GoogleGenAI[] = fallbackClient ? [primaryClient, fallbackClient] : [primaryClient];
 
   const modelStatusMap = new Map<string, InterviewModelStatus>(
     STRONG_FALLBACK_MODELS.map((id) => [
@@ -616,11 +643,12 @@ export function createGeminiInterviewAiProvider(
       activeClient: GoogleGenAI
     ) => Promise<T>,
     canFallback?: () => boolean,
-    tier: InterviewModelTier = "lite"
+    tier: InterviewModelTier = "lite",
+    pinnedModels?: readonly string[]
   ): Promise<T> {
     const attemptTimeoutMs = Math.max(totalBudgetMs, PER_MODEL_TIMEOUT_MS);
     const now = Date.now();
-    const rawChain = buildInterviewModelChain(env.GEMINI_MODEL, tier);
+    const rawChain = pinnedModels ? [...pinnedModels] : buildInterviewModelChain(env.GEMINI_MODEL, tier);
     const modelChain = [...rawChain].sort((a, b) => {
       const aState = modelStatusMap.get(a);
       const bState = modelStatusMap.get(b);
@@ -883,6 +911,49 @@ export function createGeminiInterviewAiProvider(
         const parsed = JSON.parse(raw) as unknown;
         return interviewScorecardSchema.parse(parsed);
       }, undefined, "strong");
+    },
+
+    async transcribeAudio(context, signal) {
+      const customVocabulary = extractTranscriptionVocabulary(context);
+      const languageCodes = context.language === "VI" ? ["vi-VN", "en-US"] : ["en-US"];
+      const transcribeBudgetMs = Math.min(env.AI_REQUEST_TIMEOUT_MS, 45_000);
+
+      return runWithModelFallback(
+        transcribeBudgetMs,
+        signal,
+        async (model, timeoutMs, activeClient) => {
+          const requestBody = {
+            model,
+            input: [
+              {
+                type: "audio",
+                data: context.audioBase64,
+                mime_type: context.mimeType
+              }
+            ],
+            store: false,
+            automatic_continuation: false,
+            generation_config: {
+              transcription_config: {
+                language_codes: languageCodes,
+                mode: "smart",
+                ...(customVocabulary.length > 0 ? { custom_vocabulary: customVocabulary } : {})
+              }
+            }
+          } as unknown as Parameters<GoogleGenAI["interactions"]["create"]>[0];
+
+          const interaction = await activeClient.interactions.create(requestBody, {
+            signal,
+            timeout_ms: timeoutMs,
+            retries: { strategy: "none" }
+          });
+
+          return extractInteractionResponseText(interaction).trim();
+        },
+        undefined,
+        "lite",
+        [AUDIO_TRANSCRIPTION_MODEL]
+      );
     }
   };
 }
