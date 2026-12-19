@@ -4,6 +4,7 @@ import {
   createVoiceInputController,
   mergeBaseAndTranscript,
   selectSupportedAudioMimeType,
+  uploadInterviewAudioForTranscription,
   type AudioAnalyserLike,
   type AudioContextLike,
   type MediaRecorderLike,
@@ -63,6 +64,7 @@ function makeFakeAudioContext() {
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 describe("use-voice-input helpers", () => {
@@ -206,5 +208,80 @@ describe("createVoiceInputController (MediaRecorder + Gemini Audio)", () => {
     expect(transcripts).toEqual(["Auto stopped answer."]);
 
     controller.dispose();
+  });
+});
+
+describe("uploadInterviewAudioForTranscription (apiFetch 401 refresh)", () => {
+  it("refreshes session on 401 and retries multipart FormData upload cleanly", async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: { message: "Unauthorized" } }), {
+          status: 401,
+          headers: { "Content-Type": "application/json" }
+        })
+      )
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true }), { status: 200 }))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            transcript: "Transcript sau khi refresh token.",
+            provider: "gemini"
+          }),
+          {
+            status: 200,
+            headers: { "Content-Type": "application/json" }
+          }
+        )
+      );
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    const blob = new Blob(["fake-audio-bytes"], { type: "audio/webm;codecs=opus" });
+    const transcript = await uploadInterviewAudioForTranscription("sess_401", blob);
+
+    expect(transcript).toBe("Transcript sau khi refresh token.");
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+
+    const [firstUrl, firstInit] = fetchMock.mock.calls[0] ?? [];
+    const [refreshUrl, refreshInit] = fetchMock.mock.calls[1] ?? [];
+    const [retryUrl, retryInit] = fetchMock.mock.calls[2] ?? [];
+
+    expect(firstUrl).toBe("/api/interviews/sess_401/transcribe");
+    expect(firstInit?.method).toBe("POST");
+    expect(firstInit?.credentials).toBe("include");
+    expect(firstInit?.body).toBeInstanceOf(FormData);
+
+    expect(refreshUrl).toBe("/api/auth/refresh");
+    expect(refreshInit?.method).toBe("POST");
+    expect(refreshInit?.credentials).toBe("include");
+
+    expect(retryUrl).toBe("/api/interviews/sess_401/transcribe");
+    expect(retryInit?.method).toBe("POST");
+    expect(retryInit?.credentials).toBe("include");
+    expect(retryInit?.body).toBeInstanceOf(FormData);
+    const retryFile = (retryInit?.body as FormData).get("file");
+    expect(retryFile).toBeInstanceOf(File);
+    expect((retryFile as File).name).toBe("answer.webm");
+  });
+
+  it("surfaces the 401 error without retrying when session refresh fails", async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: { message: "Session expired" } }), {
+          status: 401,
+          headers: { "Content-Type": "application/json" }
+        })
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 401 }));
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    const blob = new Blob(["fake-audio-bytes"], { type: "audio/webm" });
+    await expect(uploadInterviewAudioForTranscription("sess_expired", blob)).rejects.toThrow(
+      "Session expired"
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
