@@ -8,15 +8,16 @@ interface VoiceWaveformBarProps {
   analyserNode: AudioAnalyserLike | null;
   elapsedMs: number;
   language: InterviewLanguage;
-  onCancel: () => void;
 }
 
-const BAR_COUNT = 22;
-const CANVAS_CSS_WIDTH = 148;
-const CANVAS_CSS_HEIGHT = 26;
+const CANVAS_CSS_HEIGHT = 28;
+const BAR_WIDTH = 2;
+const BAR_GAP = 4;
+const BAR_STRIDE = BAR_WIDTH + BAR_GAP;
+const MIN_BAR_HEIGHT = 3;
 const SILENCE_THRESHOLD = 6;
 const SILENCE_WARN_AFTER_MS = 3000;
-const BAR_LERP_FACTOR = 0.35;
+const BAR_LERP_FACTOR = 0.32;
 
 function formatDuration(ms: number): string {
   const totalSeconds = Math.max(0, Math.floor(ms / 1000));
@@ -28,22 +29,32 @@ function formatDuration(ms: number): string {
 export const VoiceWaveformBar = React.memo(function VoiceWaveformBar({
   analyserNode,
   elapsedMs,
-  language,
-  onCancel
+  language
 }: VoiceWaveformBarProps) {
+  const containerRef = React.useRef<HTMLDivElement | null>(null);
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
+  const [canvasWidth, setCanvasWidth] = React.useState(260);
   const [isLowVolume, setIsLowVolume] = React.useState(false);
 
   React.useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        onCancel();
-      }
+    const container = containerRef.current;
+    if (!container) return;
+
+    const updateWidth = () => {
+      const nextWidth = Math.max(96, Math.floor(container.clientWidth));
+      setCanvasWidth((prev) => (prev === nextWidth ? prev : nextWidth));
     };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onCancel]);
+
+    updateWidth();
+
+    if (typeof ResizeObserver === "undefined") {
+      return;
+    }
+
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, []);
 
   React.useEffect(() => {
     const canvas = canvasRef.current;
@@ -52,48 +63,62 @@ export const VoiceWaveformBar = React.memo(function VoiceWaveformBar({
     if (!ctx) return;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.round(CANVAS_CSS_WIDTH * dpr);
+    canvas.width = Math.round(canvasWidth * dpr);
     canvas.height = Math.round(CANVAS_CSS_HEIGHT * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const barCount = Math.max(16, Math.floor((canvasWidth + BAR_GAP) / BAR_STRIDE));
+    const totalBarsWidth = barCount * BAR_WIDTH + (barCount - 1) * BAR_GAP;
+    const startX = Math.max(0, (canvasWidth - totalBarsWidth) / 2);
+    const halfCount = Math.max(1, (barCount - 1) / 2);
 
     const dataArray = analyserNode
       ? new Uint8Array(new ArrayBuffer(analyserNode.frequencyBinCount))
       : null;
-    const smoothedBars = new Float32Array(BAR_COUNT).fill(4);
+    const smoothedBars = new Float32Array(barCount).fill(MIN_BAR_HEIGHT);
 
     let rafId = 0;
     let silentSinceMs: number | null = null;
     let lastLowVolumeFlag = false;
 
     const draw = () => {
-      ctx.clearRect(0, 0, CANVAS_CSS_WIDTH, CANVAS_CSS_HEIGHT);
+      ctx.clearRect(0, 0, canvasWidth, CANVAS_CSS_HEIGHT);
 
-      const gap = 3;
-      const barWidth = Math.max(2, (CANVAS_CSS_WIDTH - gap * (BAR_COUNT - 1)) / BAR_COUNT);
       let avgLevel = 0;
 
       if (analyserNode && dataArray) {
         analyserNode.getByteFrequencyData(dataArray);
-        const step = Math.max(1, Math.floor(dataArray.length / BAR_COUNT));
+        const usableBins = Math.max(1, Math.floor(dataArray.length * 0.65));
 
-        for (let i = 0; i < BAR_COUNT; i += 1) {
-          const sample = dataArray[Math.min(i * step, dataArray.length - 1)] ?? 0;
+        for (let i = 0; i < barCount; i += 1) {
+          const distFromCenter = Math.abs(i - halfCount) / halfCount;
+          const binIndex = Math.min(
+            usableBins - 1,
+            Math.floor(distFromCenter * (usableBins - 1))
+          );
+          const sample = dataArray[binIndex] ?? 0;
           avgLevel += sample;
-          const normalized = Math.min(1, sample / 210);
-          const targetHeight = Math.max(4, normalized * (CANVAS_CSS_HEIGHT - 4));
-          const prevHeight = smoothedBars[i] ?? 4;
+
+          const envelope = 0.25 + 0.75 * Math.cos(distFromCenter * Math.PI * 0.48);
+          const normalized = Math.min(1, sample / 195);
+          const targetHeight = Math.max(
+            MIN_BAR_HEIGHT,
+            normalized * envelope * (CANVAS_CSS_HEIGHT - 2)
+          );
+          const prevHeight = smoothedBars[i] ?? MIN_BAR_HEIGHT;
           const nextHeight = prevHeight + (targetHeight - prevHeight) * BAR_LERP_FACTOR;
           smoothedBars[i] = nextHeight;
 
-          const x = i * (barWidth + gap);
+          const x = startX + i * BAR_STRIDE;
           const y = (CANVAS_CSS_HEIGHT - nextHeight) / 2;
 
-          ctx.fillStyle = normalized > 0.12 ? "#2563eb" : "#93c5fd";
+          ctx.fillStyle = nextHeight > 5.5 ? "#0f172a" : "#94a3b8";
           ctx.beginPath();
-          ctx.roundRect(x, y, barWidth, nextHeight, 2);
+          ctx.roundRect(x, y, BAR_WIDTH, nextHeight, 1);
           ctx.fill();
         }
-        avgLevel /= BAR_COUNT;
+
+        avgLevel /= barCount;
 
         const now = performance.now();
         if (avgLevel < SILENCE_THRESHOLD) {
@@ -111,13 +136,12 @@ export const VoiceWaveformBar = React.memo(function VoiceWaveformBar({
           }
         }
       } else {
-        for (let i = 0; i < BAR_COUNT; i += 1) {
-          const x = i * (barWidth + gap);
-          const barHeight = 6;
-          const y = (CANVAS_CSS_HEIGHT - barHeight) / 2;
-          ctx.fillStyle = "#93c5fd";
+        for (let i = 0; i < barCount; i += 1) {
+          const x = startX + i * BAR_STRIDE;
+          const y = (CANVAS_CSS_HEIGHT - MIN_BAR_HEIGHT) / 2;
+          ctx.fillStyle = "#94a3b8";
           ctx.beginPath();
-          ctx.roundRect(x, y, barWidth, barHeight, 2);
+          ctx.roundRect(x, y, BAR_WIDTH, MIN_BAR_HEIGHT, 1);
           ctx.fill();
         }
       }
@@ -130,7 +154,7 @@ export const VoiceWaveformBar = React.memo(function VoiceWaveformBar({
     return () => {
       cancelAnimationFrame(rafId);
     };
-  }, [analyserNode]);
+  }, [analyserNode, canvasWidth]);
 
   const maxLabel = formatDuration(INTERVIEW_AUDIO_MAX_DURATION_MS);
 
@@ -138,33 +162,28 @@ export const VoiceWaveformBar = React.memo(function VoiceWaveformBar({
     <div
       role="status"
       aria-live="polite"
-      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50/70 px-3 py-2"
+      className="flex min-h-[38px] min-w-0 flex-1 items-center gap-2.5 px-2"
     >
-      <div className="flex min-w-0 items-center gap-2.5">
-        <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-red-500" />
+      <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-red-500" />
+
+      <div ref={containerRef} className="flex h-[28px] min-w-0 flex-1 items-center overflow-hidden">
         <canvas
           ref={canvasRef}
-          width={CANVAS_CSS_WIDTH}
+          width={canvasWidth}
           height={CANVAS_CSS_HEIGHT}
           aria-label="Live microphone waveform"
-          className="h-[26px] w-[148px] shrink-0"
+          className="block h-[28px] w-full"
         />
-        <span className="font-mono text-xs font-medium tabular-nums text-blue-900">
-          {formatDuration(elapsedMs)} / {maxLabel}
-        </span>
-        {isLowVolume ? (
-          <span className="truncate text-xs text-amber-700">
-            {language === "VI"
-              ? "Chưa nghe rõ tiếng — kiểm tra micro"
-              : "Low audio level — check your microphone"}
-          </span>
-        ) : null}
       </div>
 
-      <span className="text-[11px] text-blue-700/80">
-        {language === "VI"
-          ? "Bấm Dừng để chuyển chữ · Esc để hủy"
-          : "Click Stop to transcribe · Esc to cancel"}
+      {isLowVolume ? (
+        <span className="hidden shrink-0 text-[11px] font-medium text-amber-700 md:inline">
+          {language === "VI" ? "Kiểm tra micro" : "Low mic"}
+        </span>
+      ) : null}
+
+      <span className="shrink-0 font-mono text-xs font-medium tabular-nums text-slate-600">
+        {formatDuration(elapsedMs)} / {maxLabel}
       </span>
     </div>
   );
