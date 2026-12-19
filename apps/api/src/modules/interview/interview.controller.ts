@@ -1,5 +1,6 @@
 import {
   BadGatewayException,
+  BadRequestException,
   Body,
   Controller,
   GatewayTimeoutException,
@@ -8,15 +9,21 @@ import {
   HttpException,
   HttpStatus,
   Inject,
+  Logger,
   Param,
   Post,
   Query,
   Res,
+  UploadedFile,
   UseGuards,
   UseInterceptors
 } from "@nestjs/common";
+import { FileInterceptor } from "@nestjs/platform-express";
+import { memoryStorage } from "multer";
 import type { Response } from "express";
 import {
+  INTERVIEW_AUDIO_ALLOWED_MIME_TYPES,
+  INTERVIEW_AUDIO_MAX_BYTES,
   createInterviewSchema,
   respondInterviewSchema,
   type CreateInterviewInput,
@@ -83,6 +90,8 @@ function writeSseEvent(res: Response, payload: unknown, eventName?: string): voi
 @Controller("interviews")
 @UseGuards(JwtAuthGuard, RedisRateLimitGuard)
 export class InterviewController {
+  private readonly logger = new Logger(InterviewController.name);
+
   constructor(
     @Inject(INTERVIEW_SERVICE_TOKEN)
     private readonly interviewService: InterviewService
@@ -363,6 +372,70 @@ export class InterviewController {
       }
     } finally {
       res.off("close", handleClose);
+    }
+  }
+
+  @Post(":id/transcribe")
+  @HttpCode(HttpStatus.OK)
+  @RateLimit({ limit: 30, windowSec: 600, prefix: "interviews-transcribe" })
+  @UseInterceptors(
+    FileInterceptor("file", {
+      storage: memoryStorage(),
+      limits: { fileSize: INTERVIEW_AUDIO_MAX_BYTES }
+    })
+  )
+  async transcribe(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Param("id") id: string,
+    @UploadedFile() file?: Express.Multer.File
+  ) {
+    if (!file || !file.buffer || file.buffer.length === 0) {
+      throw new BadRequestException({
+        error: {
+          code: "AUDIO_FILE_REQUIRED",
+          message: "Audio recording file is required."
+        }
+      });
+    }
+
+    const normalizedMime = (file.mimetype.split(";")[0] ?? "").trim().toLowerCase();
+    const allowedMimeSet = new Set<string>(INTERVIEW_AUDIO_ALLOWED_MIME_TYPES);
+    if (!allowedMimeSet.has(normalizedMime)) {
+      throw new BadRequestException({
+        error: {
+          code: "AUDIO_UNSUPPORTED_MIME",
+          message: `Unsupported audio format (${normalizedMime || "unknown"}).`
+        }
+      });
+    }
+
+    try {
+      return await this.interviewService.transcribeAudio({
+        userId: user.userId,
+        sessionId: id,
+        buffer: file.buffer,
+        mimeType: normalizedMime
+      });
+    } catch (error) {
+      if (isDomainOrHttpError(error)) {
+        throw error;
+      }
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      this.logger.error(`Audio transcription failed for session ${id}: ${errorMessage}`);
+      if (isAbortOrTimeoutError(error)) {
+        throw new GatewayTimeoutException({
+          error: {
+            code: "AI_PROVIDER_TIMEOUT",
+            message: "AI transcriber timed out while converting speech to text."
+          }
+        });
+      }
+      throw new BadGatewayException({
+        error: {
+          code: "AI_PROVIDER_ERROR",
+          message: "Failed to transcribe interview audio."
+        }
+      });
     }
   }
 

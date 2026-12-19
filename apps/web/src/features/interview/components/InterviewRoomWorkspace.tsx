@@ -11,13 +11,9 @@ import {
   FastForward,
   Flag,
   Lightbulb,
-  Mic,
-  MicOff,
   PanelLeftClose,
   PanelLeftOpen,
   RotateCcw,
-  Send,
-  SkipForward,
   Square,
   XCircle
 } from "lucide-react";
@@ -43,12 +39,17 @@ import { useInterviewStream } from "../hooks/use-interview-sse";
 import { useVoiceInput } from "../hooks/use-voice-input";
 import { InterviewScorecardView } from "./InterviewScorecardView";
 import { StartInterviewModal } from "./StartInterviewModal";
+import { VoiceComposerStatus } from "./VoiceComposerStatus";
+import { VoiceWaveformBar } from "./VoiceWaveformBar";
 
 interface InterviewRoomWorkspaceProps {
   initialSession: InterviewSessionDetailDto;
 }
 
 type HintViewMode = "outline" | "sample";
+
+const COMPOSER_MIN_HEIGHT = 36;
+const COMPOSER_MAX_HEIGHT = 280;
 
 export function formatInterviewStatusLabel(status: InterviewSessionStatus): string {
   switch (status) {
@@ -140,12 +141,52 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
 
   const chatScrollRef = React.useRef<HTMLDivElement | null>(null);
   const chatEndRef = React.useRef<HTMLDivElement | null>(null);
+  const [composerHeight, setComposerHeight] = React.useState(COMPOSER_MIN_HEIGHT);
+  const resizeCleanupRef = React.useRef<(() => void) | null>(null);
   const { isStreaming, streamingText, sendTurn, stopStreaming } =
     useInterviewStream(session.id);
   const handleVoiceError = React.useCallback((msg: string) => {
     toast.error(msg);
   }, []);
-  const voice = useVoiceInput(session.language, setAnswerDraft, handleVoiceError);
+  const voice = useVoiceInput(session.id, session.language, setAnswerDraft, handleVoiceError);
+
+  React.useEffect(() => {
+    return () => {
+      resizeCleanupRef.current?.();
+    };
+  }, []);
+
+  const handleComposerResizeStart = React.useCallback(
+    (event: React.PointerEvent<HTMLDivElement>) => {
+      event.preventDefault();
+      resizeCleanupRef.current?.();
+
+      const startY = event.clientY;
+      const startHeight = composerHeight;
+
+      const handlePointerMove = (moveEvent: PointerEvent) => {
+        const deltaUp = startY - moveEvent.clientY;
+        const nextHeight = Math.min(
+          COMPOSER_MAX_HEIGHT,
+          Math.max(COMPOSER_MIN_HEIGHT, startHeight + deltaUp)
+        );
+        setComposerHeight(nextHeight);
+      };
+
+      const cleanup = () => {
+        window.removeEventListener("pointermove", handlePointerMove);
+        window.removeEventListener("pointerup", cleanup);
+        window.removeEventListener("pointercancel", cleanup);
+        resizeCleanupRef.current = null;
+      };
+
+      window.addEventListener("pointermove", handlePointerMove);
+      window.addEventListener("pointerup", cleanup);
+      window.addEventListener("pointercancel", cleanup);
+      resizeCleanupRef.current = cleanup;
+    },
+    [composerHeight]
+  );
 
   const messageCount = session.messages.length;
   React.useEffect(() => {
@@ -208,10 +249,8 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
 
   async function handleSubmitAnswer(event?: React.FormEvent) {
     event?.preventDefault();
-    if (isStreaming || session.status !== "IN_PROGRESS") return;
-
-    if (voice.isListening) {
-      voice.stop();
+    if (isStreaming || voice.isListening || voice.isTranscribing || session.status !== "IN_PROGRESS") {
+      return;
     }
 
     const trimmed = answerDraft.trim();
@@ -256,9 +295,9 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
   }
 
   async function handleQuickAction(action: "skip" | "next_stage") {
-    if (isStreaming || session.status !== "IN_PROGRESS") return;
+    if (isStreaming || voice.isTranscribing || session.status !== "IN_PROGRESS") return;
     if (voice.isListening) {
-      voice.stop();
+      voice.cancel();
     }
 
     await sendTurn(
@@ -325,9 +364,9 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
   }
 
   async function handleFinishInterview() {
-    if (isFinishing || isStreaming) return;
+    if (isFinishing || isStreaming || voice.isTranscribing) return;
     if (voice.isListening) {
-      voice.stop();
+      voice.cancel();
     }
     setIsFinishing(true);
 
@@ -883,84 +922,157 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
                   onSubmit={handleSubmitAnswer}
                   className="shrink-0 space-y-1.5 border-t border-slate-200 bg-white px-3 py-2.5"
                 >
-                  {voice.isListening ? (
-                    <p className="flex items-center gap-1.5 text-xs font-medium text-blue-700">
-                      <span className="h-2 w-2 animate-pulse rounded-full bg-red-500" />
-                      Listening — dictating directly into answer box (click Mic again to stop and edit)...
-                    </p>
-                  ) : null}
+                  <VoiceComposerStatus
+                    isTranscribing={voice.isTranscribing}
+                    canRetry={voice.canRetry}
+                    language={session.language}
+                    onRetry={() => voice.retry(answerDraft)}
+                    onDiscardRetry={voice.discardRetry}
+                  />
 
-                  <div className="flex items-end gap-2">
+                  <div
+                    className={`flex items-end gap-1.5 rounded-2xl border px-2 py-1.5 transition-colors ${
+                      voice.isListening
+                        ? "border-blue-300 bg-white ring-2 ring-blue-100"
+                        : "border-slate-200 bg-slate-50/70 focus-within:border-blue-400 focus-within:bg-white focus-within:ring-2 focus-within:ring-blue-100"
+                    }`}
+                  >
                     <Button
                       type="button"
                       variant="ghost"
                       size="sm"
-                      disabled={isStreaming || effectiveReadyToFinish}
+                      disabled={
+                        isStreaming ||
+                        effectiveReadyToFinish ||
+                        voice.isListening ||
+                        voice.isTranscribing
+                      }
                       onClick={() => handleQuickAction("skip")}
                       title="Skip Question"
                       aria-label="Skip Question"
-                      className="h-9 shrink-0 px-2.5 text-xs text-slate-600"
+                      className="h-9 shrink-0 rounded-full px-3 text-xs font-medium text-slate-600"
                     >
-                      <SkipForward className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">Skip</span>
+                      Skip
                     </Button>
 
-                    <Textarea
-                      rows={1}
-                      value={answerDraft}
-                      onChange={(event) => setAnswerDraft(event.target.value)}
-                      onKeyDown={(event) => {
-                        if (voice.isListening) return;
-                        if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
-                          event.preventDefault();
-                          void handleSubmitAnswer();
-                        }
-                      }}
-                      readOnly={voice.isListening}
-                      disabled={isStreaming || effectiveReadyToFinish}
-                      placeholder={
-                        session.language === "VI"
-                          ? "Nhập câu trả lời hoặc bấm Mic · Ctrl+Enter để gửi"
-                          : "Type your answer or click Mic · Ctrl+Enter to send"
-                      }
-                      className={`min-h-[38px] max-h-[120px] flex-1 resize-y py-2 text-sm ${
-                        voice.isListening ? "border-blue-400 bg-blue-50/30 ring-2 ring-blue-200" : ""
-                      }`}
-                    />
+                    {voice.isListening ? (
+                      <VoiceWaveformBar
+                        analyserNode={voice.analyserNode}
+                        elapsedMs={voice.elapsedMs}
+                        language={session.language}
+                      />
+                    ) : (
+                      <div className="relative flex min-w-0 flex-1">
+                        <Textarea
+                          rows={1}
+                          value={answerDraft}
+                          onChange={(event) => setAnswerDraft(event.target.value)}
+                          onKeyDown={(event) => {
+                            if (voice.isTranscribing) return;
+                            if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+                              event.preventDefault();
+                              void handleSubmitAnswer();
+                            }
+                          }}
+                          readOnly={voice.isTranscribing}
+                          disabled={isStreaming || effectiveReadyToFinish}
+                          placeholder={
+                            session.language === "VI"
+                              ? "Nhập câu trả lời hoặc bấm Mic · Ctrl+Enter để gửi"
+                              : "Type your answer or click Mic · Ctrl+Enter to send"
+                          }
+                          style={{ height: `${composerHeight}px` }}
+                          className="min-h-0 w-full resize-none overflow-y-auto border-0 bg-transparent py-2 pl-2 pr-6 text-sm leading-5 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
+                        />
+                        <div
+                          role="separator"
+                          aria-orientation="horizontal"
+                          aria-label={
+                            session.language === "VI"
+                              ? "Kéo lên để mở rộng ô nhập câu trả lời"
+                              : "Drag up to expand answer editor"
+                          }
+                          title={
+                            session.language === "VI"
+                              ? "Kéo lên để mở rộng · Nhấp đúp để thu gọn"
+                              : "Drag up to expand · Double-click to reset"
+                          }
+                          onPointerDown={handleComposerResizeStart}
+                          onDoubleClick={() => setComposerHeight(COMPOSER_MIN_HEIGHT)}
+                          className="group absolute right-0.5 top-0.5 flex h-4 w-4 cursor-ns-resize touch-none select-none items-start justify-end p-0.5 text-slate-400 transition-colors hover:text-blue-600"
+                        >
+                          <svg
+                            viewBox="0 0 12 12"
+                            width="10"
+                            height="10"
+                            fill="none"
+                            aria-hidden="true"
+                            className="pointer-events-none"
+                          >
+                            <path
+                              d="M3 1L11 9M7 1L11 5"
+                              stroke="currentColor"
+                              strokeWidth="1.5"
+                              strokeLinecap="round"
+                            />
+                          </svg>
+                        </div>
+                      </div>
+                    )}
 
                     <Button
                       type="button"
                       variant={voice.isListening ? "destructive" : "outline"}
                       size="sm"
                       disabled={
-                        isStreaming || effectiveReadyToFinish || !voice.isSupported
+                        isStreaming ||
+                        effectiveReadyToFinish ||
+                        !voice.isSupported ||
+                        voice.isTranscribing
                       }
                       onClick={() => voice.toggle(answerDraft)}
-                      aria-label={voice.isListening ? "Stop voice input" : "Start voice input"}
+                      aria-label={
+                        voice.isListening
+                          ? session.language === "VI"
+                            ? "Dừng và chuyển giọng nói thành chữ"
+                            : "Stop recording and transcribe"
+                          : session.language === "VI"
+                            ? "Bắt đầu thu âm"
+                            : "Start voice input"
+                      }
                       title={
                         voice.isSupported
                           ? voice.isListening
-                            ? "Stop microphone"
-                            : "Dictate directly into answer box"
-                          : "Web Speech API is not supported in this browser"
+                            ? session.language === "VI"
+                              ? "Dừng ghi âm và chuyển thành chữ"
+                              : "Stop recording and transcribe"
+                            : session.language === "VI"
+                              ? "Thu âm câu trả lời bằng giọng nói (tối đa 5 phút)"
+                              : "Record voice answer (up to 5 minutes)"
+                          : "Microphone recording is not supported in this browser"
                       }
-                      className="h-9 shrink-0 px-2.5 text-xs"
+                      className="h-9 shrink-0 rounded-full px-3.5 text-xs font-medium"
                     >
-                      {voice.isListening ? (
-                        <MicOff className="h-3.5 w-3.5" />
-                      ) : (
-                        <Mic className="h-3.5 w-3.5" />
-                      )}
-                      {voice.isListening ? "Stop" : "Mic"}
+                      {voice.isTranscribing
+                        ? "..."
+                        : voice.isListening
+                          ? session.language === "VI"
+                            ? "Dừng"
+                            : "Stop"
+                          : "Mic"}
                     </Button>
 
                     <Button
                       type="submit"
                       size="sm"
-                      disabled={isStreaming || effectiveReadyToFinish}
-                      className="h-9 shrink-0 px-3 text-xs"
+                      disabled={
+                        isStreaming ||
+                        effectiveReadyToFinish ||
+                        voice.isListening ||
+                        voice.isTranscribing
+                      }
+                      className="h-9 shrink-0 rounded-full px-3.5 text-xs font-medium"
                     >
-                      <Send className="h-3.5 w-3.5" />
                       {isStreaming ? "Streaming..." : "Send"}
                     </Button>
                   </div>
@@ -1089,7 +1201,7 @@ function TurnFeedbackCard({
   );
 }
 
-function TranscriptMessageCard({
+const TranscriptMessageCard = React.memo(function TranscriptMessageCard({
   message,
   activeMode,
   hintLoading,
@@ -1223,4 +1335,4 @@ function TranscriptMessageCard({
       ) : null}
     </div>
   );
-}
+});
