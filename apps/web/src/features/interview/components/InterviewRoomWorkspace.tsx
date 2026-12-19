@@ -11,15 +11,10 @@ import {
   FastForward,
   Flag,
   Lightbulb,
-  Loader2,
-  Mic,
   PanelLeftClose,
   PanelLeftOpen,
   RotateCcw,
-  Send,
-  SkipForward,
   Square,
-  X,
   XCircle
 } from "lucide-react";
 import {
@@ -45,6 +40,7 @@ import { useVoiceInput } from "../hooks/use-voice-input";
 import { InterviewScorecardView } from "./InterviewScorecardView";
 import { StartInterviewModal } from "./StartInterviewModal";
 import { VoiceComposerStatus } from "./VoiceComposerStatus";
+import { VoiceWaveformBar } from "./VoiceWaveformBar";
 
 interface InterviewRoomWorkspaceProps {
   initialSession: InterviewSessionDetailDto;
@@ -884,18 +880,20 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
                   className="shrink-0 space-y-1.5 border-t border-slate-200 bg-white px-3 py-2.5"
                 >
                   <VoiceComposerStatus
-                    isListening={voice.isListening}
                     isTranscribing={voice.isTranscribing}
                     canRetry={voice.canRetry}
-                    analyserNode={voice.analyserNode}
-                    elapsedMs={voice.elapsedMs}
                     language={session.language}
-                    onCancel={voice.cancel}
                     onRetry={voice.retry}
                     onDiscardRetry={voice.discardRetry}
                   />
 
-                  <div className="flex items-end gap-2">
+                  <div
+                    className={`flex items-end gap-1.5 rounded-2xl border px-2 py-1.5 transition-colors ${
+                      voice.isListening
+                        ? "border-blue-300 bg-white ring-2 ring-blue-100"
+                        : "border-slate-200 bg-slate-50/70 focus-within:border-blue-400 focus-within:bg-white focus-within:ring-2 focus-within:ring-blue-100"
+                    }`}
+                  >
                     <Button
                       type="button"
                       variant="ghost"
@@ -909,36 +907,39 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
                       onClick={() => handleQuickAction("skip")}
                       title="Skip Question"
                       aria-label="Skip Question"
-                      className="h-9 shrink-0 px-2.5 text-xs text-slate-600"
+                      className="h-9 shrink-0 rounded-full px-3 text-xs font-medium text-slate-600"
                     >
-                      <SkipForward className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">Skip</span>
+                      Skip
                     </Button>
 
-                    <Textarea
-                      rows={1}
-                      value={answerDraft}
-                      onChange={(event) => setAnswerDraft(event.target.value)}
-                      onKeyDown={(event) => {
-                        if (voice.isListening || voice.isTranscribing) return;
-                        if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
-                          event.preventDefault();
-                          void handleSubmitAnswer();
+                    {voice.isListening ? (
+                      <VoiceWaveformBar
+                        analyserNode={voice.analyserNode}
+                        elapsedMs={voice.elapsedMs}
+                        language={session.language}
+                      />
+                    ) : (
+                      <Textarea
+                        rows={1}
+                        value={answerDraft}
+                        onChange={(event) => setAnswerDraft(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (voice.isTranscribing) return;
+                          if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+                            event.preventDefault();
+                            void handleSubmitAnswer();
+                          }
+                        }}
+                        readOnly={voice.isTranscribing}
+                        disabled={isStreaming || effectiveReadyToFinish}
+                        placeholder={
+                          session.language === "VI"
+                            ? "Nhập câu trả lời hoặc bấm Mic · Ctrl+Enter để gửi"
+                            : "Type your answer or click Mic · Ctrl+Enter to send"
                         }
-                      }}
-                      readOnly={voice.isListening || voice.isTranscribing}
-                      disabled={isStreaming || effectiveReadyToFinish}
-                      placeholder={
-                        session.language === "VI"
-                          ? "Nhập câu trả lời hoặc bấm Mic · Ctrl+Enter để gửi"
-                          : "Type your answer or click Mic · Ctrl+Enter to send"
-                      }
-                      className={`min-h-[38px] max-h-[120px] flex-1 resize-y py-2 text-sm ${
-                        voice.isListening || voice.isTranscribing
-                          ? "border-blue-400 bg-blue-50/30 ring-2 ring-blue-200"
-                          : ""
-                      }`}
-                    />
+                        className="min-h-[38px] max-h-[120px] flex-1 resize-y border-0 bg-transparent px-2 py-2 text-sm shadow-none focus-visible:ring-0"
+                      />
+                    )}
 
                     <Button
                       type="button"
@@ -971,15 +972,8 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
                               : "Record voice answer (up to 5 minutes)"
                           : "Microphone recording is not supported in this browser"
                       }
-                      className="h-9 shrink-0 px-2.5 text-xs"
+                      className="h-9 shrink-0 rounded-full px-3.5 text-xs font-medium"
                     >
-                      {voice.isTranscribing ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : voice.isListening ? (
-                        <Square className="h-3 w-3 fill-current" />
-                      ) : (
-                        <Mic className="h-3.5 w-3.5" />
-                      )}
                       {voice.isTranscribing
                         ? "..."
                         : voice.isListening
@@ -988,21 +982,6 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
                             : "Stop"
                           : "Mic"}
                     </Button>
-
-                    {voice.isListening ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={voice.cancel}
-                        aria-label={session.language === "VI" ? "Hủy ghi âm" : "Cancel recording"}
-                        title={session.language === "VI" ? "Hủy ghi âm (Esc)" : "Cancel recording (Esc)"}
-                        className="h-9 shrink-0 px-2.5 text-xs text-slate-600 hover:text-slate-900"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                        {session.language === "VI" ? "Hủy" : "Cancel"}
-                      </Button>
-                    ) : null}
 
                     <Button
                       type="submit"
@@ -1013,9 +992,8 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
                         voice.isListening ||
                         voice.isTranscribing
                       }
-                      className="h-9 shrink-0 px-3 text-xs"
+                      className="h-9 shrink-0 rounded-full px-3.5 text-xs font-medium"
                     >
-                      <Send className="h-3.5 w-3.5" />
                       {isStreaming ? "Streaming..." : "Send"}
                     </Button>
                   </div>

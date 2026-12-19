@@ -4,47 +4,28 @@ import * as React from "react";
 import type { InterviewLanguage } from "@career-os/shared";
 import { Loader2, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { AudioAnalyserLike } from "../hooks/use-voice-input";
-import { VoiceWaveformBar } from "./VoiceWaveformBar";
 
 interface VoiceComposerStatusProps {
-  isListening: boolean;
   isTranscribing: boolean;
   canRetry: boolean;
-  analyserNode: AudioAnalyserLike | null;
-  elapsedMs: number;
   language: InterviewLanguage;
-  onCancel: () => void;
   onRetry: () => void;
   onDiscardRetry: () => void;
 }
 
 export const VoiceComposerStatus = React.memo(function VoiceComposerStatus({
-  isListening,
   isTranscribing,
   canRetry,
-  analyserNode,
-  elapsedMs,
   language,
-  onCancel,
   onRetry,
   onDiscardRetry
 }: VoiceComposerStatusProps) {
-  if (!isListening && !isTranscribing && !canRetry) {
+  if (!isTranscribing && !canRetry) {
     return null;
   }
 
   return (
     <div className="space-y-1.5">
-      {isListening ? (
-        <VoiceWaveformBar
-          analyserNode={analyserNode}
-          elapsedMs={elapsedMs}
-          language={language}
-          onCancel={onCancel}
-        />
-      ) : null}
-
       {isTranscribing ? (
         <p
           role="status"
