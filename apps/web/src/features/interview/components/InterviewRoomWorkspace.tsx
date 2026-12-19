@@ -48,7 +48,7 @@ interface InterviewRoomWorkspaceProps {
 
 type HintViewMode = "outline" | "sample";
 
-const COMPOSER_MIN_HEIGHT = 38;
+const COMPOSER_MIN_HEIGHT = 36;
 const COMPOSER_MAX_HEIGHT = 280;
 
 export function formatInterviewStatusLabel(status: InterviewSessionStatus): string {
@@ -920,30 +920,8 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
               {session.status === "IN_PROGRESS" ? (
                 <form
                   onSubmit={handleSubmitAnswer}
-                  className="shrink-0 space-y-1.5 border-t border-slate-200 bg-white px-3 pb-2.5 pt-1"
+                  className="shrink-0 space-y-1.5 border-t border-slate-200 bg-white px-3 py-2.5"
                 >
-                  {!voice.isListening ? (
-                    <div
-                      role="separator"
-                      aria-orientation="horizontal"
-                      aria-label={
-                        session.language === "VI"
-                          ? "Kéo lên để mở rộng ô nhập câu trả lời"
-                          : "Drag up to resize answer editor"
-                      }
-                      title={
-                        session.language === "VI"
-                          ? "Kéo lên/xuống để chỉnh chiều cao · Nhấp đúp để đặt lại"
-                          : "Drag up or down to resize · Double-click to reset"
-                      }
-                      onPointerDown={handleComposerResizeStart}
-                      onDoubleClick={() => setComposerHeight(COMPOSER_MIN_HEIGHT)}
-                      className="group flex h-3 w-full cursor-ns-resize touch-none select-none items-center justify-center"
-                    >
-                      <span className="h-1 w-10 rounded-full bg-slate-300 transition-colors group-hover:bg-blue-400" />
-                    </div>
-                  ) : null}
-
                   <VoiceComposerStatus
                     isTranscribing={voice.isTranscribing}
                     canRetry={voice.canRetry}
@@ -984,27 +962,62 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
                         language={session.language}
                       />
                     ) : (
-                      <Textarea
-                        rows={1}
-                        value={answerDraft}
-                        onChange={(event) => setAnswerDraft(event.target.value)}
-                        onKeyDown={(event) => {
-                          if (voice.isTranscribing) return;
-                          if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
-                            event.preventDefault();
-                            void handleSubmitAnswer();
+                      <div className="relative flex min-w-0 flex-1">
+                        <Textarea
+                          rows={1}
+                          value={answerDraft}
+                          onChange={(event) => setAnswerDraft(event.target.value)}
+                          onKeyDown={(event) => {
+                            if (voice.isTranscribing) return;
+                            if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+                              event.preventDefault();
+                              void handleSubmitAnswer();
+                            }
+                          }}
+                          readOnly={voice.isTranscribing}
+                          disabled={isStreaming || effectiveReadyToFinish}
+                          placeholder={
+                            session.language === "VI"
+                              ? "Nhập câu trả lời hoặc bấm Mic · Ctrl+Enter để gửi"
+                              : "Type your answer or click Mic · Ctrl+Enter to send"
                           }
-                        }}
-                        readOnly={voice.isTranscribing}
-                        disabled={isStreaming || effectiveReadyToFinish}
-                        placeholder={
-                          session.language === "VI"
-                            ? "Nhập câu trả lời hoặc bấm Mic · Ctrl+Enter để gửi"
-                            : "Type your answer or click Mic · Ctrl+Enter to send"
-                        }
-                        style={{ height: `${composerHeight}px` }}
-                        className="flex-1 resize-none overflow-y-auto border-0 bg-transparent px-2 py-2 text-sm shadow-none focus-visible:ring-0"
-                      />
+                          style={{ height: `${composerHeight}px` }}
+                          className="min-h-0 w-full resize-none overflow-y-auto border-0 bg-transparent py-2 pl-2 pr-6 text-sm leading-5 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
+                        />
+                        <div
+                          role="separator"
+                          aria-orientation="horizontal"
+                          aria-label={
+                            session.language === "VI"
+                              ? "Kéo lên để mở rộng ô nhập câu trả lời"
+                              : "Drag up to expand answer editor"
+                          }
+                          title={
+                            session.language === "VI"
+                              ? "Kéo lên để mở rộng · Nhấp đúp để thu gọn"
+                              : "Drag up to expand · Double-click to reset"
+                          }
+                          onPointerDown={handleComposerResizeStart}
+                          onDoubleClick={() => setComposerHeight(COMPOSER_MIN_HEIGHT)}
+                          className="group absolute right-0.5 top-0.5 flex h-4 w-4 cursor-ns-resize touch-none select-none items-start justify-end p-0.5 text-slate-400 transition-colors hover:text-blue-600"
+                        >
+                          <svg
+                            viewBox="0 0 12 12"
+                            width="10"
+                            height="10"
+                            fill="none"
+                            aria-hidden="true"
+                            className="pointer-events-none"
+                          >
+                            <path
+                              d="M3 1L11 9M7 1L11 5"
+                              stroke="currentColor"
+                              strokeWidth="1.5"
+                              strokeLinecap="round"
+                            />
+                          </svg>
+                        </div>
+                      </div>
                     )}
 
                     <Button
