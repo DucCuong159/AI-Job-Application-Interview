@@ -926,7 +926,7 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
                     isTranscribing={voice.isTranscribing}
                     canRetry={voice.canRetry}
                     language={session.language}
-                    onRetry={voice.retry}
+                    onRetry={() => voice.retry(answerDraft)}
                     onDiscardRetry={voice.discardRetry}
                   />
 

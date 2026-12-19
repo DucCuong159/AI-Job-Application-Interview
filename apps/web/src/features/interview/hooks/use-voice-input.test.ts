@@ -166,10 +166,10 @@ describe("createVoiceInputController (MediaRecorder + Gemini Audio)", () => {
       expect(snapshots.at(-1)?.canRetry).toBe(true);
     });
 
-    controller.retry();
+    controller.retry("Base + edited note.");
 
     await vi.waitFor(() => {
-      expect(transcripts).toEqual(["Base Recovered transcript."]);
+      expect(transcripts).toEqual(["Base + edited note. Recovered transcript."]);
       expect(snapshots.at(-1)?.status).toBe("idle");
       expect(snapshots.at(-1)?.canRetry).toBe(false);
     });

@@ -490,11 +490,12 @@ export function createVoiceInputController(options: {
     }
   }
 
-  function retry(): void {
+  function retry(existingText?: string): void {
     if (!pendingBlob || status !== "error") {
       return;
     }
-    void runTranscription(pendingBlob, pendingBaseText);
+    const nextBase = existingText !== undefined ? existingText.trim() : pendingBaseText;
+    void runTranscription(pendingBlob, nextBase);
   }
 
   function discardRetry(): void {
@@ -616,8 +617,8 @@ export function useVoiceInput(
     controllerRef.current?.cancel();
   }, []);
 
-  const retry = React.useCallback(() => {
-    controllerRef.current?.retry();
+  const retry = React.useCallback((existingText?: string) => {
+    controllerRef.current?.retry(existingText);
   }, []);
 
   const discardRetry = React.useCallback(() => {

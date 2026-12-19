@@ -932,6 +932,11 @@ export function createGeminiInterviewAiProvider(
       const customVocabulary = extractTranscriptionVocabulary(context);
       const languageCodes = context.language === "VI" ? ["vi-VN", "en-US"] : ["en-US"];
       const transcribeBudgetMs = Math.min(env.AI_REQUEST_TIMEOUT_MS, 45_000);
+      const baseMime = (context.mimeType.split(";")[0] ?? "").trim().toLowerCase();
+      const normalizedMimeType =
+        baseMime === "audio/mp4" || baseMime === "audio/x-m4a"
+          ? "audio/m4a"
+          : baseMime || "audio/webm";
 
       return runWithModelFallback(
         transcribeBudgetMs,
@@ -943,7 +948,7 @@ export function createGeminiInterviewAiProvider(
               {
                 type: "audio",
                 data: context.audioBase64,
-                mime_type: context.mimeType
+                mime_type: normalizedMimeType
               }
             ],
             stream: false,
