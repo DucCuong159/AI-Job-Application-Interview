@@ -13,13 +13,13 @@ import {
   Lightbulb,
   Loader2,
   Mic,
-  MicOff,
   PanelLeftClose,
   PanelLeftOpen,
   RotateCcw,
   Send,
   SkipForward,
   Square,
+  X,
   XCircle
 } from "lucide-react";
 import {
@@ -890,7 +890,6 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
                     analyserNode={voice.analyserNode}
                     elapsedMs={voice.elapsedMs}
                     language={session.language}
-                    onStop={voice.stop}
                     onCancel={voice.cancel}
                     onRetry={voice.retry}
                     onDiscardRetry={voice.discardRetry}
@@ -952,12 +951,24 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
                         voice.isTranscribing
                       }
                       onClick={() => voice.toggle(answerDraft)}
-                      aria-label={voice.isListening ? "Stop voice input" : "Start voice input"}
+                      aria-label={
+                        voice.isListening
+                          ? session.language === "VI"
+                            ? "Dừng và chuyển giọng nói thành chữ"
+                            : "Stop recording and transcribe"
+                          : session.language === "VI"
+                            ? "Bắt đầu thu âm"
+                            : "Start voice input"
+                      }
                       title={
                         voice.isSupported
                           ? voice.isListening
-                            ? "Stop recording and transcribe"
-                            : "Record voice answer (Gemini Audio)"
+                            ? session.language === "VI"
+                              ? "Dừng ghi âm và chuyển thành chữ"
+                              : "Stop recording and transcribe"
+                            : session.language === "VI"
+                              ? "Thu âm câu trả lời bằng giọng nói (tối đa 5 phút)"
+                              : "Record voice answer (up to 5 minutes)"
                           : "Microphone recording is not supported in this browser"
                       }
                       className="h-9 shrink-0 px-2.5 text-xs"
@@ -965,12 +976,33 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
                       {voice.isTranscribing ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       ) : voice.isListening ? (
-                        <MicOff className="h-3.5 w-3.5" />
+                        <Square className="h-3 w-3 fill-current" />
                       ) : (
                         <Mic className="h-3.5 w-3.5" />
                       )}
-                      {voice.isTranscribing ? "..." : voice.isListening ? "Stop" : "Mic"}
+                      {voice.isTranscribing
+                        ? "..."
+                        : voice.isListening
+                          ? session.language === "VI"
+                            ? "Dừng"
+                            : "Stop"
+                          : "Mic"}
                     </Button>
+
+                    {voice.isListening ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={voice.cancel}
+                        aria-label={session.language === "VI" ? "Hủy ghi âm" : "Cancel recording"}
+                        title={session.language === "VI" ? "Hủy ghi âm (Esc)" : "Cancel recording (Esc)"}
+                        className="h-9 shrink-0 px-2.5 text-xs text-slate-600 hover:text-slate-900"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                        {session.language === "VI" ? "Hủy" : "Cancel"}
+                      </Button>
+                    ) : null}
 
                     <Button
                       type="submit"
