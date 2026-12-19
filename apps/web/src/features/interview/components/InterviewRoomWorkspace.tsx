@@ -48,6 +48,9 @@ interface InterviewRoomWorkspaceProps {
 
 type HintViewMode = "outline" | "sample";
 
+const COMPOSER_MIN_HEIGHT = 38;
+const COMPOSER_MAX_HEIGHT = 280;
+
 export function formatInterviewStatusLabel(status: InterviewSessionStatus): string {
   switch (status) {
     case "IN_PROGRESS":
@@ -138,12 +141,52 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
 
   const chatScrollRef = React.useRef<HTMLDivElement | null>(null);
   const chatEndRef = React.useRef<HTMLDivElement | null>(null);
+  const [composerHeight, setComposerHeight] = React.useState(COMPOSER_MIN_HEIGHT);
+  const resizeCleanupRef = React.useRef<(() => void) | null>(null);
   const { isStreaming, streamingText, sendTurn, stopStreaming } =
     useInterviewStream(session.id);
   const handleVoiceError = React.useCallback((msg: string) => {
     toast.error(msg);
   }, []);
   const voice = useVoiceInput(session.id, session.language, setAnswerDraft, handleVoiceError);
+
+  React.useEffect(() => {
+    return () => {
+      resizeCleanupRef.current?.();
+    };
+  }, []);
+
+  const handleComposerResizeStart = React.useCallback(
+    (event: React.PointerEvent<HTMLDivElement>) => {
+      event.preventDefault();
+      resizeCleanupRef.current?.();
+
+      const startY = event.clientY;
+      const startHeight = composerHeight;
+
+      const handlePointerMove = (moveEvent: PointerEvent) => {
+        const deltaUp = startY - moveEvent.clientY;
+        const nextHeight = Math.min(
+          COMPOSER_MAX_HEIGHT,
+          Math.max(COMPOSER_MIN_HEIGHT, startHeight + deltaUp)
+        );
+        setComposerHeight(nextHeight);
+      };
+
+      const cleanup = () => {
+        window.removeEventListener("pointermove", handlePointerMove);
+        window.removeEventListener("pointerup", cleanup);
+        window.removeEventListener("pointercancel", cleanup);
+        resizeCleanupRef.current = null;
+      };
+
+      window.addEventListener("pointermove", handlePointerMove);
+      window.addEventListener("pointerup", cleanup);
+      window.addEventListener("pointercancel", cleanup);
+      resizeCleanupRef.current = cleanup;
+    },
+    [composerHeight]
+  );
 
   const messageCount = session.messages.length;
   React.useEffect(() => {
@@ -877,8 +920,30 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
               {session.status === "IN_PROGRESS" ? (
                 <form
                   onSubmit={handleSubmitAnswer}
-                  className="shrink-0 space-y-1.5 border-t border-slate-200 bg-white px-3 py-2.5"
+                  className="shrink-0 space-y-1.5 border-t border-slate-200 bg-white px-3 pb-2.5 pt-1"
                 >
+                  {!voice.isListening ? (
+                    <div
+                      role="separator"
+                      aria-orientation="horizontal"
+                      aria-label={
+                        session.language === "VI"
+                          ? "Kéo lên để mở rộng ô nhập câu trả lời"
+                          : "Drag up to resize answer editor"
+                      }
+                      title={
+                        session.language === "VI"
+                          ? "Kéo lên/xuống để chỉnh chiều cao · Nhấp đúp để đặt lại"
+                          : "Drag up or down to resize · Double-click to reset"
+                      }
+                      onPointerDown={handleComposerResizeStart}
+                      onDoubleClick={() => setComposerHeight(COMPOSER_MIN_HEIGHT)}
+                      className="group flex h-3 w-full cursor-ns-resize touch-none select-none items-center justify-center"
+                    >
+                      <span className="h-1 w-10 rounded-full bg-slate-300 transition-colors group-hover:bg-blue-400" />
+                    </div>
+                  ) : null}
+
                   <VoiceComposerStatus
                     isTranscribing={voice.isTranscribing}
                     canRetry={voice.canRetry}
@@ -937,7 +1002,8 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
                             ? "Nhập câu trả lời hoặc bấm Mic · Ctrl+Enter để gửi"
                             : "Type your answer or click Mic · Ctrl+Enter to send"
                         }
-                        className="min-h-[38px] max-h-[120px] flex-1 resize-y border-0 bg-transparent px-2 py-2 text-sm shadow-none focus-visible:ring-0"
+                        style={{ height: `${composerHeight}px` }}
+                        className="flex-1 resize-none overflow-y-auto border-0 bg-transparent px-2 py-2 text-sm shadow-none focus-visible:ring-0"
                       />
                     )}
 
