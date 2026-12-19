@@ -90,14 +90,16 @@ describe("gemini-analyzer (@google/genai Interactions API)", () => {
       "gemini-custom",
       "gemini-4-hydrogen",
       "gemini-helium",
-      "gemini-3.5-flash-lite",
-      "gemini-3.1-flash-lite"
+      "gemini-3.8-flash",
+      "gemini-3.6-flash",
+      "gemini-3.5-flash-lite"
     ]);
     expect(buildModelChain("gemini-4-hydrogen")).toEqual([
       "gemini-4-hydrogen",
       "gemini-helium",
-      "gemini-3.5-flash-lite",
-      "gemini-3.1-flash-lite"
+      "gemini-3.8-flash",
+      "gemini-3.6-flash",
+      "gemini-3.5-flash-lite"
     ]);
   });
 
@@ -187,7 +189,7 @@ describe("gemini-analyzer (@google/genai Interactions API)", () => {
         "gemini-custom",
         "gemini-4-hydrogen",
         "gemini-helium",
-        "gemini-3.5-flash-lite"
+        "gemini-3.8-flash"
       ]);
       expect(warnSpy).toHaveBeenCalledTimes(3);
       const loggedPayload = warnSpy.mock.calls.flat().map(String).join(" ");

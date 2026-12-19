@@ -10,19 +10,17 @@ import {
 
 describe("interview-ai.provider", () => {
   it("builds deduplicated fallback model chain prioritizing configured model and round tier", () => {
-    expect(buildInterviewModelChain("gemini-2.5-flash")).toEqual([
-      "gemini-2.5-flash",
+    expect(buildInterviewModelChain("gemini-custom")).toEqual([
+      "gemini-custom",
       "gemini-3.5-flash-lite",
-      "gemini-3.1-flash-lite",
       "gemini-3.6-flash",
       "gemini-3.8-flash",
       "gemini-helium",
       "gemini-4-hydrogen"
     ]);
-    expect(buildInterviewModelChain("gemini-2.5-flash", "SPECIALIST_TECHNICAL")).toEqual([
-      "gemini-2.5-flash",
+    expect(buildInterviewModelChain("gemini-custom", "SPECIALIST_TECHNICAL")).toEqual([
+      "gemini-custom",
       "gemini-3.5-flash-lite",
-      "gemini-3.1-flash-lite",
       "gemini-3.6-flash",
       "gemini-3.8-flash",
       "gemini-helium",
@@ -33,14 +31,13 @@ describe("interview-ai.provider", () => {
     expect(resolveModelTierForTurn("SPECIALIST_TECHNICAL", 3)).toBe("strong");
     expect(resolveModelTierForTurn("SPECIALIST_TECHNICAL", 4)).toBe("lite");
     expect(resolveModelTierForTurn("HR_SCREENING", 2)).toBe("lite");
-    expect(buildInterviewModelChain("gemini-2.5-flash", "strong")).toEqual([
+    expect(buildInterviewModelChain("gemini-custom", "strong")).toEqual([
       "gemini-4-hydrogen",
       "gemini-helium",
       "gemini-3.8-flash",
       "gemini-3.6-flash",
       "gemini-3.5-flash-lite",
-      "gemini-3.1-flash-lite",
-      "gemini-2.5-flash"
+      "gemini-custom"
     ]);
   });
 
@@ -202,7 +199,7 @@ describe("interview-ai.provider", () => {
     const provider = createGeminiInterviewAiProvider(
       {
         GEMINI_API_KEY: "test-key",
-        GEMINI_MODEL: "gemini-2.5-flash",
+        GEMINI_MODEL: "gemini-4-hydrogen",
         AI_REQUEST_TIMEOUT_MS: 20_000
       },
       fakeClient
@@ -406,7 +403,7 @@ describe("interview-ai.provider", () => {
     const provider = createGeminiInterviewAiProvider(
       {
         GEMINI_API_KEY: "test-key",
-        GEMINI_MODEL: "gemini-2.5-flash",
+        GEMINI_MODEL: "gemini-4-hydrogen",
         AI_REQUEST_TIMEOUT_MS: 20_000
       },
       { interactions: { create: createMock } } as unknown as GoogleGenAI
