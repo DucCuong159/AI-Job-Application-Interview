@@ -70,6 +70,7 @@ export interface InterviewAiProvider {
 
 const STRONG_FALLBACK_MODELS = [
   "gemini-4-hydrogen",
+  "gemini-helium",
   "gemini-3.8-flash",
   "gemini-3.6-flash",
   "gemini-3.5-flash-lite",
@@ -81,6 +82,7 @@ const LITE_FALLBACK_MODELS = [
   "gemini-3.1-flash-lite",
   "gemini-3.6-flash",
   "gemini-3.8-flash",
+  "gemini-helium",
   "gemini-4-hydrogen"
 ] as const;
 

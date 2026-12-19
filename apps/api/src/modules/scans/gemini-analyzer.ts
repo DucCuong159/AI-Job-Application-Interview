@@ -17,6 +17,7 @@ import {
 
 const DEFAULT_FALLBACK_MODELS = [
   "gemini-4-hydrogen",
+  "gemini-helium",
   "gemini-3.5-flash-lite",
   "gemini-3.1-flash-lite",
 ] as const;

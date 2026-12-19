@@ -16,6 +16,7 @@ describe("interview-ai.provider", () => {
       "gemini-3.1-flash-lite",
       "gemini-3.6-flash",
       "gemini-3.8-flash",
+      "gemini-helium",
       "gemini-4-hydrogen"
     ]);
     expect(buildInterviewModelChain("gemini-2.5-flash", "SPECIALIST_TECHNICAL")).toEqual([
@@ -24,6 +25,7 @@ describe("interview-ai.provider", () => {
       "gemini-3.1-flash-lite",
       "gemini-3.6-flash",
       "gemini-3.8-flash",
+      "gemini-helium",
       "gemini-4-hydrogen"
     ]);
     expect(resolveModelTierForTurn("SPECIALIST_TECHNICAL", 1)).toBe("lite");
@@ -33,6 +35,7 @@ describe("interview-ai.provider", () => {
     expect(resolveModelTierForTurn("HR_SCREENING", 2)).toBe("lite");
     expect(buildInterviewModelChain("gemini-2.5-flash", "strong")).toEqual([
       "gemini-4-hydrogen",
+      "gemini-helium",
       "gemini-3.8-flash",
       "gemini-3.6-flash",
       "gemini-3.5-flash-lite",

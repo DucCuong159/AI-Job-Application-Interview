@@ -89,11 +89,13 @@ describe("gemini-analyzer (@google/genai Interactions API)", () => {
     expect(buildModelChain("gemini-custom")).toEqual([
       "gemini-custom",
       "gemini-4-hydrogen",
+      "gemini-helium",
       "gemini-3.5-flash-lite",
       "gemini-3.1-flash-lite"
     ]);
     expect(buildModelChain("gemini-4-hydrogen")).toEqual([
       "gemini-4-hydrogen",
+      "gemini-helium",
       "gemini-3.5-flash-lite",
       "gemini-3.1-flash-lite"
     ]);
@@ -184,8 +186,8 @@ describe("gemini-analyzer (@google/genai Interactions API)", () => {
       expect(calledModels).toEqual([
         "gemini-custom",
         "gemini-4-hydrogen",
-        "gemini-3.5-flash-lite",
-        "gemini-3.1-flash-lite"
+        "gemini-helium",
+        "gemini-3.5-flash-lite"
       ]);
       expect(warnSpy).toHaveBeenCalledTimes(3);
       const loggedPayload = warnSpy.mock.calls.flat().map(String).join(" ");
@@ -228,7 +230,7 @@ describe("gemini-analyzer (@google/genai Interactions API)", () => {
         jdText: "My JD"
       });
       expect(result).toEqual(SAMPLE_OUTPUT);
-      expect(calledModels).toEqual(["gemini-4-hydrogen", "gemini-3.5-flash-lite"]);
+      expect(calledModels).toEqual(["gemini-4-hydrogen", "gemini-helium"]);
     }
 
     const lowBudgetCalls: string[] = [];
