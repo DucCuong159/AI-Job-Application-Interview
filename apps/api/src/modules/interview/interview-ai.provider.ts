@@ -946,6 +946,7 @@ export function createGeminiInterviewAiProvider(
                 mime_type: context.mimeType
               }
             ],
+            stream: false,
             store: false,
             automatic_continuation: false,
             generation_config: {
@@ -957,11 +958,11 @@ export function createGeminiInterviewAiProvider(
             }
           } as unknown as Parameters<GoogleGenAI["interactions"]["create"]>[0];
 
-          const interaction = await activeClient.interactions.create(requestBody, {
+          const interaction = (await activeClient.interactions.create(requestBody, {
             signal,
             timeout_ms: timeoutMs,
             retries: { strategy: "none" }
-          });
+          })) as Parameters<typeof extractInteractionResponseText>[0];
 
           return extractInteractionResponseText(interaction).trim();
         },
