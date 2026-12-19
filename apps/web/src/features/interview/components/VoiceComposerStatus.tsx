@@ -14,7 +14,6 @@ interface VoiceComposerStatusProps {
   analyserNode: AudioAnalyserLike | null;
   elapsedMs: number;
   language: InterviewLanguage;
-  onStop: () => void;
   onCancel: () => void;
   onRetry: () => void;
   onDiscardRetry: () => void;
@@ -27,7 +26,6 @@ export const VoiceComposerStatus = React.memo(function VoiceComposerStatus({
   analyserNode,
   elapsedMs,
   language,
-  onStop,
   onCancel,
   onRetry,
   onDiscardRetry
@@ -43,7 +41,6 @@ export const VoiceComposerStatus = React.memo(function VoiceComposerStatus({
           analyserNode={analyserNode}
           elapsedMs={elapsedMs}
           language={language}
-          onStop={onStop}
           onCancel={onCancel}
         />
       ) : null}

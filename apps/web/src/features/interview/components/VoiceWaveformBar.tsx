@@ -2,15 +2,12 @@
 
 import * as React from "react";
 import { INTERVIEW_AUDIO_MAX_DURATION_MS, type InterviewLanguage } from "@career-os/shared";
-import { Square, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import type { AudioAnalyserLike } from "../hooks/use-voice-input";
 
 interface VoiceWaveformBarProps {
   analyserNode: AudioAnalyserLike | null;
   elapsedMs: number;
   language: InterviewLanguage;
-  onStop: () => void;
   onCancel: () => void;
 }
 
@@ -32,7 +29,6 @@ export const VoiceWaveformBar = React.memo(function VoiceWaveformBar({
   analyserNode,
   elapsedMs,
   language,
-  onStop,
   onCancel
 }: VoiceWaveformBarProps) {
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
@@ -165,29 +161,11 @@ export const VoiceWaveformBar = React.memo(function VoiceWaveformBar({
         ) : null}
       </div>
 
-      <div className="flex items-center gap-1.5">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={onCancel}
-          title={language === "VI" ? "Hủy ghi âm (Esc)" : "Cancel recording (Esc)"}
-          className="h-7 px-2 text-xs text-slate-600 hover:text-slate-900"
-        >
-          <X className="h-3.5 w-3.5" />
-          {language === "VI" ? "Hủy" : "Cancel"}
-        </Button>
-        <Button
-          type="button"
-          variant="default"
-          size="sm"
-          onClick={onStop}
-          className="h-7 px-2.5 text-xs"
-        >
-          <Square className="h-3 w-3 fill-current" />
-          {language === "VI" ? "Dừng & Chuyển chữ" : "Stop & Transcribe"}
-        </Button>
-      </div>
+      <span className="text-[11px] text-blue-700/80">
+        {language === "VI"
+          ? "Bấm Dừng để chuyển chữ · Esc để hủy"
+          : "Click Stop to transcribe · Esc to cancel"}
+      </span>
     </div>
   );
 });
