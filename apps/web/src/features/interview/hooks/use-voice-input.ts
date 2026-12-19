@@ -6,6 +6,7 @@ import {
   transcribeInterviewResponseSchema,
   type InterviewLanguage
 } from "@career-os/shared";
+import { apiFetch } from "@/lib/api-client";
 
 export type VoiceRecorderStatus = "idle" | "recording" | "transcribing" | "error";
 
@@ -110,10 +111,9 @@ export async function uploadInterviewAudioForTranscription(
   const formData = new FormData();
   formData.append("file", blob, `answer.${ext}`);
 
-  const response = await fetch(`/api/interviews/${encodeURIComponent(sessionId)}/transcribe`, {
+  const response = await apiFetch(`/api/interviews/${encodeURIComponent(sessionId)}/transcribe`, {
     method: "POST",
     body: formData,
-    credentials: "include",
     signal
   });
 
