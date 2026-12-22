@@ -8,6 +8,7 @@ import {
   DEBRIEF_WEAK_SCORE_THRESHOLD,
 } from "@career-os/shared";
 import type { ApiEnv } from "../../config/env";
+import { STRONG_FALLBACK_MODELS } from "../interview/interview-ai.provider";
 import {
   buildDebriefEvaluationPrompt,
   type DebriefEvaluationPromptInput,
@@ -15,13 +16,6 @@ import {
 
 export const DEBRIEF_AI_PROVIDER_TOKEN = Symbol("DEBRIEF_AI_PROVIDER_TOKEN");
 export const DEBRIEF_AI_BATCH_SIZE = 10;
-
-const DEBRIEF_FALLBACK_MODELS = [
-  "gemini-4-hydrogen",
-  "gemini-helium",
-  "gemini-3.5-flash-lite",
-  "gemini-3.1-flash-lite",
-] as const;
 
 const LEVEL_RANK: Record<AssessedLevel, number> = {
   JUNIOR: 1,
@@ -47,7 +41,7 @@ function buildModelChain(primaryModel: string): string[] {
   if (primaryModel.trim().length > 0) {
     unique.add(primaryModel.trim());
   }
-  for (const model of DEBRIEF_FALLBACK_MODELS) {
+  for (const model of STRONG_FALLBACK_MODELS) {
     unique.add(model);
   }
   return Array.from(unique);

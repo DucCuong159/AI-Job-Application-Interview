@@ -83,7 +83,7 @@ export interface InterviewAiProvider {
   ): Promise<string>;
 }
 
-const STRONG_FALLBACK_MODELS = [
+export const STRONG_FALLBACK_MODELS = [
   "gemini-4-hydrogen",
   "gemini-helium",
   "gemini-3.8-flash",

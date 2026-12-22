@@ -24,7 +24,7 @@
 ## 2. Chặng 1 — Shared Schema, Prisma Migration, `SpeechModule` & `DebriefModule`
 
 ### 2.1. Shared Contracts (`packages/shared`)
-- [ ] Tạo **`packages/shared/src/schemas/debrief.schema.ts`** và export qua `packages/shared/src/index.ts`:
+- [x] Tạo **`packages/shared/src/schemas/debrief.schema.ts`** và export qua `packages/shared/src/index.ts`:
   - Hằng số:
     - `ASSESSED_LEVELS = ["JUNIOR", "MID", "SENIOR", "LEAD"] as const`
     - `DEBRIEF_STATUSES = ["PENDING", "PROCESSING", "COMPLETED", "FAILED"] as const`
@@ -35,39 +35,39 @@
   - `createDebriefSchema`: `jobApplicationId`, `roundType` (tái sử dụng `interviewRoundTypeSchema`), `language?` (`EN | VI`), `interviewDate?`, `items` (`1..20` cặp `{ question, candidateAnswer, interviewerReaction? }`).
   - `debriefItemAiOutputSchema` & `debriefAiOutputSchema`: `assessedLevel`, `summary`, và mảng `items[]` gồm `orderIndex`, `score` (`0..100`), `assessedLevel`, `critique`, `redFlags[]`, `missingPoints[]`, `goldenAnswer` (`countWords <= 220`).
   - DTOs & SSE event types: `DebriefSummaryDto`, `DebriefDetailDto`, `DebriefStreamEvent` (`status` | `completed` | `failed` | `heartbeat`).
-- [ ] Viết unit test `packages/shared/src/schemas/__tests__/debrief.schema.test.ts`.
+- [x] Viết unit test `packages/shared/src/schemas/__tests__/debrief.schema.test.ts`.
 
 ### 2.2. Database & Migration (`apps/api/prisma/schema.prisma`)
-- [ ] Thêm enum `AssessedLevel` (`JUNIOR`, `MID`, `SENIOR`, `LEAD`) và `DebriefStatus` (`PENDING`, `PROCESSING`, `COMPLETED`, `FAILED`).
-- [ ] Thêm quan hệ `debriefs InterviewDebrief[]` vào model `User` và `JobApplication`.
-- [ ] Thêm model **`InterviewDebrief`** (`@@map("interview_debriefs")`):
+- [x] Thêm enum `AssessedLevel` (`JUNIOR`, `MID`, `SENIOR`, `LEAD`) và `DebriefStatus` (`PENDING`, `PROCESSING`, `COMPLETED`, `FAILED`).
+- [x] Thêm quan hệ `debriefs InterviewDebrief[]` vào model `User` và `JobApplication`.
+- [x] Thêm model **`InterviewDebrief`** (`@@map("interview_debriefs")`):
   - Cột: `id`, `userId`, `jobApplicationId`, `roundType`, `language`, `interviewDate`, `status`, `overallScore`, `assessedLevel`, `summary`, `errorMessage`, `provider`, `createdAt`, `updatedAt`.
   - Index: `@@index([userId, jobApplicationId])`, `@@index([jobApplicationId, status])`.
-- [ ] Thêm model **`DebriefItem`** (`@@map("debrief_items")`):
+- [x] Thêm model **`DebriefItem`** (`@@map("debrief_items")`):
   - Cột: `id`, `debriefId`, `orderIndex`, `question`, `candidateAnswer`, `interviewerReaction`, `score`, `assessedLevel`, `critique`, `redFlagsJson`, `missingPointsJson`, `goldenAnswer`, `createdAt`, `updatedAt`.
   - Ràng buộc & Index: `@@unique([debriefId, orderIndex])`.
-- [ ] Chạy `pnpm db:validate` và tạo migration `add_post_interview_debrief`.
+- [x] Chạy `pnpm db:validate` và tạo migration `add_post_interview_debrief`.
 
 ### 2.3. Tách `SpeechModule` & Cập nhật `InterviewModule` (`apps/api/src/modules/speech/`)
-- [ ] Tạo `apps/api/src/modules/speech/speech.service.ts`: gom toàn bộ logic Gemini audio transcription (validate MIME/size, gọi `@google/genai`, API key/model fallback, chế độ `mock`) qua phương thức `transcribeAudio({ buffer, mimeType, language })`.
-- [ ] Tạo `apps/api/src/modules/speech/speech.module.ts` và đăng ký vào `AppModule`.
-- [ ] Refactor `InterviewModule`: import `SpeechModule` và chuyển luồng `POST /api/interviews/:id/transcribe` sang gọi `SpeechService`.
-- [ ] Viết `speech.service.test.ts` và chạy lại toàn bộ test của `InterviewModule` để đảm bảo không hồi quy.
+- [x] Tạo `apps/api/src/modules/speech/speech.service.ts`: gom toàn bộ logic Gemini audio transcription (validate MIME/size, gọi `@google/genai`, API key/model fallback, chế độ `mock`) qua phương thức `transcribeAudio({ buffer, mimeType, language })`.
+- [x] Tạo `apps/api/src/modules/speech/speech.module.ts` và đăng ký vào `AppModule`.
+- [x] Refactor `InterviewModule`: import `SpeechModule` và chuyển luồng `POST /api/interviews/:id/transcribe` sang gọi `SpeechService`.
+- [x] Viết `speech.service.test.ts` và chạy lại toàn bộ test của `InterviewModule` để đảm bảo không hồi quy.
 
 ### 2.4. `DebriefModule` (`apps/api/src/modules/debrief/` — 6 file gọn)
-- [ ] **`debrief-prompts.ts`**:
+- [x] **`debrief-prompts.ts`**:
   - Hàm `escapeXml` escape đầy đủ `&`, `<`, `>`, `"`, `'` cho mọi dữ liệu người dùng (`companyName`, `jobTitle`, `cvText`, `jdText`, `question`, `candidateAnswer`, `interviewerReaction`) — không nội suy thô vào `systemInstruction`.
   - Khóa ngôn ngữ theo `EN`/`VI`, giữ nguyên `orderIndex`, chấm `score` rõ ràng (`< 70` cần cải thiện), và ép `goldenAnswer <= 180` từ bám sát số liệu thật trong CV.
-- [ ] **`debrief-ai.provider.ts`**:
+- [x] **`debrief-ai.provider.ts`**:
   - Hỗ trợ `AI_PROVIDER_MODE=gemini` (`@google/genai` Interactions JSON Schema đã strip `$schema`) và `AI_PROVIDER_MODE=mock`.
   - Quản lý tổng `deadline = Date.now() + totalBudgetMs` cho chuỗi fallback (trừ thời gian đã trôi qua trước mỗi lần thử) và kiểm tra phản hồi `incomplete` / `finishReason` bất thường trước khi parse.
-- [ ] **`debrief.processor.ts`** (BullMQ Worker cho queue `debrief-evaluation`):
+- [x] **`debrief.processor.ts`** (BullMQ Worker cho queue `debrief-evaluation`):
   - Cập nhật `status = "PROCESSING"` -> publish sự kiện Redis Pub/Sub `debrief:events:<id>` (`type: "status"`).
   - Lấy `cvSource = application.cvTextSnapshot.trim() || application.scannedCvText`, gọi `debriefAiProvider.evaluate(...)`.
   - Tính `overallScore = Math.round(sum(item.score) / items.length)` **deterministic**.
   - Cập nhật `InterviewDebrief` (`COMPLETED`) và từng `DebriefItem` trong 1 `prisma.$transaction`, sau đó publish `type: "completed"`.
   - Nếu thất bại -> lưu `status = "FAILED"` + `errorMessage` và publish `type: "failed"`.
-- [ ] **`debrief.service.ts`** (gọi thẳng `PrismaService`, `@InjectQueue`, `RedisService`, `SpeechService`):
+- [x] **`debrief.service.ts`** (gọi thẳng `PrismaService`, `@InjectQueue`, `RedisService`, `SpeechService`):
   - `create(userId, dto)`: xác thực quyền sở hữu `jobApplicationId`, lưu `InterviewDebrief` (`PENDING`) + `DebriefItem[]` trong transaction, đẩy job `debrief_<id>` vào BullMQ, trả `{ debrief }`. *(Không thay đổi `JobApplication.status`.)*
   - `listByApplication(userId, jobApplicationId)`: trả danh sách debrief mới nhất trước kèm `weakItemCount` (`score < 70`).
   - `getById(userId, id)`: trả chi tiết debrief kèm `items` sắp xếp theo `orderIndex ASC` (dùng `relationLoadStrategy: "join"` + selective `select`).
@@ -75,7 +75,7 @@
   - `delete(userId, id)`: xóa debrief thuộc sở hữu user.
   - `transcribeAudio(file, language)`: ủy quyền sang `SpeechService`.
   - `subscribeDebriefEvents(userId, debriefId, onEvent, signal)`: kiểm tra DB trước khi subscribe (tránh race condition nếu job đã xong), gửi `heartbeat` mỗi 15s, cleanup subscriber an toàn (`removeAllListeners()` + `Promise.race([unsubscribe + quit, 1_500ms])` + fallback `disconnect()`).
-- [ ] **`debrief.controller.ts`** (`@UseGuards(JwtAuthGuard, RedisRateLimitGuard)`):
+- [x] **`debrief.controller.ts`** (`@UseGuards(JwtAuthGuard, RedisRateLimitGuard)`):
   - `POST /api/debriefs` (`202 Accepted`)
   - `GET /api/debriefs?jobApplicationId=...`
   - `GET /api/debriefs/:id`
@@ -83,39 +83,39 @@
   - `POST /api/debriefs/:id/retry` (`202 Accepted`)
   - `DELETE /api/debriefs/:id` (`204 No Content`)
   - `POST /api/debriefs/transcribe` (multipart `file` + `language`)
-- [ ] **`debrief.module.ts`**: Import `SpeechModule`, đăng ký queue `debrief-evaluation`, thêm vào `AppModule`.
-- [ ] Viết unit tests: `debrief-prompts.test.ts`, `debrief-ai.provider.test.ts`, `debrief.processor.test.ts`, `debrief.service.test.ts`, `debrief.controller.test.ts`.
+- [x] **`debrief.module.ts`**: Import `SpeechModule`, đăng ký queue `debrief-evaluation`, thêm vào `AppModule`.
+- [x] Viết unit tests: `debrief-prompts.test.ts`, `debrief-ai.provider.test.ts`, `debrief.processor.test.ts`, `debrief.service.test.ts`, `debrief.controller.test.ts`.
 
 ### 2.5. Lưu ý Edge Cases cần xử lý trong Chặng 1
-- [ ] **Chống cắt cụt `MAX_TOKENS` với 15–20 câu:** Đặt `maxOutputTokens` đủ rộng trong `debrief-ai.provider.ts` (hoặc tự động chia batch khi `items.length > 10`) để JSON đầu ra không bị cắt cụt.
-- [ ] **Xóa Debrief khi job đang chạy:** Trong `debrief.processor.ts`, bắt lỗi Prisma `P2025` (record not found) nếu user đã gọi `DELETE /api/debriefs/:id` trong lúc worker đang `PROCESSING` để dừng job sạch sẽ, không retry vô ích.
-- [ ] **Chuẩn hóa `interviewDate` không lệch múi giờ:** Validate định dạng date-only `YYYY-MM-DD` (lưu `T00:00:00.000Z` và hiển thị theo date-only) để tránh lệch 1 ngày ở múi giờ `+07:00`.
+- [x] **Chống cắt cụt `MAX_TOKENS` với 15–20 câu:** Đặt `maxOutputTokens` đủ rộng trong `debrief-ai.provider.ts` (hoặc tự động chia batch khi `items.length > 10`) để JSON đầu ra không bị cắt cụt.
+- [x] **Xóa Debrief khi job đang chạy:** Trong `debrief.processor.ts`, bắt lỗi Prisma `P2025` (record not found) nếu user đã gọi `DELETE /api/debriefs/:id` trong lúc worker đang `PROCESSING` để dừng job sạch sẽ, không retry vô ích.
+- [x] **Chuẩn hóa `interviewDate` không lệch múi giờ:** Validate định dạng date-only `YYYY-MM-DD` (lưu `T00:00:00.000Z` và hiển thị theo date-only) để tránh lệch 1 ngày ở múi giờ `+07:00`.
 
 ---
 
 ## 3. Chặng 2 — BFF Proxy & Giao diện `features/debrief` (`apps/web`)
 
 ### 3.1. BFF Proxy & Route Protection
-- [ ] `apps/web/src/lib/api-proxy.ts`: thêm `"/api/debriefs"` vào `ALLOWED_PROXY_PREFIXES` (hỗ trợ sẵn unbuffered SSE và `multipart/form-data`).
-- [ ] `apps/web/src/proxy.ts` & `apps/web/src/lib/proxy-logic.ts`: thêm `"/debrief/:path*"` và `"/api/debriefs/:path*"`.
-- [ ] Cập nhật `api-proxy.test.ts` và `proxy-logic.test.ts`.
+- [x] `apps/web/src/lib/api-proxy.ts`: thêm `"/api/debriefs"` vào `ALLOWED_PROXY_PREFIXES` (hỗ trợ sẵn unbuffered SSE và `multipart/form-data`).
+- [x] `apps/web/src/proxy.ts` & `apps/web/src/lib/proxy-logic.ts`: thêm `"/debrief/:path*"` và `"/api/debriefs/:path*"`.
+- [x] Cập nhật `api-proxy.test.ts` và `proxy-logic.test.ts`.
 
 ### 3.2. UI & Hooks (`apps/web/src/features/debrief/`)
-- [ ] **`DebriefHistoryCard.tsx`** gắn vào `/scanner/[id]` (`PowerEditWorkspace`):
+- [x] **`DebriefHistoryCard.tsx`** gắn vào `/scanner/[id]` (`PowerEditWorkspace`):
   - Server component `/scanner/[id]/page.tsx` gọi song song `/api/debriefs?jobApplicationId=<id>`.
   - Nút **"+ New Post-Interview Debrief"** trỏ sang `/scanner/[id]/debrief/new` và danh sách lịch sử debrief (vòng, level, điểm tổng, số câu `< 70`, trạng thái).
-- [ ] **`DebriefForm.tsx`** tại `/scanner/[id]/debrief/new`:
+- [x] **`DebriefForm.tsx`** tại `/scanner/[id]/debrief/new`:
   - Server component kiểm tra hồ sơ `[id]` thuộc về user (nếu API trả `404` -> `notFound()`, giống `/scanner/[id]/page.tsx`).
   - Chọn `roundType`, `language` (mặc định theo hồ sơ), `interviewDate?`.
   - Form động `1..20` cặp Q&A (`question`, `candidateAnswer`, `interviewerReaction?`), cho phép thêm/xóa/sắp xếp.
   - **Auto-draft `localStorage`** theo key `career-os:debrief-draft:<jobApplicationId>`, tự xóa khi Submit thành công.
   - **`use-debrief-voice.ts`**: tái sử dụng `MediaRecorder` + `VoiceWaveformBar`, gửi audio lên `POST /api/debriefs/transcribe` qua `apiFetch` (tự động refresh token khi `401`).
   - Khóa nút khi đang gửi (`isSubmitting`), nhận `202` và chuyển thẳng sang `/debrief/[id]`.
-- [ ] **`DebriefReportView.tsx`** & **`use-debrief-sse.ts`** tại `/debrief/[id]`:
+- [x] **`DebriefReportView.tsx`** & **`use-debrief-sse.ts`** tại `/debrief/[id]`:
   - Trạng thái `PENDING` / `PROCESSING`: mở SSE `GET /api/debriefs/:id/stream` (tái sử dụng `sse-parser.ts`) để hiển thị tiến độ trực tiếp và tự chuyển sang báo cáo khi nhận `completed`.
   - Trạng thái `FAILED`: hiển thị lỗi + nút **Retry** gọi `POST /api/debriefs/:id/retry` và kết nối lại SSE.
   - Trạng thái `COMPLETED`: hiển thị `assessedLevel` badge, `overallScore/100`, `summary`, bộ lọc **Tất cả | Cần ôn lại (`< 70` điểm)**, phân tích từng câu (màu cảnh báo `< 50` đỏ / `50–69` vàng / `>= 70` xanh, `redFlags`, `missingPoints`, `critique`), hộp **Golden Answer** có nút **Copy**, nút xóa debrief và quay lại `/scanner/[id]`.
-- [ ] Unit tests frontend: `use-debrief-sse.test.ts` và `debrief-draft-storage.test.ts`.
+- [x] Unit tests frontend: `use-debrief-sse.test.ts` và `debrief-draft-storage.test.ts`.
 
 ---
 
