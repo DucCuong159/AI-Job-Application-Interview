@@ -170,6 +170,7 @@ export function createVoiceInputController(options: {
   let elapsedTimer: ReturnType<typeof setInterval> | null = null;
   let maxDurationTimer: ReturnType<typeof setTimeout> | null = null;
   let disposed = false;
+  let startSeq = 0;
 
   function emitState(): void {
     if (disposed) return;
@@ -307,6 +308,7 @@ export function createVoiceInputController(options: {
     const requestMedia =
       options.getUserMedia ??
       ((constraints: MediaStreamConstraints) => navigator.mediaDevices.getUserMedia(constraints));
+    const myStartSeq = ++startSeq;
 
     try {
       const stream = await requestMedia({
@@ -317,7 +319,7 @@ export function createVoiceInputController(options: {
         }
       });
 
-      if (disposed) {
+      if (disposed || myStartSeq !== startSeq) {
         stream.getTracks().forEach((t) => t.stop());
         return;
       }
@@ -459,6 +461,7 @@ export function createVoiceInputController(options: {
   }
 
   function cancel(): void {
+    startSeq += 1;
     if (status === "recording" && mediaRecorder) {
       discardOnStop = true;
       clearTimers();
@@ -509,6 +512,7 @@ export function createVoiceInputController(options: {
   }
 
   function dispose(): void {
+    startSeq += 1;
     disposed = true;
     discardOnStop = true;
     transcribeAbortController?.abort();

@@ -5,6 +5,7 @@ const ALLOWED_PROXY_PREFIXES = [
   "/api/auth",
   "/api/scans",
   "/api/interviews",
+  "/api/debriefs",
   "/api/health",
 ] as const;
 

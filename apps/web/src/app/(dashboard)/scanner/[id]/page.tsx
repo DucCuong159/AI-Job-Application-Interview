@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import type {
+  DebriefSummaryDto,
   InterviewLanguage,
   InterviewSessionSummaryDto,
   JobApplicationWithScan,
@@ -27,16 +28,23 @@ export default async function ScannerDetailPage({
   }
 
   const { id } = await params;
-  const [scanResponse, interviewsResponse] = await Promise.all([
+  const [scanResponse, interviewsResponse, debriefsResponse] = await Promise.all([
     serverApiFetch<{ application: JobApplicationWithScan }>(
       `/api/scans/${encodeURIComponent(id)}`
     ),
     serverApiFetch<{ sessions: InterviewSessionSummaryDto[] }>(
       `/api/interviews?jobApplicationId=${encodeURIComponent(id)}`
     ),
+    serverApiFetch<{ debriefs: DebriefSummaryDto[] }>(
+      `/api/debriefs?jobApplicationId=${encodeURIComponent(id)}`
+    ),
   ]);
 
-  if (scanResponse.status === 401 || interviewsResponse.status === 401) {
+  if (
+    scanResponse.status === 401 ||
+    interviewsResponse.status === 401 ||
+    debriefsResponse.status === 401
+  ) {
     redirect("/login");
   }
   if (scanResponse.status === 404) {
@@ -53,6 +61,10 @@ export default async function ScannerDetailPage({
   const interviewSessions =
     interviewsResponse.ok && interviewsResponse.data?.sessions
       ? interviewsResponse.data.sessions
+      : [];
+  const debriefs =
+    debriefsResponse.ok && debriefsResponse.data?.debriefs
+      ? debriefsResponse.data.debriefs
       : [];
 
   return (
@@ -84,6 +96,7 @@ export default async function ScannerDetailPage({
         generatedCoverLetters={scanResult.generatedCoverLetters}
         language={application.language as InterviewLanguage}
         interviewSessions={interviewSessions}
+        debriefs={debriefs}
       />
     </main>
   );

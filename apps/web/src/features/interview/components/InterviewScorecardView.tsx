@@ -151,20 +151,20 @@ export function InterviewScorecardView({
     [session, onSessionUpdated, fetchLatestSession]
   );
 
-  useScoreStream({
+  const { isConnected: isScoreStreamConnected } = useScoreStream({
     sessionId: session.id,
     enabled: session.status === "SCORING",
     onScoreUpdate: handleScoreUpdate
   });
 
-  // Resilience fallback poll if SSE disconnects prematurely while worker is still running.
+  // Resilience fallback poll only when SSE disconnects or fails while worker is still running.
   React.useEffect(() => {
-    if (session.status !== "SCORING") return;
+    if (session.status !== "SCORING" || isScoreStreamConnected) return;
     const timer = setInterval(() => {
       void fetchLatestSession();
     }, 6000);
     return () => clearInterval(timer);
-  }, [session.status, fetchLatestSession]);
+  }, [session.status, isScoreStreamConnected, fetchLatestSession]);
 
   async function handleRetryScoring(rescore = false) {
     if (isRetrying) return;

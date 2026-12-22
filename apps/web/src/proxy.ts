@@ -54,8 +54,10 @@ export const config = {
     "/dashboard/:path*",
     "/scanner/:path*",
     "/interview/:path*",
+    "/debrief/:path*",
     "/api/scans/:path*",
     "/api/interviews/:path*",
+    "/api/debriefs/:path*",
     "/api/auth/me",
     "/login",
     "/register"
