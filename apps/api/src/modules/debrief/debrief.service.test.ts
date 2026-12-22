@@ -154,4 +154,48 @@ describe("DebriefService", () => {
     expect(events[0]?.type).toBe("completed");
     expect(duplicate).not.toHaveBeenCalled();
   });
+
+  it("reconciles DB state during SSE heartbeat and completes if pub/sub message was missed", async () => {
+    vi.useFakeTimers();
+    try {
+      const findFirst = vi
+        .fn()
+        .mockResolvedValueOnce(makeDbRow("PROCESSING"))
+        .mockResolvedValueOnce(makeDbRow("PROCESSING"))
+        .mockResolvedValueOnce(makeDbRow("COMPLETED"));
+
+      const subscriber = {
+        on: vi.fn(),
+        subscribe: vi.fn().mockResolvedValue(1),
+        unsubscribe: vi.fn().mockResolvedValue(1),
+        quit: vi.fn().mockResolvedValue("OK"),
+        disconnect: vi.fn(),
+        removeAllListeners: vi.fn(),
+      };
+      const prisma = {
+        interviewDebrief: { findFirst },
+      } as unknown as PrismaService;
+      const queue = { add: vi.fn(), getJob: vi.fn() } as unknown as Queue<DebriefJobData>;
+      const redisService = {
+        getClient: () => ({ duplicate: () => subscriber }),
+      } as unknown as RedisService;
+      const speechService: SpeechServicePort = { transcribeAudio: vi.fn() };
+
+      const service = new DebriefService(prisma, queue, redisService, speechService);
+      const events: DebriefStreamEvent[] = [];
+      const streamPromise = service.subscribeDebriefEvents(
+        "user_1",
+        "deb_1",
+        (ev) => events.push(ev),
+        new AbortController().signal,
+      );
+
+      await vi.advanceTimersByTimeAsync(15_000);
+      await streamPromise;
+
+      expect(events.map((e) => e.type)).toEqual(["status", "heartbeat", "completed"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

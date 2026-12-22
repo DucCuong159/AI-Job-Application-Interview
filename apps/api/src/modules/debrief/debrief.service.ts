@@ -403,6 +403,7 @@ export class DebriefService {
 
     await new Promise<void>((resolve) => {
       let finished = false;
+      let reconciling = false;
       let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
 
       const cleanupAndResolve = () => {
@@ -444,13 +445,45 @@ export class DebriefService {
       signal.addEventListener("abort", onAbort, { once: true });
 
       heartbeatTimer = setInterval(() => {
-        if (!finished && !signal.aborted) {
-          onEvent({
-            type: "heartbeat",
-            debriefId,
-            timestamp: new Date().toISOString(),
-          });
+        if (finished || signal.aborted) {
+          return;
         }
+        onEvent({
+          type: "heartbeat",
+          debriefId,
+          timestamp: new Date().toISOString(),
+        });
+        if (reconciling) {
+          return;
+        }
+        reconciling = true;
+        void this.getById(userId, debriefId)
+          .then((latest) => {
+            if (finished || signal.aborted) {
+              return;
+            }
+            if (latest.status === "COMPLETED") {
+              onEvent({
+                type: "completed",
+                debriefId,
+                status: "COMPLETED",
+                debrief: latest,
+              });
+              cleanupAndResolve();
+            } else if (latest.status === "FAILED") {
+              onEvent({
+                type: "failed",
+                debriefId,
+                status: "FAILED",
+                errorMessage: latest.errorMessage ?? "Debrief evaluation failed.",
+              });
+              cleanupAndResolve();
+            }
+          })
+          .catch(() => undefined)
+          .finally(() => {
+            reconciling = false;
+          });
       }, DEBRIEF_HEARTBEAT_INTERVAL_MS);
 
       subscriber.on("error", () => {
