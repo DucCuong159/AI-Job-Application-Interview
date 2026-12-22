@@ -4,6 +4,8 @@ import type { Queue } from "bullmq";
 import { getApiEnv } from "../../config/env";
 import { PrismaService } from "../prisma/prisma.service";
 import { RedisService } from "../redis/redis.service";
+import { SpeechModule } from "../speech/speech.module";
+import { SpeechService } from "../speech/speech.service";
 import { createInterviewAiProvider, type InterviewAiProvider } from "./interview-ai.provider";
 import {
   INTERVIEW_AI_PROVIDER_TOKEN,
@@ -20,6 +22,7 @@ import { createPrismaInterviewDb } from "./prisma-interview-db";
 
 @Module({
   imports: [
+    SpeechModule,
     BullModule.registerQueue({
       name: INTERVIEW_SCORING_QUEUE
     })
@@ -41,19 +44,22 @@ import { createPrismaInterviewDb } from "./prisma-interview-db";
         INTERVIEW_DB_TOKEN,
         INTERVIEW_AI_PROVIDER_TOKEN,
         getQueueToken(INTERVIEW_SCORING_QUEUE),
-        RedisService
+        RedisService,
+        SpeechService
       ],
       useFactory: (
         db: InterviewDb,
         aiProvider: InterviewAiProvider,
         scoringQueue: Queue<InterviewScoringJobData>,
-        redisService: RedisService
+        redisService: RedisService,
+        speechService: SpeechService
       ) =>
         createInterviewService({
           db,
           aiProvider,
           scoringQueue,
-          redisService
+          redisService,
+          speechService
         })
     },
     InterviewScoringProcessor

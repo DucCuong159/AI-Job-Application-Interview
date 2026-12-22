@@ -350,6 +350,73 @@ describe("interview-ai.provider", () => {
     }
   });
 
+  it("scales evaluateSession max_output_tokens up to 8192 and falls back on incomplete/truncated JSON", async () => {
+    const validScorecard = {
+      overallScore: 76,
+      hireVerdict: "HIRE",
+      summary: "Solid strategic thinking across 27 turns.",
+      dimensions: [
+        { key: "fit", label: "Fit", score: 76, summary: "Good" },
+        { key: "depth", label: "Depth", score: 78, summary: "Deep" },
+        { key: "comm", label: "Comm", score: 74, summary: "Clear" }
+      ],
+      strengths: ["Ownership"],
+      gaps: ["Add quantified ROI"],
+      evidence: [],
+      actionPlan: [{ priority: "MEDIUM", topic: "ROI", action: "Quantify impact" }]
+    };
+
+    const createMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        status: "incomplete",
+        output_text: '{"overallScore":76,"executiveSummary":"cut off'
+      })
+      .mockResolvedValueOnce({
+        status: "completed",
+        output_text: '{"overallScore":76,"executiveSummary":"unterminated'
+      })
+      .mockResolvedValueOnce({
+        status: "completed",
+        output_text: JSON.stringify(validScorecard)
+      });
+
+    const provider = createGeminiInterviewAiProvider(
+      {
+        GEMINI_API_KEY: "test-key",
+        GEMINI_MODEL: "gemini-4-hydrogen",
+        AI_REQUEST_TIMEOUT_MS: 30_000
+      },
+      { interactions: { create: createMock } } as unknown as GoogleGenAI
+    );
+
+    const longTranscript = Array.from({ length: 27 }, (_, idx) => ({
+      role: idx % 2 === 0 ? ("INTERVIEWER" as const) : ("CANDIDATE" as const),
+      turnKind: "MAIN" as const,
+      stageOrder: Math.min(4, Math.floor(idx / 7) + 1),
+      content: `Turn ${idx + 1}`
+    }));
+
+    const scorecard = await provider.evaluateSession({
+      companyName: "Takumi Solutions",
+      jobTitle: "Frontend Developer",
+      industry: "SOFTWARE_ENGINEERING",
+      roundType: "CEO_EXECUTIVE",
+      language: "VI",
+      cvText: "Samsung R&D experience",
+      jdText: "Frontend Developer JD",
+      salaryContext: null,
+      transcript: longTranscript
+    });
+
+    expect(scorecard.overallScore).toBe(76);
+    expect(createMock).toHaveBeenCalledTimes(3);
+    const firstParams = createMock.mock.calls[0]?.[0] as {
+      generation_config: { max_output_tokens: number };
+    };
+    expect(firstParams.generation_config.max_output_tokens).toBe(8192);
+  });
+
   it("reserves timeout budget for fallback on primary timeout and filters out non-model_output steps", async () => {
     const createMock = vi
       .fn()
