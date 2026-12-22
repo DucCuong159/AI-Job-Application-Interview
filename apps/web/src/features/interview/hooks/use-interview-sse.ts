@@ -230,8 +230,9 @@ export function useScoreStream(params: {
   sessionId: string;
   enabled: boolean;
   onScoreUpdate: (event: InterviewScoreStreamEvent) => void;
-}) {
+}): { isConnected: boolean } {
   const { sessionId, enabled, onScoreUpdate } = params;
+  const [isConnected, setIsConnected] = React.useState(false);
   const onScoreUpdateRef = React.useRef(onScoreUpdate);
   React.useEffect(() => {
     onScoreUpdateRef.current = onScoreUpdate;
@@ -243,17 +244,32 @@ export function useScoreStream(params: {
     }
 
     const controller = new AbortController();
+    let active = true;
 
-    void subscribeInterviewScoreStream({
-      sessionId,
-      signal: controller.signal,
-      onScoreUpdate: (event) => onScoreUpdateRef.current(event)
-    }).catch(() => {
-      // Transient transport drops are tolerated; the parent fallback poll keeps running while SCORING.
-    });
+    void Promise.resolve()
+      .then(() => {
+        if (!active || controller.signal.aborted) return;
+        setIsConnected(true);
+        return subscribeInterviewScoreStream({
+          sessionId,
+          signal: controller.signal,
+          onScoreUpdate: (event) => onScoreUpdateRef.current(event)
+        });
+      })
+      .catch(() => {
+        // Transient transport drops are tolerated; the parent fallback poll activates when disconnected.
+      })
+      .finally(() => {
+        if (active) {
+          setIsConnected(false);
+        }
+      });
 
     return () => {
+      active = false;
       controller.abort();
     };
   }, [sessionId, enabled]);
+
+  return { isConnected: enabled && isConnected };
 }
