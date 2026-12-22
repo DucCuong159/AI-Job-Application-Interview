@@ -21,10 +21,25 @@ export interface DebriefVoiceTarget {
   field: DebriefVoiceField;
 }
 
+export interface DebriefVoiceControllerLike {
+  toggle(existingText?: string): void;
+  stop(): void;
+  cancel(): void;
+  retry(existingText?: string): void;
+  discardRetry(): void;
+  dispose(): void;
+}
+
+export interface DebriefVoiceControllerState {
+  activeTarget: DebriefVoiceTarget | null;
+  snapshot: VoiceInputSnapshot;
+}
+
 export async function uploadDebriefAudioForTranscription(
   language: InterviewLanguage,
   blob: Blob,
   signal?: AbortSignal,
+  fetchFn: typeof fetch = apiFetch,
 ): Promise<string> {
   const mimeType = blob.type || "audio/webm";
   const ext = audioExtensionFromMimeType(mimeType);
@@ -32,7 +47,7 @@ export async function uploadDebriefAudioForTranscription(
   formData.append("file", blob, `debrief.${ext}`);
   formData.append("language", language);
 
-  const response = await apiFetch("/api/debriefs/transcribe", {
+  const response = await fetchFn("/api/debriefs/transcribe", {
     method: "POST",
     body: formData,
     signal,
@@ -55,6 +70,100 @@ export async function uploadDebriefAudioForTranscription(
 
   const parsed = transcribeInterviewResponseSchema.parse(payload);
   return parsed.transcript;
+}
+
+export interface CreateDebriefVoiceControllerOptions {
+  language: InterviewLanguage;
+  onActiveTargetChange: (target: DebriefVoiceTarget | null) => void;
+  onStateChange: (snapshot: VoiceInputSnapshot) => void;
+  onAnalyserChange?: (analyser: AudioAnalyserLike | null) => void;
+  onTranscript: (target: DebriefVoiceTarget, nextText: string) => void;
+  createController?: (params: {
+    sessionId: string;
+    language: InterviewLanguage;
+    transcribeAudio: (sessionId: string, blob: Blob, signal?: AbortSignal) => Promise<string>;
+    onStateChange: (next: VoiceInputSnapshot) => void;
+    onAnalyserChange: (nextAnalyser: AudioAnalyserLike | null) => void;
+    onTranscriptChange: (nextText: string) => void;
+  }) => DebriefVoiceControllerLike;
+}
+
+export function createDebriefVoiceController(
+  options: CreateDebriefVoiceControllerOptions,
+) {
+  let activeTarget: DebriefVoiceTarget | null = null;
+  let status: VoiceInputSnapshot["status"] = "idle";
+
+  const setActiveTarget = (next: DebriefVoiceTarget | null) => {
+    activeTarget = next;
+    options.onActiveTargetChange(next);
+  };
+
+  const controllerFactory = options.createController ?? createVoiceInputController;
+  const controller = controllerFactory({
+    sessionId: "debrief",
+    language: options.language,
+    transcribeAudio: (_sessionId, blob, signal) =>
+      uploadDebriefAudioForTranscription(options.language, blob, signal),
+    onStateChange: (next) => {
+      status = next.status;
+      options.onStateChange(next);
+      if (next.status === "idle" && next.error === null) {
+        setActiveTarget(null);
+      }
+    },
+    onAnalyserChange: (nextAnalyser) => {
+      options.onAnalyserChange?.(nextAnalyser);
+    },
+    onTranscriptChange: (nextText) => {
+      if (activeTarget) {
+        options.onTranscript(activeTarget, nextText);
+      }
+    },
+  });
+
+  const toggleForTarget = (target: DebriefVoiceTarget, existingText: string) => {
+    const isSameTarget =
+      activeTarget !== null &&
+      activeTarget.itemId === target.itemId &&
+      activeTarget.field === target.field;
+
+    if (isSameTarget) {
+      controller.toggle(existingText);
+      return;
+    }
+
+    // Prevent switching targets mid-recording/transcription before async MediaRecorder.onstop completes.
+    if (status === "recording" || status === "transcribing") {
+      return;
+    }
+
+    if (activeTarget !== null) {
+      controller.discardRetry();
+    }
+    setActiveTarget(target);
+    controller.toggle(existingText);
+  };
+
+  return {
+    getActiveTarget: () => activeTarget,
+    toggleForTarget,
+    stop: () => controller.stop(),
+    cancel: () => {
+      controller.cancel();
+      setActiveTarget(null);
+    },
+    retry: (existingText?: string) => controller.retry(existingText),
+    discardRetry: () => {
+      controller.discardRetry();
+      setActiveTarget(null);
+    },
+    dispose: () => {
+      controller.dispose();
+      activeTarget = null;
+      status = "idle";
+    },
+  };
 }
 
 function subscribeNoop(): () => void {
@@ -90,77 +199,33 @@ export function useDebriefVoice(
   });
   const [analyserNode, setAnalyserNode] = React.useState<AudioAnalyserLike | null>(null);
 
-  const activeTargetRef = React.useRef<DebriefVoiceTarget | null>(null);
-  const statusRef = React.useRef<VoiceInputSnapshot["status"]>("idle");
   const onTranscriptRef = React.useRef(onTranscript);
   React.useEffect(() => {
     onTranscriptRef.current = onTranscript;
   }, [onTranscript]);
 
-  const controllerRef = React.useRef<ReturnType<typeof createVoiceInputController> | null>(
+  const controllerRef = React.useRef<ReturnType<typeof createDebriefVoiceController> | null>(
     null,
   );
 
   React.useEffect(() => {
-    const controller = createVoiceInputController({
-      sessionId: "debrief",
+    const controller = createDebriefVoiceController({
       language,
-      transcribeAudio: (_sessionId, blob, signal) =>
-        uploadDebriefAudioForTranscription(language, blob, signal),
-      onStateChange: (next) => {
-        statusRef.current = next.status;
-        setSnapshot(next);
-        if (next.status === "idle" && next.error === null) {
-          activeTargetRef.current = null;
-          setActiveTarget(null);
-        }
-      },
-      onAnalyserChange: (nextAnalyser) => {
-        setAnalyserNode(nextAnalyser);
-      },
-      onTranscriptChange: (nextText) => {
-        const target = activeTargetRef.current;
-        if (target) {
-          onTranscriptRef.current(target, nextText);
-        }
-      },
+      onActiveTargetChange: setActiveTarget,
+      onStateChange: setSnapshot,
+      onAnalyserChange: setAnalyserNode,
+      onTranscript: (target, nextText) => onTranscriptRef.current(target, nextText),
     });
     controllerRef.current = controller;
     return () => {
       controller.dispose();
       controllerRef.current = null;
-      activeTargetRef.current = null;
-      statusRef.current = "idle";
     };
   }, [language]);
 
   const toggleForTarget = React.useCallback(
     (target: DebriefVoiceTarget, existingText: string) => {
-      const controller = controllerRef.current;
-      if (!controller) return;
-
-      const current = activeTargetRef.current;
-      const isSameTarget =
-        current !== null &&
-        current.itemId === target.itemId &&
-        current.field === target.field;
-
-      if (isSameTarget) {
-        controller.toggle(existingText);
-        return;
-      }
-
-      // Prevent switching targets mid-recording/transcription before async MediaRecorder.onstop completes.
-      if (statusRef.current === "recording" || statusRef.current === "transcribing") {
-        return;
-      }
-
-      if (current !== null) {
-        controller.discardRetry();
-      }
-      activeTargetRef.current = target;
-      setActiveTarget(target);
-      controller.toggle(existingText);
+      controllerRef.current?.toggleForTarget(target, existingText);
     },
     [],
   );
@@ -171,8 +236,6 @@ export function useDebriefVoice(
 
   const cancel = React.useCallback(() => {
     controllerRef.current?.cancel();
-    activeTargetRef.current = null;
-    setActiveTarget(null);
   }, []);
 
   const retry = React.useCallback((existingText?: string) => {
@@ -181,8 +244,6 @@ export function useDebriefVoice(
 
   const discardRetry = React.useCallback(() => {
     controllerRef.current?.discardRetry();
-    activeTargetRef.current = null;
-    setActiveTarget(null);
   }, []);
 
   return {
