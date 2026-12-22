@@ -7,6 +7,8 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
+  ChevronDown,
+  ChevronUp,
   Loader2,
   Mic,
   Plus,
@@ -62,6 +64,14 @@ const ROUND_OPTIONS: Record<InterviewRoundType, string> = {
   OFFER_NEGOTIATION: "R4 — Offer Negotiation",
 };
 
+function getTodayDateString(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 function createEmptyItem(): DebriefDraftItem {
   const randomId =
     typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
@@ -71,7 +81,6 @@ function createEmptyItem(): DebriefDraftItem {
     id: randomId,
     question: "",
     candidateAnswer: "",
-    interviewerReaction: "",
   };
 }
 
@@ -103,22 +112,24 @@ function DebriefFormInner({
   jobApplicationId,
   companyName,
   jobTitle,
-  defaultLanguage,
 }: DebriefFormProps) {
   const router = useRouter();
+  const [defaultToday] = React.useState(() => getTodayDateString());
   const [initialDraft] = React.useState(() => loadDebriefDraft(jobApplicationId));
   const [roundType, setRoundType] = React.useState<InterviewRoundType>(
     initialDraft?.roundType ?? "SPECIALIST_TECHNICAL",
   );
   const [language, setLanguage] = React.useState<InterviewLanguage>(
-    initialDraft?.language ?? defaultLanguage,
+    initialDraft?.language ?? "VI",
   );
   const [interviewDate, setInterviewDate] = React.useState(
-    initialDraft?.interviewDate ?? "",
+    initialDraft?.interviewDate || defaultToday,
   );
   const [items, setItems] = React.useState<DebriefDraftItem[]>(
     () => initialDraft?.items ?? [createEmptyItem()],
   );
+  const [isDetailsOpen, setIsDetailsOpen] = React.useState(true);
+  const [collapsedItemIds, setCollapsedItemIds] = React.useState<Record<string, boolean>>({});
   const [draftRestored, setDraftRestored] = React.useState(initialDraft !== null);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
@@ -129,13 +140,14 @@ function DebriefFormInner({
     }
     const hasContent =
       draftRestored ||
-      interviewDate.trim().length > 0 ||
+      roundType !== "SPECIALIST_TECHNICAL" ||
+      language !== "VI" ||
+      interviewDate !== defaultToday ||
       items.length > 1 ||
       items.some(
         (item) =>
           item.question.trim().length > 0 ||
-          item.candidateAnswer.trim().length > 0 ||
-          item.interviewerReaction.trim().length > 0,
+          item.candidateAnswer.trim().length > 0,
       );
     if (!hasContent) {
       return;
@@ -150,7 +162,7 @@ function DebriefFormInner({
       });
     }, 400);
     return () => clearTimeout(timer);
-  }, [draftRestored, isSubmitting, jobApplicationId, roundType, language, interviewDate, items]);
+  }, [defaultToday, draftRestored, isSubmitting, jobApplicationId, roundType, language, interviewDate, items]);
 
   const updateItemField = React.useCallback(
     (
@@ -202,11 +214,19 @@ function DebriefFormInner({
     voice.cancel();
     clearDebriefDraft(jobApplicationId);
     setRoundType("SPECIALIST_TECHNICAL");
-    setLanguage(defaultLanguage);
-    setInterviewDate("");
+    setLanguage("VI");
+    setInterviewDate(defaultToday);
     setItems([createEmptyItem()]);
+    setCollapsedItemIds({});
     setDraftRestored(false);
     setErrorMessage(null);
+  };
+
+  const toggleItemCollapsed = (itemId: string) => {
+    setCollapsedItemIds((prev) => ({
+      ...prev,
+      [itemId]: !prev[itemId],
+    }));
   };
 
   const isTargetRecording = (itemId: string, field: DebriefVoiceField) =>
@@ -249,7 +269,6 @@ function DebriefFormInner({
       items: items.map((item) => ({
         question: item.question,
         candidateAnswer: item.candidateAnswer,
-        interviewerReaction: item.interviewerReaction.trim() || undefined,
       })),
     };
 
@@ -342,59 +361,83 @@ function DebriefFormInner({
       ) : null}
 
       <Card>
-        <CardHeader className="pb-4">
-          <CardTitle className="text-base">Interview Details</CardTitle>
-          <CardDescription>
-            Auto-saved locally as you type until you submit.
-          </CardDescription>
+        <CardHeader className={isDetailsOpen ? "pb-4" : "py-3.5"}>
+          <div className="flex items-start justify-between gap-2">
+            <div className="space-y-1">
+              <CardTitle className="text-base">Interview Details</CardTitle>
+              {isDetailsOpen ? (
+                <CardDescription>
+                  Auto-saved locally as you type until you submit.
+                </CardDescription>
+              ) : null}
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-expanded={isDetailsOpen}
+              aria-label="Toggle Interview Details"
+              onClick={() => setIsDetailsOpen((prev) => !prev)}
+              className="h-7 w-7 p-0 text-slate-500 hover:text-slate-900"
+            >
+              {isDetailsOpen ? (
+                <ChevronUp className="h-4 w-4" />
+              ) : (
+                <ChevronDown className="h-4 w-4" />
+              )}
+            </Button>
+          </div>
         </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-3">
-          <div className="space-y-1.5">
-            <Label htmlFor="debrief-round">Round</Label>
-            <select
-              id="debrief-round"
-              value={roundType}
-              onChange={(event) =>
-                setRoundType(event.target.value as InterviewRoundType)
-              }
-              disabled={isSubmitting}
-              className="flex h-10 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-200 disabled:opacity-50"
-            >
-              {INTERVIEW_ROUND_TYPES.map((value) => (
-                <option key={value} value={value}>
-                  {ROUND_OPTIONS[value]}
-                </option>
-              ))}
-            </select>
-          </div>
+        {isDetailsOpen ? (
+          <CardContent className="grid gap-4 sm:grid-cols-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="debrief-round">Round</Label>
+              <select
+                id="debrief-round"
+                value={roundType}
+                onChange={(event) =>
+                  setRoundType(event.target.value as InterviewRoundType)
+                }
+                disabled={isSubmitting}
+                className="flex h-10 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-200 disabled:opacity-50"
+              >
+                {INTERVIEW_ROUND_TYPES.map((value) => (
+                  <option key={value} value={value}>
+                    {ROUND_OPTIONS[value]}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="debrief-language">Language</Label>
-            <select
-              id="debrief-language"
-              value={language}
-              onChange={(event) =>
-                setLanguage(event.target.value as InterviewLanguage)
-              }
-              disabled={isSubmitting || voice.isListening || voice.isTranscribing}
-              className="flex h-10 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-200 disabled:opacity-50"
-            >
-              <option value="VI">Vietnamese (VI)</option>
-              <option value="EN">English (EN)</option>
-            </select>
-          </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="debrief-language">Language</Label>
+              <select
+                id="debrief-language"
+                value={language}
+                onChange={(event) =>
+                  setLanguage(event.target.value as InterviewLanguage)
+                }
+                disabled={isSubmitting || voice.isListening || voice.isTranscribing}
+                className="flex h-10 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-200 disabled:opacity-50"
+              >
+                <option value="VI">Vietnamese (VI)</option>
+                <option value="EN">English (EN)</option>
+              </select>
+            </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="debrief-date">Interview Date (optional)</Label>
-            <Input
-              id="debrief-date"
-              type="date"
-              value={interviewDate}
-              onChange={(event) => setInterviewDate(event.target.value)}
-              disabled={isSubmitting}
-            />
-          </div>
-        </CardContent>
+            <div className="space-y-1.5">
+              <Label htmlFor="debrief-date">Interview Date</Label>
+              <Input
+                id="debrief-date"
+                type="date"
+                className="block"
+                value={interviewDate}
+                onChange={(event) => setInterviewDate(event.target.value)}
+                disabled={isSubmitting}
+              />
+            </div>
+          </CardContent>
+        ) : null}
       </Card>
 
       <div className="space-y-4">
@@ -414,52 +457,77 @@ function DebriefFormInner({
           </Button>
         </div>
 
-        {items.map((item, index) => (
-          <Card key={item.id}>
-            <CardHeader className="pb-3">
-              <div className="flex items-center justify-between gap-2">
-                <CardTitle className="text-sm font-semibold text-slate-800">
-                  Question #{index + 1}
-                </CardTitle>
-                <div className="flex items-center gap-1">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleMoveItem(index, -1)}
-                    disabled={isSubmitting || index === 0}
-                    aria-label={`Move question ${index + 1} up`}
-                    className="h-7 w-7 p-0"
-                  >
-                    <ArrowUp className="h-3.5 w-3.5" />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleMoveItem(index, 1)}
-                    disabled={isSubmitting || index === items.length - 1}
-                    aria-label={`Move question ${index + 1} down`}
-                    className="h-7 w-7 p-0"
-                  >
-                    <ArrowDown className="h-3.5 w-3.5" />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleRemoveItem(item.id)}
-                    disabled={isSubmitting || items.length <= 1}
-                    aria-label={`Remove question ${index + 1}`}
-                    className="h-7 w-7 p-0 text-red-600 hover:bg-red-50 hover:text-red-700"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
+        {items.map((item, index) => {
+          const isCollapsed = Boolean(collapsedItemIds[item.id]);
+          return (
+            <Card key={item.id}>
+              <CardHeader className={isCollapsed ? "py-3.5" : "pb-3"}>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <CardTitle className="text-sm font-semibold text-slate-800">
+                      Question #{index + 1}
+                    </CardTitle>
+                    {isCollapsed && item.question.trim().length > 0 ? (
+                      <p className="mt-0.5 truncate text-xs text-slate-500">
+                        {item.question}
+                      </p>
+                    ) : null}
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleMoveItem(index, -1)}
+                      disabled={isSubmitting || index === 0}
+                      aria-label={`Move question ${index + 1} up`}
+                      className="h-7 w-7 p-0"
+                    >
+                      <ArrowUp className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleMoveItem(index, 1)}
+                      disabled={isSubmitting || index === items.length - 1}
+                      aria-label={`Move question ${index + 1} down`}
+                      className="h-7 w-7 p-0"
+                    >
+                      <ArrowDown className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleRemoveItem(item.id)}
+                      disabled={isSubmitting || items.length <= 1}
+                      aria-label={`Remove question ${index + 1}`}
+                      className="h-7 w-7 p-0 text-red-600 hover:bg-red-50 hover:text-red-700"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-expanded={!isCollapsed}
+                      aria-label={`Toggle Question #${index + 1}`}
+                      onClick={() => toggleItemCollapsed(item.id)}
+                      className="h-7 w-7 p-0 text-slate-500 hover:text-slate-900"
+                    >
+                      {isCollapsed ? (
+                        <ChevronDown className="h-4 w-4" />
+                      ) : (
+                        <ChevronUp className="h-4 w-4" />
+                      )}
+                    </Button>
+                  </div>
                 </div>
-              </div>
-            </CardHeader>
+              </CardHeader>
 
-            <CardContent className="space-y-4">
+              {!isCollapsed ? (
+                <CardContent className="space-y-4">
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <Label htmlFor={`question-${item.id}`}>Interviewer Question *</Label>
@@ -627,29 +695,11 @@ function DebriefFormInner({
                   placeholder="Write or dictate what you actually answered..."
                 />
               </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor={`reaction-${item.id}`}>
-                  Interviewer Reaction / Notes (optional)
-                </Label>
-                <Input
-                  id={`reaction-${item.id}`}
-                  maxLength={1500}
-                  disabled={isSubmitting}
-                  value={item.interviewerReaction}
-                  onChange={(event) =>
-                    updateItemField(
-                      item.id,
-                      "interviewerReaction",
-                      event.target.value,
-                    )
-                  }
-                  placeholder="e.g. Asked follow-up about metrics, seemed skeptical about scaling..."
-                />
-              </div>
             </CardContent>
+              ) : null}
           </Card>
-        ))}
+          );
+        })}
       </div>
 
       <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 pt-4">

@@ -10,7 +10,6 @@ export interface DebriefDraftItem {
   id: string;
   question: string;
   candidateAnswer: string;
-  interviewerReaction: string;
 }
 
 export interface DebriefDraft {
@@ -50,8 +49,7 @@ function isValidDraftItem(value: unknown): value is DebriefDraftItem {
     typeof record.id === "string" &&
     record.id.length > 0 &&
     typeof record.question === "string" &&
-    typeof record.candidateAnswer === "string" &&
-    typeof record.interviewerReaction === "string"
+    typeof record.candidateAnswer === "string"
   );
 }
 

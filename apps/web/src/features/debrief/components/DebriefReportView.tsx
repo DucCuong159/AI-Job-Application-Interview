@@ -449,12 +449,6 @@ export function DebriefReportView({ initialDebrief }: DebriefReportViewProps) {
                       <p className="whitespace-pre-wrap leading-relaxed text-slate-800">
                         {item.candidateAnswer}
                       </p>
-                      {item.interviewerReaction ? (
-                        <p className="mt-2 border-t border-slate-200 pt-2 text-xs text-slate-600">
-                          <span className="font-semibold">Interviewer reaction:</span>{" "}
-                          {item.interviewerReaction}
-                        </p>
-                      ) : null}
                     </div>
 
                     {item.critique ? (
