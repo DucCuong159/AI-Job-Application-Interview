@@ -167,4 +167,45 @@ describe("createDebriefVoiceController target switching", () => {
     expect(controller.getActiveTarget()).toEqual(TARGET_B);
     expect(fake.mock.toggle).toHaveBeenLastCalledWith("Draft answer");
   });
+
+  it("locks voice target while microphone permission prompt is pending and unlocks on error", () => {
+    const fake = createFakeVoiceController();
+    const onStartingChange = vi.fn();
+
+    const controller = createDebriefVoiceController({
+      language: "VI",
+      onActiveTargetChange: vi.fn(),
+      onStartingChange,
+      onStateChange: vi.fn(),
+      onTranscript: vi.fn(),
+      createController: fake.factory,
+    });
+
+    // Click Target A -> getUserMedia() prompt still pending, controller status is still "idle".
+    controller.toggleForTarget(TARGET_A, "");
+    expect(controller.isStarting()).toBe(true);
+    expect(onStartingChange).toHaveBeenLastCalledWith(true);
+
+    // Duplicate click on Target A and switch click to Target B must both be ignored.
+    controller.toggleForTarget(TARGET_A, "");
+    controller.toggleForTarget(TARGET_B, "Other text");
+    expect(fake.mock.toggle).toHaveBeenCalledTimes(1);
+    expect(controller.getActiveTarget()).toEqual(TARGET_A);
+
+    // Permission denied settles controller back to idle with error -> lock releases cleanly.
+    fake.emitState({
+      status: "idle",
+      isListening: false,
+      isTranscribing: false,
+      elapsedMs: 0,
+      canRetry: false,
+      error: "Microphone permission denied.",
+    });
+    expect(controller.isStarting()).toBe(false);
+    expect(onStartingChange).toHaveBeenLastCalledWith(false);
+
+    controller.toggleForTarget(TARGET_B, "Other text");
+    expect(fake.mock.toggle).toHaveBeenCalledTimes(2);
+    expect(controller.getActiveTarget()).toEqual(TARGET_B);
+  });
 });

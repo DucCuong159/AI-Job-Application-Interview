@@ -75,6 +75,7 @@ export async function uploadDebriefAudioForTranscription(
 export interface CreateDebriefVoiceControllerOptions {
   language: InterviewLanguage;
   onActiveTargetChange: (target: DebriefVoiceTarget | null) => void;
+  onStartingChange?: (starting: boolean) => void;
   onStateChange: (snapshot: VoiceInputSnapshot) => void;
   onAnalyserChange?: (analyser: AudioAnalyserLike | null) => void;
   onTranscript: (target: DebriefVoiceTarget, nextText: string) => void;
@@ -93,10 +94,17 @@ export function createDebriefVoiceController(
 ) {
   let activeTarget: DebriefVoiceTarget | null = null;
   let status: VoiceInputSnapshot["status"] = "idle";
+  let isStarting = false;
 
   const setActiveTarget = (next: DebriefVoiceTarget | null) => {
     activeTarget = next;
     options.onActiveTargetChange(next);
+  };
+
+  const setStarting = (next: boolean) => {
+    if (isStarting === next) return;
+    isStarting = next;
+    options.onStartingChange?.(next);
   };
 
   const controllerFactory = options.createController ?? createVoiceInputController;
@@ -107,6 +115,7 @@ export function createDebriefVoiceController(
       uploadDebriefAudioForTranscription(options.language, blob, signal),
     onStateChange: (next) => {
       status = next.status;
+      setStarting(false);
       options.onStateChange(next);
       if (next.status === "idle" && next.error === null) {
         setActiveTarget(null);
@@ -123,12 +132,20 @@ export function createDebriefVoiceController(
   });
 
   const toggleForTarget = (target: DebriefVoiceTarget, existingText: string) => {
+    // Block duplicate clicks and target switches while getUserMedia() permission prompt is pending.
+    if (isStarting) {
+      return;
+    }
+
     const isSameTarget =
       activeTarget !== null &&
       activeTarget.itemId === target.itemId &&
       activeTarget.field === target.field;
 
     if (isSameTarget) {
+      if (status === "idle" || status === "error") {
+        setStarting(true);
+      }
       controller.toggle(existingText);
       return;
     }
@@ -142,19 +159,23 @@ export function createDebriefVoiceController(
       controller.discardRetry();
     }
     setActiveTarget(target);
+    setStarting(true);
     controller.toggle(existingText);
   };
 
   return {
     getActiveTarget: () => activeTarget,
+    isStarting: () => isStarting,
     toggleForTarget,
     stop: () => controller.stop(),
     cancel: () => {
+      setStarting(false);
       controller.cancel();
       setActiveTarget(null);
     },
     retry: (existingText?: string) => controller.retry(existingText),
     discardRetry: () => {
+      setStarting(false);
       controller.discardRetry();
       setActiveTarget(null);
     },
@@ -162,6 +183,7 @@ export function createDebriefVoiceController(
       controller.dispose();
       activeTarget = null;
       status = "idle";
+      isStarting = false;
     },
   };
 }
@@ -189,6 +211,7 @@ export function useDebriefVoice(
   );
 
   const [activeTarget, setActiveTarget] = React.useState<DebriefVoiceTarget | null>(null);
+  const [isStarting, setIsStarting] = React.useState(false);
   const [snapshot, setSnapshot] = React.useState<VoiceInputSnapshot>({
     status: "idle",
     isListening: false,
@@ -212,6 +235,7 @@ export function useDebriefVoice(
     const controller = createDebriefVoiceController({
       language,
       onActiveTargetChange: setActiveTarget,
+      onStartingChange: setIsStarting,
       onStateChange: setSnapshot,
       onAnalyserChange: setAnalyserNode,
       onTranscript: (target, nextText) => onTranscriptRef.current(target, nextText),
@@ -249,6 +273,7 @@ export function useDebriefVoice(
   return {
     isSupported,
     activeTarget,
+    isStarting,
     status: snapshot.status,
     isListening: snapshot.isListening,
     isTranscribing: snapshot.isTranscribing,

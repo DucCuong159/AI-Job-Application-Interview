@@ -225,7 +225,7 @@ function DebriefFormInner({
     voice.activeTarget?.field === field;
 
   const isVoiceBusyElsewhere = (itemId: string, field: DebriefVoiceField) =>
-    (voice.isListening || voice.isTranscribing) &&
+    (voice.isStarting || voice.isListening || voice.isTranscribing) &&
     !(
       voice.activeTarget?.itemId === itemId &&
       voice.activeTarget?.field === field
