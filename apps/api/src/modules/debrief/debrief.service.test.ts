@@ -198,4 +198,106 @@ describe("DebriefService", () => {
       vi.useRealTimers();
     }
   });
+
+  it("queries explicit applicationIds with userId scoping (supporting >50 owned apps) and returns empty when foreign", async () => {
+    const findMany = vi
+      .fn()
+      .mockResolvedValueOnce([
+        {
+          id: "app_owned",
+          companyName: "Own Co",
+          jobTitle: "FE",
+          industry: "SOFTWARE_ENGINEERING",
+          language: "VI",
+          scanResult: { matchScore: 80 },
+          _count: { debriefs: 1, interviewSessions: 1 },
+        },
+      ])
+      .mockResolvedValueOnce([]);
+    const prisma = { jobApplication: { findMany } } as unknown as PrismaService;
+    const queue = { add: vi.fn(), getJob: vi.fn() } as unknown as Queue<DebriefJobData>;
+    const redisService = { getClient: vi.fn() } as unknown as RedisService;
+    const speechService: SpeechServicePort = { transcribeAudio: vi.fn() };
+
+    const service = new DebriefService(prisma, queue, redisService, speechService);
+    const vault = await service.getVault("user_1", {
+      applicationIds: ["app_older_or_foreign"],
+      scope: "all",
+    });
+
+    expect(findMany).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        relationLoadStrategy: "join",
+        where: { userId: "user_1", id: { in: ["app_older_or_foreign"] } },
+        select: expect.objectContaining({
+          debriefs: expect.objectContaining({
+            select: expect.objectContaining({
+              items: expect.objectContaining({
+                where: { score: { not: null } },
+              }),
+            }),
+          }),
+        }),
+      }),
+    );
+    expect(vault.selectedApplicationIds).toEqual([]);
+    expect(vault.items).toEqual([]);
+    expect(vault.availableApplications).toHaveLength(1);
+    expect(vault.availableApplications[0]?.mockCount).toBe(1);
+  });
+
+  it("defaults to owned applications and passes weak score filter to Prisma in getVault", async () => {
+    const findMany = vi
+      .fn()
+      .mockResolvedValueOnce([
+        {
+          id: "app_1",
+          companyName: "Own Co",
+          jobTitle: "FE",
+          industry: "SOFTWARE_ENGINEERING",
+          language: "VI",
+          scanResult: { matchScore: 75 },
+          _count: { debriefs: 1, interviewSessions: 0 },
+        },
+      ])
+      .mockResolvedValueOnce([
+        {
+          id: "app_1",
+          companyName: "Own Co",
+          jobTitle: "FE",
+          language: "VI",
+          cvTextSnapshot: "",
+          scannedCvText: "",
+          scanResult: null,
+          debriefs: [],
+          interviewSessions: [],
+        },
+      ]);
+    const prisma = { jobApplication: { findMany } } as unknown as PrismaService;
+    const queue = { add: vi.fn(), getJob: vi.fn() } as unknown as Queue<DebriefJobData>;
+    const redisService = { getClient: vi.fn() } as unknown as RedisService;
+    const speechService: SpeechServicePort = { transcribeAudio: vi.fn() };
+
+    const service = new DebriefService(prisma, queue, redisService, speechService);
+    const vault = await service.getVault("user_1", { scope: "weak" });
+
+    expect(vault.selectedApplicationIds).toEqual(["app_1"]);
+    expect(findMany).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        relationLoadStrategy: "join",
+        where: { userId: "user_1", id: { in: ["app_1"] } },
+        select: expect.objectContaining({
+          debriefs: expect.objectContaining({
+            select: expect.objectContaining({
+              items: expect.objectContaining({
+                where: { score: { lt: 70 } },
+              }),
+            }),
+          }),
+        }),
+      }),
+    );
+  });
 });

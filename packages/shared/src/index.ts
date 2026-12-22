@@ -111,3 +111,5 @@ export {
 export * from "./constants/interview";
 export * from "./schemas/interview.schema";
 export * from "./schemas/debrief.schema";
+export * from "./schemas/vault.schema";
+export * from "./schemas/guide.schema";
