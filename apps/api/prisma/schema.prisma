@@ -42,6 +42,7 @@ model User {
   refreshTokens     RefreshToken[]
   jobApplications   JobApplication[]
   interviewSessions InterviewSession[]
+  debriefs          InterviewDebrief[]
 
   @@map("users")
 }
@@ -77,6 +78,7 @@ model JobApplication {
   updatedAt         DateTime           @updatedAt
   scanResult        ScanResult?
   interviewSessions InterviewSession[]
+  debriefs          InterviewDebrief[]
 
   @@index([userId, status])
   @@map("job_applications")
@@ -207,4 +209,64 @@ model InterviewScorecard {
 
   @@index([status])
   @@map("interview_scorecards")
+}
+
+enum AssessedLevel {
+  JUNIOR
+  MID
+  SENIOR
+  LEAD
+}
+
+enum DebriefStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+model InterviewDebrief {
+  id               String             @id @default(cuid())
+  userId           String
+  user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobApplicationId String
+  jobApplication   JobApplication     @relation(fields: [jobApplicationId], references: [id], onDelete: Cascade)
+  roundType        InterviewRoundType
+  language         JobLanguage        @default(EN)
+  interviewDate    DateTime?
+  status           DebriefStatus      @default(PENDING)
+  overallScore     Int?
+  assessedLevel    AssessedLevel?
+  summary          String?            @db.Text
+  errorMessage     String?            @db.Text
+  provider         String             @default("mock")
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  items            DebriefItem[]
+
+  @@index([userId, jobApplicationId])
+  @@index([jobApplicationId, status])
+  @@map("interview_debriefs")
+}
+
+model DebriefItem {
+  id                  String           @id @default(cuid())
+  debriefId           String
+  debrief             InterviewDebrief @relation(fields: [debriefId], references: [id], onDelete: Cascade)
+  orderIndex          Int
+  question            String           @db.Text
+  candidateAnswer     String           @db.Text
+  interviewerReaction String?          @db.Text
+  score               Int?
+  assessedLevel       AssessedLevel?
+  critique            String?          @db.Text
+  redFlagsJson        Json?
+  missingPointsJson   Json?
+  goldenAnswer        String?          @db.Text
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+
+  @@unique([debriefId, orderIndex])
+  @@index([debriefId, score])
+  @@map("debrief_items")
 }

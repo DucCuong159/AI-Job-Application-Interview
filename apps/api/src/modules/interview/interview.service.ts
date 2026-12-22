@@ -13,6 +13,7 @@ import {
   type TranscribeInterviewResponse
 } from "@career-os/shared";
 import type { RedisService } from "../redis/redis.service";
+import type { SpeechServicePort } from "../speech/speech.service";
 import type { InterviewAiProvider, InterviewModelStatus } from "./interview-ai.provider";
 import {
   getInterviewScoreChannel,
@@ -103,8 +104,9 @@ export function createInterviewService(deps: {
   aiProvider: InterviewAiProvider;
   scoringQueue: Queue<InterviewScoringJobData>;
   redisService: RedisService;
+  speechService?: SpeechServicePort;
 }): InterviewService {
-  const { db, aiProvider, scoringQueue, redisService } = deps;
+  const { db, aiProvider, scoringQueue, redisService, speechService } = deps;
 
   return {
     getModelStatuses() {
@@ -457,6 +459,18 @@ export function createInterviewService(deps: {
           `Cannot transcribe audio while session is ${session.status}`,
           400
         );
+      }
+
+      if (speechService) {
+        return speechService.transcribeAudio({
+          buffer,
+          mimeType,
+          language: session.language,
+          jobTitle: session.jobTitle,
+          companyName: session.companyName,
+          jdText: session.jdText,
+          signal
+        });
       }
 
       const rawTranscript = await aiProvider.transcribeAudio(
