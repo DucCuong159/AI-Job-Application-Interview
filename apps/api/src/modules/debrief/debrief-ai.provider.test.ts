@@ -113,7 +113,19 @@ describe("debrief-ai.provider", () => {
     const firstParams = createMock.mock.calls[0]?.[0] as {
       response_format: { schema: Record<string, unknown> };
     };
+    const schemaJson = JSON.stringify(firstParams.response_format.schema);
     expect(firstParams.response_format.schema.$schema).toBeUndefined();
+    for (const key of [
+      '"minLength":',
+      '"maxLength":',
+      '"minimum":',
+      '"maximum":',
+      '"minItems":',
+      '"maxItems":',
+      '"additionalProperties":',
+    ]) {
+      expect(schemaJson).not.toContain(key);
+    }
   });
 
   it("stops fallback immediately when totalBudgetMs deadline expires", async () => {

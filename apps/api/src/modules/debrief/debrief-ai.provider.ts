@@ -53,9 +53,39 @@ function buildModelChain(primaryModel: string): string[] {
   return Array.from(unique);
 }
 
+const GEMINI_EXCLUDED_SCHEMA_KEYS = new Set([
+  "$schema",
+  "minLength",
+  "maxLength",
+  "minimum",
+  "maximum",
+  "minItems",
+  "maxItems",
+  "additionalProperties",
+]);
+
+function stripSchemaBoundsForGemini(node: unknown): unknown {
+  if (Array.isArray(node)) {
+    return node.map(stripSchemaBoundsForGemini);
+  }
+  if (!node || typeof node !== "object") {
+    return node;
+  }
+  const cleaned: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(node as Record<string, unknown>)) {
+    if (GEMINI_EXCLUDED_SCHEMA_KEYS.has(key)) {
+      continue;
+    }
+    cleaned[key] = stripSchemaBoundsForGemini(value);
+  }
+  return cleaned;
+}
+
 function toInteractionsJsonResponseFormat(zodSchema: z.ZodType) {
-  const schema = { ...(z.toJSONSchema(zodSchema) as Record<string, unknown>) };
-  delete schema.$schema;
+  const schema = stripSchemaBoundsForGemini(z.toJSONSchema(zodSchema)) as Record<
+    string,
+    unknown
+  >;
   return {
     type: "text" as const,
     mime_type: "application/json" as const,
