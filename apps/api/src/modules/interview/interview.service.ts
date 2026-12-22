@@ -733,7 +733,7 @@ export function createInterviewService(deps: {
           if (!settled) {
             void reconcileStoredScorecard(true);
           }
-        }, 5_000);
+        }, 15_000);
 
         void subscriber
           .subscribe(channel)

@@ -184,6 +184,9 @@ export function isFallbackEligibleError(error: unknown): boolean {
   if (name === "AbortError") {
     return false;
   }
+  if (error instanceof SyntaxError) {
+    return true;
+  }
   if (isTimeoutLikeError(error)) {
     return true;
   }
@@ -194,6 +197,9 @@ export function isFallbackEligibleError(error: unknown): boolean {
   const message =
     error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
   return (
+    message.includes("incomplete") ||
+    message.includes("max_tokens") ||
+    message.includes("safety") ||
     message.includes("rate limit") ||
     message.includes("quota") ||
     message.includes("rpd") ||
@@ -208,6 +214,27 @@ export function isFallbackEligibleError(error: unknown): boolean {
     message.includes("429") ||
     message.includes("503")
   );
+}
+
+function assertCompleteInteraction(interaction: {
+  status?: unknown;
+  finish_reason?: unknown;
+  finishReason?: unknown;
+}): void {
+  if (interaction.status === "incomplete") {
+    throw new Error("Gemini interview response was incomplete");
+  }
+  const finishReason = String(
+    interaction.finish_reason ?? interaction.finishReason ?? ""
+  ).toUpperCase();
+  if (
+    finishReason === "MAX_TOKENS" ||
+    finishReason === "SAFETY" ||
+    finishReason === "RECITATION" ||
+    finishReason === "CONTENT_FILTER"
+  ) {
+    throw new Error(`Gemini interview response terminated abnormally (${finishReason})`);
+  }
 }
 
 function extractTextFromSteps(steps: unknown): string {
@@ -900,6 +927,7 @@ export function createGeminiInterviewAiProvider(
       const { systemInstruction, input } = buildScorecardPromptInput(context);
       const responseFormat = toInteractionsJsonResponseFormat(interviewScorecardSchema);
       const scorecardBudgetMs = Math.max(env.AI_REQUEST_TIMEOUT_MS, 120_000);
+      const maxOutputTokens = Math.min(8192, Math.max(4096, context.transcript.length * 350));
 
       return runWithModelFallback(scorecardBudgetMs, signal, async (model, timeoutMs, activeClient) => {
         const interaction = await activeClient.interactions.create(
@@ -911,7 +939,7 @@ export function createGeminiInterviewAiProvider(
             response_format: responseFormat,
             generation_config: {
               temperature: 0.2,
-              max_output_tokens: 2400,
+              max_output_tokens: maxOutputTokens,
               ...(model.includes("flash-lite") ? {} : { thinking_level: "low" })
             }
           },
@@ -922,6 +950,7 @@ export function createGeminiInterviewAiProvider(
           }
         );
 
+        assertCompleteInteraction(interaction);
         const raw = stripJsonCodeFences(extractInteractionResponseText(interaction));
         const parsed = JSON.parse(raw) as unknown;
         return interviewScorecardSchema.parse(parsed);
