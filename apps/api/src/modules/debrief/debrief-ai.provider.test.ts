@@ -10,7 +10,6 @@ function makeItems(count: number) {
       idx % 2 === 0
         ? "Short answer."
         : "I owned the 7,000-node tree refactor using flat maps, cutting validation latency from 10s to under 1s for 17 engineers.",
-    interviewerReaction: null,
   }));
 }
 
@@ -163,5 +162,55 @@ describe("debrief-ai.provider", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("caps per-attempt timeout so a stalled primary model leaves budget for fallback models", async () => {
+    const createMock = vi
+      .fn()
+      .mockRejectedValueOnce(new DOMException("The operation was aborted due to timeout", "TimeoutError"))
+      .mockResolvedValueOnce({
+        status: "completed",
+        output_text: JSON.stringify({
+          assessedLevel: "MID",
+          summary: "Recovered on fallback",
+          items: [
+            {
+              orderIndex: 0,
+              score: 75,
+              assessedLevel: "MID",
+              critique: "Solid.",
+              redFlags: [],
+              missingPoints: [],
+              goldenAnswer: "I fixed the issue cleanly.",
+            },
+          ],
+        }),
+      });
+
+    const provider = createDebriefAiProvider(
+      {
+        AI_PROVIDER_MODE: "gemini",
+        GEMINI_API_KEY: "test-key",
+        GEMINI_MODEL: "gemini-helium",
+        AI_REQUEST_TIMEOUT_MS: 60_000,
+      },
+      { interactions: { create: createMock } } as unknown as GoogleGenAI,
+    );
+
+    const output = await provider.evaluate({
+      companyName: "Acme",
+      jobTitle: "Engineer",
+      industry: "SOFTWARE_ENGINEERING",
+      roundType: "SPECIALIST_TECHNICAL",
+      language: "VI",
+      cvText: "CV",
+      jdText: "JD",
+      items: makeItems(1),
+    });
+
+    expect(createMock).toHaveBeenCalledTimes(2);
+    const firstOpts = createMock.mock.calls[0]?.[1] as { timeout_ms: number };
+    expect(firstOpts.timeout_ms).toBeLessThanOrEqual(25_000);
+    expect(output.summary).toBe("Recovered on fallback");
   });
 });

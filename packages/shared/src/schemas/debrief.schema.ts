@@ -69,12 +69,6 @@ export const debriefDateSchema = z
 export const createDebriefItemSchema = z.object({
   question: sanitizedText(1, 3000, "Question"),
   candidateAnswer: sanitizedText(1, 8000, "Candidate answer"),
-  interviewerReaction: z
-    .string()
-    .transform((value) => value.replaceAll("\u0000", "").trim())
-    .pipe(z.string().max(1500, "Interviewer reaction must not exceed 1500 characters"))
-    .transform((value) => (value.length > 0 ? value : undefined))
-    .optional(),
 });
 
 export type CreateDebriefItemInput = z.infer<typeof createDebriefItemSchema>;
@@ -123,7 +117,6 @@ export interface DebriefItemDto {
   orderIndex: number;
   question: string;
   candidateAnswer: string;
-  interviewerReaction: string | null;
   score: number | null;
   assessedLevel: AssessedLevel | null;
   critique: string | null;

@@ -16,6 +16,7 @@ import {
 
 export const DEBRIEF_AI_PROVIDER_TOKEN = Symbol("DEBRIEF_AI_PROVIDER_TOKEN");
 export const DEBRIEF_AI_BATCH_SIZE = 10;
+const DEBRIEF_PER_ATTEMPT_TIMEOUT_MS = 25_000;
 
 const LEVEL_RANK: Record<AssessedLevel, number> = {
   JUNIOR: 1,
@@ -335,6 +336,11 @@ export function createGeminiDebriefAiProvider(
           : new DOMException("Debrief AI evaluation timed out", "TimeoutError");
       }
 
+      const hasMore = index < attempts.length - 1;
+      const attemptTimeoutMs = hasMore
+        ? Math.min(remainingMs, DEBRIEF_PER_ATTEMPT_TIMEOUT_MS)
+        : remainingMs;
+
       try {
         const interaction = (await attempt.activeClient.interactions.create(
           {
@@ -350,7 +356,7 @@ export function createGeminiDebriefAiProvider(
           },
           {
             signal,
-            timeout_ms: remainingMs,
+            timeout_ms: attemptTimeoutMs,
             retries: { strategy: "none" },
           },
         )) as {
@@ -368,7 +374,6 @@ export function createGeminiDebriefAiProvider(
         return debriefAiOutputSchema.parse(parsed);
       } catch (error) {
         lastError = error;
-        const hasMore = index < attempts.length - 1;
         if (!hasMore || signal?.aborted || !isFallbackEligibleError(error)) {
           throw error;
         }

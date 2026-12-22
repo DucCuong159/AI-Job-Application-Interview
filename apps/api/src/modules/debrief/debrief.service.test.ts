@@ -34,7 +34,6 @@ function makeDbRow(status: "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED" = "
         orderIndex: 0,
         question: "Q1",
         candidateAnswer: "A1",
-        interviewerReaction: null,
         score: status === "COMPLETED" ? 60 : null,
         assessedLevel: status === "COMPLETED" ? ("MID" as const) : null,
         critique: null,

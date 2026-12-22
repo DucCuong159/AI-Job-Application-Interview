@@ -108,7 +108,6 @@ export class DebriefProcessor extends WorkerHost {
           orderIndex: item.orderIndex,
           question: item.question,
           candidateAnswer: item.candidateAnswer,
-          interviewerReaction: item.interviewerReaction,
         })),
       });
 

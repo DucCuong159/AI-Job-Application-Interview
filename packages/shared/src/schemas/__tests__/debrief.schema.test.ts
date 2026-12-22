@@ -33,7 +33,6 @@ describe("Module 3 debrief schemas", () => {
         {
           question: "  How did you optimize \u0000the tree?  ",
           candidateAnswer: "I used indexed flat maps\u0000 and memoization.",
-          interviewerReaction: "  Nodded positively\u0000 ",
         },
       ],
     });
@@ -43,7 +42,6 @@ describe("Module 3 debrief schemas", () => {
     expect(parsed.items[0]).toEqual({
       question: "How did you optimize the tree?",
       candidateAnswer: "I used indexed flat maps and memoization.",
-      interviewerReaction: "Nodded positively",
     });
   });
 

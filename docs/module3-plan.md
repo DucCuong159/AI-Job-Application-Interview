@@ -32,7 +32,7 @@
     - `DEBRIEF_GOLDEN_ANSWER_TARGET_WORDS = 180`, `DEBRIEF_GOLDEN_ANSWER_MAX_WORDS = 220`
   - Helper `sanitizedText(min, max)` tự động loại bỏ NUL byte (`\u0000`) và `.trim()`.
   - Helper `countWords(text)` hỗ trợ đếm từ cho cả tiếng Anh và tiếng Việt.
-  - `createDebriefSchema`: `jobApplicationId`, `roundType` (tái sử dụng `interviewRoundTypeSchema`), `language?` (`EN | VI`), `interviewDate?`, `items` (`1..20` cặp `{ question, candidateAnswer, interviewerReaction? }`).
+  - `createDebriefSchema`: `jobApplicationId`, `roundType` (tái sử dụng `interviewRoundTypeSchema`), `language?` (`EN | VI`), `interviewDate?`, `items` (`1..20` cặp `{ question, candidateAnswer }`).
   - `debriefItemAiOutputSchema` & `debriefAiOutputSchema`: `assessedLevel`, `summary`, và mảng `items[]` gồm `orderIndex`, `score` (`0..100`), `assessedLevel`, `critique`, `redFlags[]`, `missingPoints[]`, `goldenAnswer` (`countWords <= 220`).
   - DTOs & SSE event types: `DebriefSummaryDto`, `DebriefDetailDto`, `DebriefStreamEvent` (`status` | `completed` | `failed` | `heartbeat`).
 - [x] Viết unit test `packages/shared/src/schemas/__tests__/debrief.schema.test.ts`.
@@ -44,7 +44,7 @@
   - Cột: `id`, `userId`, `jobApplicationId`, `roundType`, `language`, `interviewDate`, `status`, `overallScore`, `assessedLevel`, `summary`, `errorMessage`, `provider`, `createdAt`, `updatedAt`.
   - Index: `@@index([userId, jobApplicationId])`, `@@index([jobApplicationId, status])`.
 - [x] Thêm model **`DebriefItem`** (`@@map("debrief_items")`):
-  - Cột: `id`, `debriefId`, `orderIndex`, `question`, `candidateAnswer`, `interviewerReaction`, `score`, `assessedLevel`, `critique`, `redFlagsJson`, `missingPointsJson`, `goldenAnswer`, `createdAt`, `updatedAt`.
+  - Cột: `id`, `debriefId`, `orderIndex`, `question`, `candidateAnswer`, `score`, `assessedLevel`, `critique`, `redFlagsJson`, `missingPointsJson`, `goldenAnswer`, `createdAt`, `updatedAt`.
   - Ràng buộc & Index: `@@unique([debriefId, orderIndex])`.
 - [x] Chạy `pnpm db:validate` và tạo migration `add_post_interview_debrief`.
 
@@ -56,7 +56,7 @@
 
 ### 2.4. `DebriefModule` (`apps/api/src/modules/debrief/` — 6 file gọn)
 - [x] **`debrief-prompts.ts`**:
-  - Hàm `escapeXml` escape đầy đủ `&`, `<`, `>`, `"`, `'` cho mọi dữ liệu người dùng (`companyName`, `jobTitle`, `cvText`, `jdText`, `question`, `candidateAnswer`, `interviewerReaction`) — không nội suy thô vào `systemInstruction`.
+  - Hàm `escapeXml` escape đầy đủ `&`, `<`, `>`, `"`, `'` cho mọi dữ liệu người dùng (`companyName`, `jobTitle`, `cvText`, `jdText`, `question`, `candidateAnswer`) — không nội suy thô vào `systemInstruction`.
   - Khóa ngôn ngữ theo `EN`/`VI`, giữ nguyên `orderIndex`, chấm `score` rõ ràng (`< 70` cần cải thiện), và ép `goldenAnswer <= 180` từ bám sát số liệu thật trong CV.
 - [x] **`debrief-ai.provider.ts`**:
   - Hỗ trợ `AI_PROVIDER_MODE=gemini` (`@google/genai` Interactions JSON Schema đã strip `$schema`) và `AI_PROVIDER_MODE=mock`.
@@ -107,7 +107,7 @@
 - [x] **`DebriefForm.tsx`** tại `/scanner/[id]/debrief/new`:
   - Server component kiểm tra hồ sơ `[id]` thuộc về user (nếu API trả `404` -> `notFound()`, giống `/scanner/[id]/page.tsx`).
   - Chọn `roundType`, `language` (mặc định theo hồ sơ), `interviewDate?`.
-  - Form động `1..20` cặp Q&A (`question`, `candidateAnswer`, `interviewerReaction?`), cho phép thêm/xóa/sắp xếp.
+  - Form động `1..20` cặp Q&A (`question`, `candidateAnswer`), cho phép thêm/xóa/sắp xếp.
   - **Auto-draft `localStorage`** theo key `career-os:debrief-draft:<jobApplicationId>`, tự xóa khi Submit thành công.
   - **`use-debrief-voice.ts`**: tái sử dụng `MediaRecorder` + `VoiceWaveformBar`, gửi audio lên `POST /api/debriefs/transcribe` qua `apiFetch` (tự động refresh token khi `401`).
   - Khóa nút khi đang gửi (`isSubmitting`), nhận `202` và chuyển thẳng sang `/debrief/[id]`.

@@ -256,7 +256,6 @@ model DebriefItem {
   orderIndex          Int
   question            String           @db.Text
   candidateAnswer     String           @db.Text
-  interviewerReaction String?          @db.Text
   score               Int?
   assessedLevel       AssessedLevel?
   critique            String?          @db.Text
