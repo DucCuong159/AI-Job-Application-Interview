@@ -9,6 +9,7 @@ import {
   createAtsAnalyzer,
   evaluateRecruiterTips,
   evaluateSearchability,
+  type DebriefSummaryDto,
   type GeneratedCoverLettersMap,
   type GeneratedEmailsMap,
   type InterviewLanguage,
@@ -18,6 +19,7 @@ import {
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DebriefHistoryCard } from "@/features/debrief";
 import { InterviewPipelineBar } from "@/features/interview";
 import { apiFetch } from "@/lib/api-client";
 import { CoverLetterPanel } from "./CoverLetterPanel";
@@ -51,6 +53,7 @@ export interface PowerEditWorkspaceProps {
   generatedCoverLetters?: GeneratedCoverLettersMap | null;
   language?: InterviewLanguage;
   interviewSessions?: readonly InterviewSessionSummaryDto[];
+  debriefs?: readonly DebriefSummaryDto[];
 }
 
 const AUTO_SAVE_DEBOUNCE_MS = 1500;
@@ -72,7 +75,8 @@ export function PowerEditWorkspace({
   generatedEmails = null,
   generatedCoverLetters = null,
   language = "EN",
-  interviewSessions = []
+  interviewSessions = [],
+  debriefs = []
 }: PowerEditWorkspaceProps) {
   const router = useRouter();
   const [cvText, setCvText] = React.useState(initialCvText);
@@ -439,6 +443,11 @@ export function PowerEditWorkspace({
             jobTitle={jobTitle}
             defaultLanguage={language}
             sessions={interviewSessions}
+          />
+
+          <DebriefHistoryCard
+            jobApplicationId={applicationId}
+            debriefs={debriefs}
           />
 
           {summary ? (

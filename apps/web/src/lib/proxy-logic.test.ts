@@ -141,4 +141,27 @@ describe("evaluateProxyRequest", () => {
       location: "/api/auth/refresh?next=%2Finterview%2Fsess_1%3Ftab%3Droom"
     });
   });
+
+  it("protects /debrief SSR and /api/debriefs API paths", () => {
+    expect(
+      evaluateProxyRequest({
+        pathname: "/debrief/deb_1",
+        search: "",
+        hasAccessTokenValid: false,
+        hasRefreshCookie: true
+      })
+    ).toEqual({
+      action: "redirect",
+      location: "/api/auth/refresh?next=%2Fdebrief%2Fdeb_1"
+    });
+
+    expect(
+      evaluateProxyRequest({
+        pathname: "/api/debriefs/deb_1/stream",
+        search: "",
+        hasAccessTokenValid: false,
+        hasRefreshCookie: true
+      })
+    ).toEqual({ action: "json_401" });
+  });
 });

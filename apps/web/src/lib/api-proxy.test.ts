@@ -197,4 +197,34 @@ describe("forwardToApi BFF proxy", () => {
       "203.0.113.5",
     );
   });
+
+  it("allows /api/debriefs requests including SSE stream", async () => {
+    const stream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(
+          new TextEncoder().encode("event: status\ndata: {\"status\":\"PROCESSING\"}\n\n"),
+        );
+        controller.close();
+      },
+    });
+    const fetchFn = vi.fn<typeof fetch>(async () => {
+      return new Response(stream, {
+        status: 200,
+        headers: { "content-type": "text/event-stream" },
+      });
+    });
+
+    const req = new NextRequest("http://localhost:3000/api/debriefs/deb_1/stream", {
+      method: "GET",
+    });
+    const res = await forwardToApi(req, {
+      baseUrl: "http://localhost:4000",
+      fetchFn,
+    });
+
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    expect(res.headers.get("cache-control")).toBe("no-cache, no-transform");
+    expect(res.headers.get("x-accel-buffering")).toBe("no");
+    expect(await res.text()).toContain("event: status");
+  });
 });
