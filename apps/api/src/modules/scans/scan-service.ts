@@ -19,7 +19,8 @@ import type { GenerateEmailParams } from "./email-generator";
 import type { ScanAnalyzer } from "./scanner-analyzer";
 import { ScannerServiceError, type ScannerDb } from "./scanner-db";
 
-const AI_SCAN_TIMEOUT_MS = 30_000;
+const DEFAULT_AI_SCAN_TIMEOUT_MS = 60_000;
+const OUTER_SIGNAL_BUFFER_MS = 5_000;
 
 export interface CreateScanServiceInput {
   cvText: string;
@@ -41,6 +42,7 @@ export interface ScanServiceDeps {
   db: ScannerDb;
   analyzer: ScanAnalyzer;
   providerName?: string;
+  aiTimeoutMs?: number;
   convertCvToMarkdown?: (rawCvText: string, signal?: AbortSignal) => Promise<string>;
   generateOutreachEmail?: (
     params: GenerateEmailParams,
@@ -103,6 +105,7 @@ export interface ScanService {
 
 export function createScanService(deps: ScanServiceDeps): ScanService {
   const providerName = deps.providerName ?? "mock";
+  const outerTimeoutMs = (deps.aiTimeoutMs ?? DEFAULT_AI_SCAN_TIMEOUT_MS) + OUTER_SIGNAL_BUFFER_MS;
 
   async function requireScannedApplication(userId: string, applicationId: string) {
     const existing = await deps.db.findApplicationByIdForUser(applicationId, userId);
@@ -123,7 +126,7 @@ export function createScanService(deps: ScanServiceDeps): ScanService {
     ): Promise<JobApplicationWithScan> {
       const cleanCv = input.cvText.trim();
       const deterministicMarkdown = convertCvToMarkdownDeterministic(cleanCv);
-      const scanSignal = AbortSignal.timeout(AI_SCAN_TIMEOUT_MS);
+      const scanSignal = AbortSignal.timeout(outerTimeoutMs);
 
       const markdownPromise = deps.convertCvToMarkdown
         ? deps.convertCvToMarkdown(cleanCv, scanSignal).catch(() => deterministicMarkdown)
@@ -258,7 +261,7 @@ export function createScanService(deps: ScanServiceDeps): ScanService {
       const aiOutput = await deps.analyzer.analyze({
         cvText: input.cvText,
         jdText: existing.jdText,
-        signal: AbortSignal.timeout(AI_SCAN_TIMEOUT_MS)
+        signal: AbortSignal.timeout(outerTimeoutMs)
       });
 
       const atsAnalysis = createAtsAnalyzer(aiOutput.jdKeywords, existing.jdText)(input.cvText);
@@ -307,7 +310,7 @@ export function createScanService(deps: ScanServiceDeps): ScanService {
           jobTitle: existing.jobTitle,
           language: targetLanguage
         },
-        AbortSignal.timeout(AI_SCAN_TIMEOUT_MS)
+        AbortSignal.timeout(outerTimeoutMs)
       );
 
       const key = targetLanguage === "VI" ? "application_vi" : "application_en";
@@ -353,7 +356,7 @@ export function createScanService(deps: ScanServiceDeps): ScanService {
           jobTitle: existing.jobTitle,
           language: targetLanguage
         },
-        AbortSignal.timeout(AI_SCAN_TIMEOUT_MS)
+        AbortSignal.timeout(outerTimeoutMs)
       );
 
       const key = targetLanguage === "VI" ? "cover_letter_vi" : "cover_letter_en";

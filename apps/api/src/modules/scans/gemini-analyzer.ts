@@ -25,6 +25,7 @@ const DEFAULT_FALLBACK_MODELS = [
 
 const MIN_FALLBACK_BUDGET_MS = 5_000;
 const FALLBACK_RESERVE_MS = 8_000;
+const MAX_PRIMARY_ATTEMPT_TIMEOUT_MS = 25_000;
 const MAX_JD_KEYWORDS = 40;
 const MAX_XYZ_SUGGESTIONS = 10;
 
@@ -192,7 +193,11 @@ function computeAttemptTimeoutMs(
 
   return Math.max(
     MIN_FALLBACK_BUDGET_MS,
-    Math.min(remainingMs - FALLBACK_RESERVE_MS, Math.floor(remainingMs * 0.65)),
+    Math.min(
+      MAX_PRIMARY_ATTEMPT_TIMEOUT_MS,
+      remainingMs - FALLBACK_RESERVE_MS,
+      Math.floor(remainingMs * 0.65),
+    ),
   );
 }
 
@@ -243,10 +248,16 @@ export function extractInteractionText(
   );
 }
 
+function stripJsonCodeFences(rawText: string): string {
+  const trimmed = rawText.trim();
+  const fenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(trimmed);
+  return fenced?.[1]?.trim() ?? trimmed;
+}
+
 function parseAndNormalizeOutput(rawText: string): AiScanOutput {
   let parsedJson: unknown;
   try {
-    parsedJson = JSON.parse(rawText);
+    parsedJson = JSON.parse(stripJsonCodeFences(rawText));
   } catch (cause) {
     throw new GeminiOutputValidationError(
       "Gemini interaction returned invalid JSON output",
@@ -345,7 +356,7 @@ export function createGeminiAnalyzer(
               store: false,
               generation_config: {
                 temperature: 0.2,
-                thinking_level: "low",
+                ...(modelId.includes("flash-lite") ? {} : { thinking_level: "low" }),
               },
               response_format: {
                 type: "text",
@@ -368,12 +379,15 @@ export function createGeminiAnalyzer(
           const statusCode = extractErrorStatusCode(error);
           const errorName =
             error instanceof Error ? error.name : "UnknownError";
+          const errorMessage =
+            error instanceof Error ? error.message : String(error);
 
           console.warn("[gemini-analyzer] Attempt failed", {
             model: modelId,
             attempt: i + 1,
             statusCode: statusCode ?? null,
             errorName,
+            errorMessage,
             latencyMs: Date.now() - attemptStartedAt,
           });
 

@@ -21,6 +21,7 @@ import { SCAN_SERVICE_TOKEN, ScansController } from "./scans.controller";
           db: createPrismaScannerDb(prisma),
           analyzer: createScanAnalyzer(env),
           providerName: env.AI_PROVIDER_MODE,
+          aiTimeoutMs: env.AI_REQUEST_TIMEOUT_MS,
           convertCvToMarkdown: (rawCvText, signal) =>
             convertCvToMarkdown(rawCvText, {
               mode: env.AI_PROVIDER_MODE,
