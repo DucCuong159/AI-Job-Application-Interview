@@ -18,7 +18,7 @@
   "dependencies": {
     "@career-os/shared": "workspace:*",
     "@google/genai": "^3.7.0",
-    "@nestjs/bullmq": "^11.0.4",
+    "@nestjs/bullmq": "^12.0.0",
     "@nestjs/common": "^11.1.0",
     "@nestjs/core": "^11.1.0",
     "@nestjs/platform-express": "^11.1.0",
