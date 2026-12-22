@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, ChevronUp, RefreshCw, X } from "lucide-react";
+import Link from "next/link";
+import { ChevronDown, ChevronUp, Layers, RefreshCw, X } from "lucide-react";
 import {
   CV_MIN_TEXT_CHARS,
   compareSkills,
@@ -378,16 +379,25 @@ export function PowerEditWorkspace({
           {jobTitle} — {companyName}
         </h1>
 
-        <Button
-          type="button"
-          size="sm"
-          onClick={handleRescan}
-          disabled={isRescanning}
-          className="h-8 px-3 text-xs"
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${isRescanning ? "animate-spin" : ""}`} />
-          {isRescanning ? "Re-scanning..." : "Re-scan"}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href={`/vault?applicationIds=${encodeURIComponent(applicationId)}`}
+            className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition hover:bg-slate-50 hover:text-slate-900"
+          >
+            <Layers className="h-3.5 w-3.5" />
+            Mở trong Vault
+          </Link>
+          <Button
+            type="button"
+            size="sm"
+            onClick={handleRescan}
+            disabled={isRescanning}
+            className="h-8 px-3 text-xs"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${isRescanning ? "animate-spin" : ""}`} />
+            {isRescanning ? "Re-scanning..." : "Re-scan"}
+          </Button>
+        </div>
       </div>
 
       {error ? <Alert variant="destructive">{error}</Alert> : null}

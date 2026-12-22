@@ -1,0 +1,122 @@
+import { describe, expect, it } from "vitest";
+import type { VaultApplicationOptionDto, VaultQuestionItemDto } from "@career-os/shared";
+import {
+  buildVaultHref,
+  filterVaultItems,
+  pickSameIndustry,
+  toggleSelection,
+} from "../vault-filters";
+
+const sampleItems: VaultQuestionItemDto[] = [
+  {
+    id: "d1",
+    jobApplicationId: "app_1",
+    companyName: "Viettel IDC",
+    jobTitle: "Frontend Engineer",
+    roundType: "HR_SCREENING",
+    source: "DEBRIEF",
+    question: "Q1",
+    candidateAnswer: "A1",
+    score: 45,
+    assessment: "CRITICAL",
+    critique: "C1",
+    redFlags: [],
+    missingPoints: [],
+    goldenAnswer: "G1",
+    createdAt: "2026-12-20T00:00:00.000Z",
+  },
+  {
+    id: "mc1",
+    jobApplicationId: "app_1",
+    companyName: "Viettel IDC",
+    jobTitle: "Frontend Engineer",
+    roundType: "SPECIALIST_TECHNICAL",
+    stageOrder: 2,
+    source: "MOCK_COACH",
+    question: "Q2",
+    candidateAnswer: "A2",
+    score: 60,
+    assessment: "WEAK",
+    critique: "C2",
+    redFlags: [],
+    missingPoints: [],
+    goldenAnswer: "G2",
+    createdAt: "2026-12-21T00:00:00.000Z",
+  },
+  {
+    id: "ms1",
+    jobApplicationId: "app_2",
+    companyName: "FinFlow",
+    jobTitle: "Frontend Engineer",
+    roundType: "CEO_EXECUTIVE",
+    source: "MOCK_SCORECARD",
+    question: "Q3",
+    candidateAnswer: "A3",
+    score: null,
+    assessment: "ADEQUATE",
+    critique: "C3",
+    redFlags: [],
+    missingPoints: [],
+    goldenAnswer: null,
+    createdAt: "2026-12-21T00:00:00.000Z",
+  },
+];
+
+const sampleApps: VaultApplicationOptionDto[] = [
+  {
+    id: "app_1",
+    companyName: "Viettel IDC",
+    jobTitle: "FE",
+    industry: "SOFTWARE_ENGINEERING",
+    language: "VI",
+    matchScore: 77,
+    debriefCount: 1,
+    mockCount: 2,
+  },
+  {
+    id: "app_2",
+    companyName: "FinFlow",
+    jobTitle: "Senior FE",
+    industry: "SOFTWARE_ENGINEERING",
+    language: "EN",
+    matchScore: 82,
+    debriefCount: 0,
+    mockCount: 1,
+  },
+  {
+    id: "app_3",
+    companyName: "GrowthLab",
+    jobTitle: "Marketing Lead",
+    industry: "MARKETING",
+    language: "EN",
+    matchScore: 75,
+    debriefCount: 0,
+    mockCount: 0,
+  },
+];
+
+describe("vault-filters", () => {
+  it("filters by source group (ALL, DEBRIEF, MOCK) and round", () => {
+    expect(filterVaultItems(sampleItems, { source: "ALL", round: "ALL" })).toHaveLength(3);
+    expect(filterVaultItems(sampleItems, { source: "DEBRIEF", round: "ALL" }).map((i) => i.id)).toEqual(["d1"]);
+    expect(filterVaultItems(sampleItems, { source: "MOCK", round: "ALL" }).map((i) => i.id)).toEqual(["mc1", "ms1"]);
+    expect(filterVaultItems(sampleItems, { source: "ALL", round: "SPECIALIST_TECHNICAL" }).map((i) => i.id)).toEqual(["mc1"]);
+  });
+
+  it("toggles selection immutably", () => {
+    expect(toggleSelection(["a", "b"], "b")).toEqual(["a"]);
+    expect(toggleSelection(["a"], "c")).toEqual(["a", "c"]);
+  });
+
+  it("picks applications sharing an industry", () => {
+    expect(pickSameIndustry(sampleApps, "SOFTWARE_ENGINEERING")).toEqual(["app_1", "app_2"]);
+    expect(pickSameIndustry(sampleApps, "MARKETING")).toEqual(["app_3"]);
+  });
+
+  it("builds deterministic /vault URLs", () => {
+    expect(buildVaultHref(["app_1", "app_2"], "weak")).toBe(
+      "/vault?applicationIds=app_1%2Capp_2&scope=weak",
+    );
+    expect(buildVaultHref([], "all")).toBe("/vault?scope=all");
+  });
+});
