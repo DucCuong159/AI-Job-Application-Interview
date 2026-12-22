@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import type { VoiceInputSnapshot } from "@/features/interview/hooks/use-voice-input";
+import {
+  createVoiceInputController,
+  type VoiceInputSnapshot,
+} from "@/features/interview/hooks/use-voice-input";
 import {
   createDebriefVoiceController,
   uploadDebriefAudioForTranscription,
@@ -207,5 +210,53 @@ describe("createDebriefVoiceController target switching", () => {
     controller.toggleForTarget(TARGET_B, "Other text");
     expect(fake.mock.toggle).toHaveBeenCalledTimes(2);
     expect(controller.getActiveTarget()).toEqual(TARGET_B);
+  });
+
+  it("invalidates pending getUserMedia startup when cancelled before permission resolves", async () => {
+    let resolveMedia!: (stream: MediaStream) => void;
+    const stopTrack = vi.fn();
+    const pendingStream = {
+      getTracks: () => [{ stop: stopTrack }],
+    } as unknown as MediaStream;
+
+    const getUserMedia = vi.fn(
+      () =>
+        new Promise<MediaStream>((resolve) => {
+          resolveMedia = resolve;
+        }),
+    );
+    const createMediaRecorder = vi.fn();
+    const onStateChange = vi.fn();
+
+    const controller = createDebriefVoiceController({
+      language: "VI",
+      onActiveTargetChange: vi.fn(),
+      onStateChange,
+      onTranscript: vi.fn(),
+      createController: (params) =>
+        createVoiceInputController({
+          ...params,
+          isSupported: () => true,
+          getUserMedia,
+          createMediaRecorder,
+          createAudioContext: () => null,
+        }),
+    });
+
+    controller.toggleForTarget(TARGET_A, "");
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
+
+    // User cancels (e.g., clears draft or deletes question) while permission prompt is still open.
+    controller.cancel();
+    expect(controller.isStarting()).toBe(false);
+    expect(controller.getActiveTarget()).toBeNull();
+
+    // Browser later grants permission -> stream tracks must be stopped immediately and recorder never starts.
+    resolveMedia(pendingStream);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(stopTrack).toHaveBeenCalledTimes(1);
+    expect(createMediaRecorder).not.toHaveBeenCalled();
   });
 });

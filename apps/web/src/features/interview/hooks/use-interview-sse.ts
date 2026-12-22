@@ -92,9 +92,10 @@ export async function subscribeInterviewScoreStream(params: {
   sessionId: string;
   signal: AbortSignal;
   fetcher?: typeof apiFetch;
+  onOpen?: () => void;
   onScoreUpdate: (event: InterviewScoreStreamEvent) => void;
 }): Promise<void> {
-  const { sessionId, signal, fetcher = apiFetch, onScoreUpdate } = params;
+  const { sessionId, signal, fetcher = apiFetch, onOpen, onScoreUpdate } = params;
   const response = await fetcher(
     `/api/interviews/${encodeURIComponent(sessionId)}/score-stream`,
     {
@@ -106,6 +107,8 @@ export async function subscribeInterviewScoreStream(params: {
   if (!response.ok || !response.body) {
     return;
   }
+
+  onOpen?.();
 
   await consumeSseReadableStream(
     response.body,
@@ -249,10 +252,14 @@ export function useScoreStream(params: {
     void Promise.resolve()
       .then(() => {
         if (!active || controller.signal.aborted) return;
-        setIsConnected(true);
         return subscribeInterviewScoreStream({
           sessionId,
           signal: controller.signal,
+          onOpen: () => {
+            if (active && !controller.signal.aborted) {
+              setIsConnected(true);
+            }
+          },
           onScoreUpdate: (event) => onScoreUpdateRef.current(event)
         });
       })
