@@ -30,14 +30,17 @@ describe("QuestionBankController", () => {
 
     expect(
       await controller.list(
-        { language: "ALL", includeGeneral: false, sort: "popular", page: 1, limit: 20 },
+        { includeGeneral: false, sort: "popular", page: 1, limit: 20 },
         undefined,
       ),
     ).toEqual({ items: [], total: 0, page: 1, limit: 20, totalPages: 0 });
     expect(await controller.getById("q_1", user)).toEqual({ question: { id: "q_1" } });
     expect(await controller.listAttempts(user, "q_1")).toEqual({ attempts: [] });
     expect(
-      await controller.practice(user, "q_1", { answerText: "Sample answer text." }),
+      await controller.practice(user, "q_1", {
+        answerText: "Sample answer text.",
+        language: "VI",
+      }),
     ).toEqual({ attempt: { id: "att_1" }, practiceCount: 11 });
     await controller.remove(user, "q_2");
     expect(service.delete).toHaveBeenCalledWith("user_1", "q_2");

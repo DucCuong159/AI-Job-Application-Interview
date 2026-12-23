@@ -13,10 +13,6 @@ export function buildQuestionBankWhere(
 ): Prisma.InterviewQuestionWhereInput {
   const where: Prisma.InterviewQuestionWhereInput = {};
 
-  if (query.language !== "ALL") {
-    where.language = query.language;
-  }
-
   if (query.level) {
     where.level = query.level;
   }
@@ -47,7 +43,8 @@ export function buildQuestionBankWhere(
   if (query.q) {
     andClauses.push({
       OR: [
-        { questionText: { contains: query.q, mode: "insensitive" } },
+        { questionTextVi: { contains: query.q, mode: "insensitive" } },
+        { questionTextEn: { contains: query.q, mode: "insensitive" } },
         { companyName: { contains: query.q, mode: "insensitive" } },
       ],
     });

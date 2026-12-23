@@ -59,7 +59,6 @@ describe("question-taxonomy", () => {
 describe("question-bank schemas", () => {
   it("parses listQuestionsQuerySchema defaults, CSV taxonomy filters, and includeGeneral coercion", () => {
     expect(listQuestionsQuerySchema.parse({})).toEqual({
-      language: "ALL",
       includeGeneral: false,
       sort: "popular",
       page: 1,
@@ -72,7 +71,6 @@ describe("question-bank schemas", () => {
       disciplines: "software_engineering",
       roles: "frontend_developer,backend_developer",
       level: "MID",
-      language: "VI",
       includeGeneral: "1",
       sort: "newest",
       page: "2",
@@ -88,12 +86,12 @@ describe("question-bank schemas", () => {
     expect(parsed.limit).toBe(50);
   });
 
-  it("caps limit at 50 and validates createQuestionSchema isGeneral refinement", () => {
+  it("caps limit at 50 and validates bilingual createQuestionSchema + isGeneral refinement", () => {
     expect(listQuestionsQuerySchema.safeParse({ limit: 51 }).success).toBe(false);
 
-    const generalParsed = createQuestionSchema.parse({
-      questionText: "Hãy giới thiệu bản thân trong 90 giây?",
-      language: "VI",
+    const viOnlyParsed = createQuestionSchema.parse({
+      questionTextVi: "Hãy giới thiệu bản thân trong 90 giây?",
+      questionTextEn: "   ",
       level: "JUNIOR",
       difficulty: "EASY",
       isGeneral: true,
@@ -102,14 +100,43 @@ describe("question-bank schemas", () => {
       role: "frontend_developer",
       tags: ["intro", "intro", "HR"],
     });
-    expect(generalParsed.industryGroup).toBeNull();
-    expect(generalParsed.discipline).toBeNull();
-    expect(generalParsed.role).toBeNull();
-    expect(generalParsed.tags).toEqual(["intro", "HR"]);
+    expect(viOnlyParsed.questionTextVi).toBe("Hãy giới thiệu bản thân trong 90 giây?");
+    expect(viOnlyParsed.questionTextEn).toBeUndefined();
+    expect(viOnlyParsed.industryGroup).toBeNull();
+    expect(viOnlyParsed.discipline).toBeNull();
+    expect(viOnlyParsed.role).toBeNull();
+    expect(viOnlyParsed.tags).toEqual(["intro", "HR"]);
+
+    const enOnlyParsed = createQuestionSchema.parse({
+      questionTextEn: "How does React Fiber reconciliation work?",
+      level: "MID",
+      difficulty: "MEDIUM",
+      isGeneral: true,
+    });
+    expect(enOnlyParsed.questionTextVi).toBeUndefined();
+    expect(enOnlyParsed.questionTextEn).toBe("How does React Fiber reconciliation work?");
+
+    const bothProvided = createQuestionSchema.parse({
+      questionTextVi: "React Fiber hoạt động như thế nào?",
+      questionTextEn: "How does React Fiber reconciliation work?",
+      level: "MID",
+      difficulty: "MEDIUM",
+      isGeneral: true,
+    });
+    expect(bothProvided.questionTextVi).toBe("React Fiber hoạt động như thế nào?");
+    expect(bothProvided.questionTextEn).toBe("How does React Fiber reconciliation work?");
+
+    const missingBoth = createQuestionSchema.safeParse({
+      questionTextVi: "",
+      questionTextEn: "  ",
+      level: "MID",
+      difficulty: "MEDIUM",
+      isGeneral: true,
+    });
+    expect(missingBoth.success).toBe(false);
 
     const missingGroup = createQuestionSchema.safeParse({
-      questionText: "How does React Fiber reconciliation work?",
-      language: "EN",
+      questionTextEn: "How does React Fiber reconciliation work?",
       level: "MID",
       difficulty: "MEDIUM",
       isGeneral: false,
@@ -117,8 +144,7 @@ describe("question-bank schemas", () => {
     expect(missingGroup.success).toBe(false);
 
     const badPath = createQuestionSchema.safeParse({
-      questionText: "How does React Fiber reconciliation work?",
-      language: "EN",
+      questionTextEn: "How does React Fiber reconciliation work?",
       level: "MID",
       difficulty: "MEDIUM",
       isGeneral: false,
@@ -128,7 +154,7 @@ describe("question-bank schemas", () => {
     expect(badPath.success).toBe(false);
   });
 
-  it("validates practiceQuestionSchema and questionPracticeFeedbackSchema", () => {
+  it("validates practiceQuestionSchema with language default and questionPracticeFeedbackSchema", () => {
     expect(
       practiceQuestionSchema.safeParse({ answerText: "too short" }).success,
     ).toBe(false);
@@ -140,7 +166,14 @@ describe("question-bank schemas", () => {
     ).toEqual({
       answerText: "I profile rendering with React DevTools before virtualizing lists.",
       jobApplicationId: "app_123",
+      language: "VI",
     });
+    expect(
+      practiceQuestionSchema.parse({
+        answerText: "I profile rendering with React DevTools before virtualizing lists.",
+        language: "EN",
+      }).language,
+    ).toBe("EN");
 
     expect(
       questionPracticeFeedbackSchema.safeParse({
@@ -157,11 +190,12 @@ describe("question-bank schemas", () => {
     expect(updateQuestionSchema.safeParse({}).success).toBe(false);
 
     const partial = updateQuestionSchema.parse({
-      questionText: "Updated question text with at least 10 chars?",
+      questionTextVi: "Nội dung câu hỏi tiếng Việt đã cập nhật?",
     });
     expect(partial).toEqual({
-      questionText: "Updated question text with at least 10 chars?",
+      questionTextVi: "Nội dung câu hỏi tiếng Việt đã cập nhật?",
     });
+    expect("questionTextEn" in partial).toBe(false);
     expect("level" in partial).toBe(false);
     expect("isGeneral" in partial).toBe(false);
     expect("tags" in partial).toBe(false);

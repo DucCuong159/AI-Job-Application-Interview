@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Logger } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import {
   type CreateQuestionInput,
@@ -37,8 +37,8 @@ export class QuestionBankServiceError extends Error {
 const QUESTION_SELECT = {
   id: true,
   slug: true,
-  questionText: true,
-  language: true,
+  questionTextVi: true,
+  questionTextEn: true,
   level: true,
   difficulty: true,
   isGeneral: true,
@@ -61,6 +61,7 @@ type SelectedQuestion = Prisma.InterviewQuestionGetPayload<{
 const ATTEMPT_SELECT = {
   id: true,
   questionId: true,
+  language: true,
   jobApplicationId: true,
   jobApplication: { select: { companyName: true, jobTitle: true } },
   answerText: true,
@@ -86,8 +87,8 @@ function mapQuestion(
   return {
     id: row.id,
     slug: row.slug,
-    questionText: row.questionText,
-    language: row.language,
+    questionTextVi: row.questionTextVi,
+    questionTextEn: row.questionTextEn,
     level: row.level,
     difficulty: row.difficulty,
     isGeneral: row.isGeneral,
@@ -119,6 +120,7 @@ function mapAttempt(row: SelectedAttempt): QuestionPracticeAttemptDto {
   return {
     id: row.id,
     questionId: row.questionId,
+    language: row.language,
     jobApplicationId: row.jobApplicationId,
     companyName: row.jobApplication?.companyName ?? null,
     jobTitle: row.jobApplication?.jobTitle ?? null,
@@ -144,6 +146,8 @@ function buildQuestionSlug(text: string): string {
 
 @Injectable()
 export class QuestionBankService {
+  private readonly logger = new Logger(QuestionBankService.name);
+
   constructor(
     @Inject(PrismaService)
     private readonly prisma: PrismaService,
@@ -206,12 +210,44 @@ export class QuestionBankService {
     userId: string,
     dto: CreateQuestionInput,
   ): Promise<QuestionBankItemDto> {
+    let questionTextVi = dto.questionTextVi;
+    let questionTextEn = dto.questionTextEn;
+
+    if (!questionTextEn && questionTextVi) {
+      try {
+        questionTextEn = await this.aiProvider.translateQuestion({
+          text: questionTextVi,
+          sourceLanguage: "VI",
+          targetLanguage: "EN",
+        });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        this.logger.warn(`Failed to auto-translate VI->EN question; falling back to source text: ${message}`);
+        questionTextEn = questionTextVi;
+      }
+    } else if (!questionTextVi && questionTextEn) {
+      try {
+        questionTextVi = await this.aiProvider.translateQuestion({
+          text: questionTextEn,
+          sourceLanguage: "EN",
+          targetLanguage: "VI",
+        });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        this.logger.warn(`Failed to auto-translate EN->VI question; falling back to source text: ${message}`);
+        questionTextVi = questionTextEn;
+      }
+    }
+
+    const finalVi = questionTextVi ?? questionTextEn ?? "";
+    const finalEn = questionTextEn ?? questionTextVi ?? "";
+
     const created = await this.prisma.interviewQuestion.create({
       relationLoadStrategy: "join",
       data: {
-        slug: buildQuestionSlug(dto.questionText),
-        questionText: dto.questionText,
-        language: dto.language,
+        slug: buildQuestionSlug(finalEn || finalVi),
+        questionTextVi: finalVi,
+        questionTextEn: finalEn,
         level: dto.level,
         difficulty: dto.difficulty,
         isGeneral: dto.isGeneral,
@@ -278,8 +314,8 @@ export class QuestionBankService {
     }
 
     const data: Prisma.InterviewQuestionUpdateInput = {};
-    if (dto.questionText !== undefined) data.questionText = dto.questionText;
-    if (dto.language !== undefined) data.language = dto.language;
+    if (dto.questionTextVi !== undefined) data.questionTextVi = dto.questionTextVi;
+    if (dto.questionTextEn !== undefined) data.questionTextEn = dto.questionTextEn;
     if (dto.level !== undefined) data.level = dto.level;
     if (dto.difficulty !== undefined) data.difficulty = dto.difficulty;
     if (dto.companyName !== undefined) data.companyName = dto.companyName;
@@ -363,14 +399,16 @@ export class QuestionBankService {
       where: { id: questionId },
       select: {
         id: true,
-        questionText: true,
-        language: true,
+        questionTextVi: true,
+        questionTextEn: true,
         level: true,
       },
     });
     if (!question) {
       throw new QuestionBankServiceError("QUESTION_NOT_FOUND", "Question not found", 404);
     }
+    const activeQuestionText =
+      dto.language === "EN" ? question.questionTextEn : question.questionTextVi;
 
     let cvContext: string | undefined;
     let jdContext: string | undefined;
@@ -405,8 +443,8 @@ export class QuestionBankService {
     }
 
     const feedback = await this.aiProvider.evaluate({
-      questionText: question.questionText,
-      language: question.language,
+      questionText: activeQuestionText,
+      language: dto.language,
       level: question.level,
       answerText: dto.answerText,
       cvContext,
@@ -423,6 +461,7 @@ export class QuestionBankService {
             data: {
               questionId: question.id,
               userId,
+              language: dto.language,
               jobApplicationId: linkedAppId,
               answerText: dto.answerText,
               scoreOutOf10: feedback.scoreOutOf10,

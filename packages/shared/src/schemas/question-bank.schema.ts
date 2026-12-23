@@ -31,9 +31,6 @@ export const QUESTION_DIFFICULTY_LABELS: Record<QuestionDifficulty, string> = {
 export const QUESTION_SORT_MODES = ["popular", "newest"] as const;
 export type QuestionSortMode = (typeof QUESTION_SORT_MODES)[number];
 
-export const QUESTION_LANGUAGE_FILTERS = ["ALL", "VI", "EN"] as const;
-export type QuestionLanguageFilter = (typeof QUESTION_LANGUAGE_FILTERS)[number];
-
 export const QUESTION_BANK_DEFAULT_LIMIT = 20;
 export const QUESTION_BANK_MAX_LIMIT = 50;
 export const QUESTION_MAX_TAGS = 5;
@@ -79,7 +76,6 @@ export const listQuestionsQuerySchema = z.object({
   disciplines: csvCodeArraySchema(),
   roles: csvCodeArraySchema(),
   level: z.enum(QUESTION_LEVELS).optional(),
-  language: z.enum(QUESTION_LANGUAGE_FILTERS).default("ALL"),
   includeGeneral: booleanFlagSchema,
   sort: z.enum(QUESTION_SORT_MODES).default("popular"),
   page: z.coerce.number().int().min(1).max(1000).default(1),
@@ -118,14 +114,24 @@ const tagsArraySchema = z
   })
   .default([]);
 
+const optionalQuestionTextSchema = z
+  .preprocess(
+    (val) => {
+      if (typeof val !== "string") return val;
+      const trimmed = val.trim();
+      return trimmed.length === 0 ? undefined : trimmed;
+    },
+    z
+      .string()
+      .min(10, "Câu hỏi tối thiểu 10 ký tự")
+      .max(1000, "Câu hỏi tối đa 1000 ký tự")
+      .optional(),
+  );
+
 export const createQuestionSchema = z
   .object({
-    questionText: z
-      .string()
-      .trim()
-      .min(10, "Câu hỏi tối thiểu 10 ký tự")
-      .max(1000, "Câu hỏi tối đa 1000 ký tự"),
-    language: interviewLanguageSchema.default("VI"),
+    questionTextVi: optionalQuestionTextSchema,
+    questionTextEn: optionalQuestionTextSchema,
     level: z.enum(QUESTION_LEVELS),
     difficulty: z.enum(QUESTION_DIFFICULTIES).default("MEDIUM"),
     isGeneral: z.boolean().default(false),
@@ -142,6 +148,13 @@ export const createQuestionSchema = z
     tags: tagsArraySchema,
   })
   .superRefine((data, ctx) => {
+    if (!data.questionTextVi && !data.questionTextEn) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["questionTextVi"],
+        message: "Vui lòng nhập nội dung câu hỏi bằng Tiếng Việt hoặc Tiếng Anh.",
+      });
+    }
     if (data.isGeneral) {
       return;
     }
@@ -204,8 +217,8 @@ const optionalCompanyNameSchema = z
 
 export const updateQuestionSchema = z
   .object({
-    questionText: questionTextSchema.optional(),
-    language: interviewLanguageSchema.optional(),
+    questionTextVi: questionTextSchema.optional(),
+    questionTextEn: questionTextSchema.optional(),
     level: z.enum(QUESTION_LEVELS).optional(),
     difficulty: z.enum(QUESTION_DIFFICULTIES).optional(),
     isGeneral: z.boolean().optional(),
@@ -227,6 +240,7 @@ export const practiceQuestionSchema = z.object({
     .trim()
     .min(10, "Câu trả lời tối thiểu 10 ký tự")
     .max(5000, "Câu trả lời tối đa 5000 ký tự"),
+  language: interviewLanguageSchema.default("VI"),
   jobApplicationId: z
     .string()
     .trim()
@@ -252,8 +266,8 @@ export type QuestionPracticeFeedback = z.infer<
 export interface QuestionBankItemDto {
   id: string;
   slug: string;
-  questionText: string;
-  language: InterviewLanguage;
+  questionTextVi: string;
+  questionTextEn: string;
   level: QuestionLevel;
   difficulty: QuestionDifficulty;
   isGeneral: boolean;
@@ -280,6 +294,7 @@ export interface QuestionBankListResponseDto {
 export interface QuestionPracticeAttemptDto {
   id: string;
   questionId: string;
+  language: InterviewLanguage;
   jobApplicationId: string | null;
   companyName: string | null;
   jobTitle: string | null;

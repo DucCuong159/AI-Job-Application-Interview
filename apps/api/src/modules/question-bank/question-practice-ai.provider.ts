@@ -1,4 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
+import { z } from "zod";
 import {
   type InterviewLanguage,
   type QuestionLevel,
@@ -32,12 +33,26 @@ export interface QuestionPracticeEvaluationInput {
   jobTitle?: string | null;
 }
 
+export interface QuestionTranslationInput {
+  text: string;
+  sourceLanguage: InterviewLanguage;
+  targetLanguage: InterviewLanguage;
+}
+
+const translatedQuestionSchema = z.object({
+  translatedText: z.string().trim().min(1).max(1000),
+});
+
 export interface QuestionPracticeAiProvider {
   readonly mode: "mock" | "gemini";
   evaluate(
     input: QuestionPracticeEvaluationInput,
     signal?: AbortSignal,
   ): Promise<QuestionPracticeFeedback>;
+  translateQuestion(
+    input: QuestionTranslationInput,
+    signal?: AbortSignal,
+  ): Promise<string>;
 }
 
 function buildModelChain(primaryModel: string): string[] {
@@ -122,6 +137,10 @@ export function createMockQuestionPracticeAiProvider(): QuestionPracticeAiProvid
           : "Expect a follow-up asking how your approach changes if constraints tighten or scale grows 5x.",
       };
     },
+    async translateQuestion(input: QuestionTranslationInput): Promise<string> {
+      const prefix = input.targetLanguage === "EN" ? "[EN] " : "[VI] ";
+      return `${prefix}${input.text.trim()}`.slice(0, 1000);
+    },
   };
 }
 
@@ -149,9 +168,91 @@ export function createGeminiQuestionPracticeAiProvider(
 
   const modelChain = buildModelChain(env.GEMINI_MODEL);
   const responseFormat = toInteractionsJsonResponseFormat(questionPracticeFeedbackSchema);
+  const translationResponseFormat = toInteractionsJsonResponseFormat(translatedQuestionSchema);
 
   return {
     mode: "gemini",
+    async translateQuestion(
+      params: QuestionTranslationInput,
+      signal?: AbortSignal,
+    ): Promise<string> {
+      const targetLabel = params.targetLanguage === "VI" ? "Vietnamese" : "English";
+      const sourceLabel = params.sourceLanguage === "VI" ? "Vietnamese" : "English";
+      const systemInstruction = [
+        `You are a professional technical & career interview translator.`,
+        `Translate the interview question from ${sourceLabel} to natural, idiomatic ${targetLabel}.`,
+        `Preserve technical terms accurately. Return ONLY JSON matching the requested schema.`,
+      ].join("\n");
+
+      const deadline = Date.now() + Math.min(env.AI_REQUEST_TIMEOUT_MS, PER_ATTEMPT_TIMEOUT_MS);
+      const attempts: Array<{ model: string; activeClient: GoogleGenAI }> = [];
+      for (const activeClient of clientPool) {
+        for (const model of modelChain) {
+          attempts.push({ model, activeClient });
+        }
+      }
+
+      let lastError: unknown;
+      for (let idx = 0; idx < attempts.length; idx += 1) {
+        const attempt = attempts[idx];
+        if (!attempt) continue;
+        const remainingMs = deadline - Date.now();
+        if (remainingMs <= 0) {
+          throw lastError instanceof Error
+            ? lastError
+            : new DOMException("Question translation timed out", "TimeoutError");
+        }
+        const hasMore = idx < attempts.length - 1;
+        const attemptTimeoutMs = hasMore
+          ? Math.min(remainingMs, PER_ATTEMPT_TIMEOUT_MS)
+          : remainingMs;
+
+        try {
+          const interaction = (await attempt.activeClient.interactions.create(
+            {
+              model: attempt.model,
+              input: params.text.trim(),
+              system_instruction: systemInstruction,
+              store: false,
+              response_format: translationResponseFormat,
+              generation_config: {
+                temperature: 0.1,
+                max_output_tokens: 600,
+              },
+            },
+            {
+              signal,
+              timeout_ms: attemptTimeoutMs,
+              retries: { strategy: "none" },
+            },
+          )) as {
+            status?: unknown;
+            finish_reason?: unknown;
+            finishReason?: unknown;
+            output_text?: unknown;
+            outputs?: unknown;
+            steps?: unknown;
+          };
+
+          assertCompleteInteraction(interaction);
+          const rawText = extractInteractionText(interaction);
+          if (!rawText) {
+            throw new Error(`Empty response from ${attempt.model}`);
+          }
+          const json = JSON.parse(stripJsonCodeFences(rawText)) as unknown;
+          return translatedQuestionSchema.parse(json).translatedText;
+        } catch (error) {
+          lastError = error;
+          if (signal?.aborted || !hasMore || !isFallbackEligibleError(error)) {
+            throw error;
+          }
+        }
+      }
+
+      throw lastError instanceof Error
+        ? lastError
+        : new Error("All Gemini models failed for question translation");
+    },
     async evaluate(
       params: QuestionPracticeEvaluationInput,
       signal?: AbortSignal,

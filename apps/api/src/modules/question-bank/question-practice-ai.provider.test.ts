@@ -112,4 +112,47 @@ describe("QuestionPracticeAiProvider", () => {
     ).rejects.toThrow("Invalid argument");
     expect(create400).toHaveBeenCalledTimes(1);
   });
+
+  it("translates question text in mock mode and with Gemini fallback on 503", async () => {
+    const mockProvider = createMockQuestionPracticeAiProvider();
+    expect(
+      await mockProvider.translateQuestion({
+        text: "Bạn xử lý race condition trong React thế nào?",
+        sourceLanguage: "VI",
+        targetLanguage: "EN",
+      }),
+    ).toBe("[EN] Bạn xử lý race condition trong React thế nào?");
+    expect(
+      await mockProvider.translateQuestion({
+        text: "How do you prevent race conditions in React?",
+        sourceLanguage: "EN",
+        targetLanguage: "VI",
+      }),
+    ).toBe("[VI] How do you prevent race conditions in React?");
+
+    const create = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("503 overloaded"))
+      .mockResolvedValueOnce({
+        output_text: JSON.stringify({
+          translatedText: "How do you handle race conditions in React?",
+        }),
+      });
+    const geminiProvider = createGeminiQuestionPracticeAiProvider(
+      {
+        GEMINI_API_KEY: "test-key",
+        GEMINI_MODEL: "gemini-4-hydrogen",
+        AI_REQUEST_TIMEOUT_MS: 30_000,
+      },
+      { interactions: { create } } as unknown as GoogleGenAI,
+    );
+    expect(
+      await geminiProvider.translateQuestion({
+        text: "Bạn xử lý race condition trong React thế nào?",
+        sourceLanguage: "VI",
+        targetLanguage: "EN",
+      }),
+    ).toBe("How do you handle race conditions in React?");
+    expect(create).toHaveBeenCalledTimes(2);
+  });
 });
