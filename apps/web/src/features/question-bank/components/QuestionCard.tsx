@@ -69,7 +69,7 @@ export function QuestionCard({
                 variant="outline"
                 className="rounded-md border-slate-300 bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-700"
               >
-                Câu hỏi chung
+                General
               </Badge>
             ) : roleBadge ? (
               <Badge
@@ -103,7 +103,7 @@ export function QuestionCard({
             ) : null}
             <span className="inline-flex items-center gap-1">
               <BarChart2 className="h-3.5 w-3.5 text-slate-400" />
-              {question.practiceCount} lần luyện tập
+              {question.practiceCount} {question.practiceCount === 1 ? "practice" : "practices"}
             </span>
           </div>
         </div>
@@ -115,7 +115,7 @@ export function QuestionCard({
                 type="button"
                 variant="ghost"
                 size="sm"
-                aria-label="Chỉnh sửa câu hỏi"
+                aria-label="Edit question"
                 onClick={() => onEdit(question)}
                 className="h-8 w-8 p-0 text-slate-500 hover:text-slate-900"
               >
@@ -125,7 +125,7 @@ export function QuestionCard({
                 type="button"
                 variant="ghost"
                 size="sm"
-                aria-label="Xóa câu hỏi"
+                aria-label="Delete question"
                 onClick={() => onDelete(question)}
                 className="h-8 w-8 p-0 text-slate-500 hover:text-rose-600"
               >
@@ -138,7 +138,7 @@ export function QuestionCard({
             href={`/question-bank/${encodeURIComponent(question.id)}/practice?lang=${displayLanguage}`}
             className="inline-flex h-9 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-800 transition hover:border-slate-900 hover:bg-slate-900 hover:text-white"
           >
-            Luyện câu này với AI
+            Practice with AI
           </Link>
         </div>
       </div>

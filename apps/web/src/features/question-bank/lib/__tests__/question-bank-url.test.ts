@@ -102,16 +102,16 @@ describe("question-bank-url", () => {
 
     const chips = buildActiveFilterChips(state);
     expect(chips.map((c) => `${c.prefix}: ${c.value}`)).toEqual([
-      "Từ khóa: React",
-      "Vòng phỏng vấn: Vòng 3: CEO / Lãnh đạo",
-      "Ngành nghề: CÔNG NGHỆ THÔNG TIN",
-      "Ngành nghề: Software Engineering",
-      "Ngành nghề: Frontend Developer",
-      "Cấp độ kinh nghiệm: Mới tốt nghiệp",
-      "Câu hỏi chung: Hiển thị",
+      "Keyword: React",
+      "Round: Round 3: CEO / Executive",
+      "Category: INFORMATION TECHNOLOGY",
+      "Category: Software Engineering",
+      "Category: Frontend Developer",
+      "Experience Level: Fresher",
+      "General Questions: Shown",
     ]);
 
-    const roundChip = chips.find((c) => c.prefix === "Vòng phỏng vấn");
+    const roundChip = chips.find((c) => c.prefix === "Round");
     expect(roundChip?.nextState.round).toBe("ALL");
     expect(roundChip?.nextState.page).toBe(1);
 
@@ -121,7 +121,7 @@ describe("question-bank-url", () => {
     expect(roleChip?.nextState.industryGroups).toEqual(["it"]);
     expect(roleChip?.nextState.page).toBe(1);
 
-    const generalChip = chips.find((c) => c.prefix === "Câu hỏi chung");
+    const generalChip = chips.find((c) => c.prefix === "General Questions");
     expect(generalChip?.nextState.includeGeneral).toBe(false);
     expect(generalChip?.nextState.level).toBe("FRESHER");
 

@@ -1,11 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { ArrowRight, Check, ChevronDown, ChevronUp, Copy } from "lucide-react";
+import { ArrowRight, Check, Copy } from "lucide-react";
+import { CollapsibleSectionCard } from "@/components/shared/CollapsibleSectionCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { XyzSuggestion } from "@career-os/shared";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 interface XyzSuggestionListProps {
   suggestions: XyzSuggestion[];
@@ -48,35 +48,16 @@ export function XyzSuggestionList({
   }
 
   return (
-    <Card>
-      <CardHeader className={isOpen ? "pb-3" : "py-3.5"}>
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <CardTitle className="text-base">Google XYZ Rewrite Suggestions</CardTitle>
-            <span className="text-xs font-medium text-slate-500">({suggestions.length})</span>
-          </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            aria-expanded={isOpen}
-            aria-label="Toggle Google XYZ Rewrite Suggestions"
-            onClick={() => setIsOpen((prev) => !prev)}
-            className="h-7 w-7 p-0 text-slate-500 hover:text-slate-900"
-          >
-            {isOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-          </Button>
-        </div>
-        {isOpen ? (
-          <CardDescription>
-            Targeted experience &amp; project bullets rewritten with &ldquo;Accomplished X as
-            measured by Y by doing Z&rdquo;. Fill in the highlighted placeholders with your real
-            data.
-          </CardDescription>
-        ) : null}
-      </CardHeader>
-      {isOpen ? (
-        <CardContent>
+    <CollapsibleSectionCard
+      title="Google XYZ Rewrite Suggestions"
+      titleSuffix={
+        <span className="text-xs font-medium text-slate-500">({suggestions.length})</span>
+      }
+      description='Targeted experience & project bullets rewritten with "Accomplished X as measured by Y by doing Z". Fill in the highlighted placeholders with your real data.'
+      open={isOpen}
+      onOpenChange={setIsOpen}
+      toggleAriaLabel="Toggle Google XYZ Rewrite Suggestions"
+    >
         {suggestions.length === 0 ? (
           <p className="text-sm text-slate-500">
             No additional rewrite suggestions for this scan.
@@ -150,8 +131,6 @@ export function XyzSuggestionList({
             ))}
           </ul>
         )}
-        </CardContent>
-      ) : null}
-    </Card>
+    </CollapsibleSectionCard>
   );
 }

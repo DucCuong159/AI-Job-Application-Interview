@@ -4,8 +4,6 @@ import * as React from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
-  ChevronDown,
-  ChevronUp,
   ClipboardCheck,
   Clock,
   Plus,
@@ -15,15 +13,9 @@ import type {
   DebriefSummaryDto,
   InterviewRoundType,
 } from "@career-os/shared";
+import { CollapsibleSectionCard } from "@/components/shared/CollapsibleSectionCard";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 
 interface DebriefHistoryCardProps {
   jobApplicationId: string;
@@ -85,50 +77,29 @@ export function DebriefHistoryCard({
   const [isOpen, setIsOpen] = React.useState(defaultOpen);
 
   return (
-    <Card>
-      <CardHeader className={isOpen ? "pb-3" : "py-3.5"}>
-        <div className="flex items-start justify-between gap-2">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <ClipboardCheck className="h-4 w-4 text-slate-700" />
-              <CardTitle className="text-base">Post-Interview Debrief</CardTitle>
-              <Badge variant="outline" className="text-[11px]">
-                {debriefs.length}
-              </Badge>
-            </div>
-            {isOpen ? (
-              <CardDescription className="text-xs">
-                Log real interview Q&amp;A to get AI scoring, red flags, and CV-grounded golden answers.
-              </CardDescription>
-            ) : null}
-          </div>
-          <div className="flex items-center gap-1.5">
-            <Link
-              href={`/scanner/${encodeURIComponent(jobApplicationId)}/debrief/new`}
-              className={buttonVariants({ variant: "default", size: "sm" })}
-            >
-              <Plus className="h-3.5 w-3.5" />
-              New Debrief
-            </Link>
-            <button
-              type="button"
-              aria-expanded={isOpen}
-              aria-label="Toggle Post-Interview Debrief"
-              onClick={() => setIsOpen((prev) => !prev)}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
-            >
-              {isOpen ? (
-                <ChevronUp className="h-4 w-4" />
-              ) : (
-                <ChevronDown className="h-4 w-4" />
-              )}
-            </button>
-          </div>
-        </div>
-      </CardHeader>
-
-      {isOpen ? (
-        <CardContent className="space-y-2.5 pt-0">
+    <CollapsibleSectionCard
+      leading={<ClipboardCheck className="h-4 w-4 text-slate-700" />}
+      title="Post-Interview Debrief"
+      titleSuffix={
+        <Badge variant="outline" className="text-[11px]">
+          {debriefs.length}
+        </Badge>
+      }
+      description="Log real interview Q&A to get AI scoring, red flags, and CV-grounded golden answers."
+      open={isOpen}
+      onOpenChange={setIsOpen}
+      toggleAriaLabel="Toggle Post-Interview Debrief"
+      headerActions={
+        <Link
+          href={`/scanner/${encodeURIComponent(jobApplicationId)}/debrief/new`}
+          className={buttonVariants({ variant: "default", size: "sm" })}
+        >
+          <Plus className="h-3.5 w-3.5" />
+          New Debrief
+        </Link>
+      }
+      contentClassName="space-y-2.5"
+    >
           {debriefs.length === 0 ? (
             <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 px-4 py-4 text-center">
               <p className="text-xs text-slate-600">
@@ -192,8 +163,6 @@ export function DebriefHistoryCard({
               })}
             </div>
           )}
-        </CardContent>
-      ) : null}
-    </Card>
+    </CollapsibleSectionCard>
   );
 }

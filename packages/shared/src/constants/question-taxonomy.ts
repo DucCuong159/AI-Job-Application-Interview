@@ -20,7 +20,7 @@ export interface TaxonomyIndustryGroup {
 export const QUESTION_TAXONOMY: readonly TaxonomyIndustryGroup[] = [
   {
     code: "it",
-    label: "CÔNG NGHỆ THÔNG TIN",
+    label: "INFORMATION TECHNOLOGY",
     disciplines: [
       {
         code: "software_engineering",
@@ -92,7 +92,7 @@ export const QUESTION_TAXONOMY: readonly TaxonomyIndustryGroup[] = [
   },
   {
     code: "marketing",
-    label: "MARKETING/PR/QUẢNG CÁO",
+    label: "MARKETING / PR / ADVERTISING",
     disciplines: [
       {
         code: "digital_growth",
@@ -125,7 +125,7 @@ export const QUESTION_TAXONOMY: readonly TaxonomyIndustryGroup[] = [
   },
   {
     code: "sales",
-    label: "KINH DOANH/BÁN HÀNG",
+    label: "SALES & BUSINESS DEVELOPMENT",
     disciplines: [
       {
         code: "b2b_sales",
@@ -149,7 +149,7 @@ export const QUESTION_TAXONOMY: readonly TaxonomyIndustryGroup[] = [
   },
   {
     code: "finance",
-    label: "TÀI CHÍNH/NGÂN HÀNG/BẢO HIỂM",
+    label: "FINANCE / BANKING / INSURANCE",
     disciplines: [
       {
         code: "fpa_corporate",
@@ -173,7 +173,7 @@ export const QUESTION_TAXONOMY: readonly TaxonomyIndustryGroup[] = [
   },
   {
     code: "hr",
-    label: "NHÂN SỰ/HÀNH CHÍNH/PHÁP CHẾ",
+    label: "HR / ADMINISTRATION / LEGAL",
     disciplines: [
       {
         code: "talent_acquisition",
@@ -197,7 +197,7 @@ export const QUESTION_TAXONOMY: readonly TaxonomyIndustryGroup[] = [
   },
   {
     code: "operations_cs",
-    label: "CHĂM SÓC KHÁCH HÀNG/VẬN HÀNH",
+    label: "CUSTOMER SERVICE & OPERATIONS",
     disciplines: [
       {
         code: "operations_mgmt",
@@ -221,7 +221,7 @@ export const QUESTION_TAXONOMY: readonly TaxonomyIndustryGroup[] = [
   },
   {
     code: "logistics",
-    label: "LOGISTICS/THU MUA/KHO/VẬN TẢI",
+    label: "LOGISTICS / PROCUREMENT / SUPPLY CHAIN",
     disciplines: [
       {
         code: "supply_chain",
@@ -245,7 +245,7 @@ export const QUESTION_TAXONOMY: readonly TaxonomyIndustryGroup[] = [
   },
   {
     code: "design",
-    label: "THIẾT KẾ",
+    label: "DESIGN",
     disciplines: [
       {
         code: "product_design",
@@ -269,7 +269,7 @@ export const QUESTION_TAXONOMY: readonly TaxonomyIndustryGroup[] = [
   },
   {
     code: "manufacturing",
-    label: "SẢN XUẤT",
+    label: "MANUFACTURING",
     disciplines: [
       {
         code: "production_qa",
@@ -293,7 +293,7 @@ export const QUESTION_TAXONOMY: readonly TaxonomyIndustryGroup[] = [
   },
   {
     code: "consulting",
-    label: "TƯ VẤN CHUYÊN MÔN",
+    label: "MANAGEMENT & PROFESSIONAL CONSULTING",
     disciplines: [
       {
         code: "management_ba",

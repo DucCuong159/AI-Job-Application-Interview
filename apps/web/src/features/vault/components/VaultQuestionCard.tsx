@@ -32,7 +32,6 @@ interface VaultQuestionCardProps {
 
 export function VaultQuestionCard({
   item,
-  labelLanguage,
   selected,
   expanded,
   onToggleSelect,
@@ -40,7 +39,7 @@ export function VaultQuestionCard({
 }: VaultQuestionCardProps) {
   const [copied, setCopied] = React.useState(false);
   const copyTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  const labels = VAULT_LABELS[labelLanguage];
+  const labels = VAULT_LABELS.EN;
 
   React.useEffect(() => {
     return () => {
@@ -55,13 +54,11 @@ export function VaultQuestionCard({
     try {
       await navigator.clipboard.writeText(item.goldenAnswer);
       setCopied(true);
-      toast.success(
-        labelLanguage === "VI" ? "Đã sao chép câu trả lời mẫu" : "Copied golden answer",
-      );
+      toast.success("Copied golden answer");
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
       copyTimerRef.current = setTimeout(() => setCopied(false), 1800);
     } catch {
-      toast.error(labelLanguage === "VI" ? "Không thể sao chép" : "Copy failed");
+      toast.error("Copy failed");
     }
   };
 
@@ -71,7 +68,7 @@ export function VaultQuestionCard({
         selected ? "border-slate-300 bg-white" : "border-slate-200 bg-slate-50/70 opacity-75"
       }`}
     >
-      <CardHeader className={expanded ? "pb-3" : "py-3.5"}>
+      <CardHeader className="py-3.5">
         <div className="flex items-start gap-3">
           <input
             type="checkbox"
@@ -109,15 +106,7 @@ export function VaultQuestionCard({
           <button
             type="button"
             onClick={() => onToggleExpand(item.id)}
-            aria-label={
-              expanded
-                ? labelLanguage === "VI"
-                  ? "Thu gọn câu hỏi"
-                  : "Collapse question"
-                : labelLanguage === "VI"
-                  ? "Mở rộng câu hỏi"
-                  : "Expand question"
-            }
+            aria-label={expanded ? "Collapse question" : "Expand question"}
             aria-expanded={expanded}
             className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
           >
@@ -186,7 +175,7 @@ export function VaultQuestionCard({
                 {copied ? (
                   <>
                     <Check className="mr-1 h-3 w-3" />
-                    {labelLanguage === "VI" ? "Đã chép" : "Copied"}
+                    Copied
                   </>
                 ) : (
                   <>

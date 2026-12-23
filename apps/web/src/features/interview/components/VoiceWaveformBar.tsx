@@ -28,8 +28,7 @@ function formatDuration(ms: number): string {
 
 export const VoiceWaveformBar = React.memo(function VoiceWaveformBar({
   analyserNode,
-  elapsedMs,
-  language
+  elapsedMs
 }: VoiceWaveformBarProps) {
   const containerRef = React.useRef<HTMLDivElement | null>(null);
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
@@ -178,7 +177,7 @@ export const VoiceWaveformBar = React.memo(function VoiceWaveformBar({
 
       {isLowVolume ? (
         <span className="hidden shrink-0 text-[11px] font-medium text-amber-700 md:inline">
-          {language === "VI" ? "Kiểm tra micro" : "Low mic"}
+          Low mic
         </span>
       ) : null}
 

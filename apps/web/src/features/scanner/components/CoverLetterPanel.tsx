@@ -3,8 +3,6 @@
 import * as React from "react";
 import {
   Check,
-  ChevronDown,
-  ChevronUp,
   Copy,
   Languages,
   Loader2,
@@ -17,15 +15,9 @@ import {
   type GeneratedCoverLetterEntry,
   type GeneratedCoverLettersMap,
 } from "@career-os/shared";
+import { CollapsibleSectionCard } from "@/components/shared/CollapsibleSectionCard";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { apiFetch } from "@/lib/api-client";
@@ -197,100 +189,74 @@ export function CoverLetterPanel({
   }
 
   return (
-    <Card>
-      <CardHeader className={isOpen ? "pb-3" : "py-3.5"}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <CardTitle className="text-base">Cover Letter</CardTitle>
-          </div>
-          <div className="flex items-center gap-1.5">
-            {isOpen ? (
-              <div
-                role="group"
-                aria-label="Cover letter language switch"
-                className="inline-flex items-center rounded-md border border-slate-200 bg-slate-100 p-0.5"
-              >
-                <Languages className="mx-1.5 h-3.5 w-3.5 text-slate-500" />
-                <button
-                  type="button"
-                  disabled={isGenerating}
-                  onClick={() => {
-                    setLanguage("EN");
-                    setError(null);
-                  }}
-                  className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-medium transition-colors disabled:opacity-50 ${
-                    language === "EN"
-                      ? "bg-white text-slate-900 shadow-xs"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
-                >
-                  <span>English</span>
-                  {coverLetters.cover_letter_en ? (
-                    <span
-                      className="h-1.5 w-1.5 rounded-full bg-emerald-500"
-                      aria-hidden="true"
-                    />
-                  ) : null}
-                </button>
-                <button
-                  type="button"
-                  disabled={isGenerating}
-                  onClick={() => {
-                    setLanguage("VI");
-                    setError(null);
-                  }}
-                  className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-medium transition-colors disabled:opacity-50 ${
-                    language === "VI"
-                      ? "bg-white text-slate-900 shadow-xs"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
-                >
-                  <span>Tiếng Việt</span>
-                  {coverLetters.cover_letter_vi ? (
-                    <span
-                      className="h-1.5 w-1.5 rounded-full bg-emerald-500"
-                      aria-hidden="true"
-                    />
-                  ) : null}
-                </button>
-              </div>
-            ) : null}
-
-            <Button
+    <CollapsibleSectionCard
+      title="Cover Letter"
+      description="Generate a tailored cover letter ready to paste into company application portals."
+      open={isOpen}
+      onOpenChange={setIsOpen}
+      toggleAriaLabel="Toggle Cover Letter"
+      contentClassName="space-y-4"
+      headerActions={
+        isOpen ? (
+          <div
+            role="group"
+            aria-label="Cover letter language switch"
+            className="inline-flex items-center rounded-md border border-slate-200 bg-slate-100 p-0.5"
+          >
+            <Languages className="mx-1.5 h-3.5 w-3.5 text-slate-500" />
+            <button
               type="button"
-              variant="ghost"
-              size="sm"
-              aria-expanded={isOpen}
-              aria-label="Toggle Cover Letter"
-              onClick={() => setIsOpen((prev) => !prev)}
-              className="h-7 w-7 p-0 text-slate-500 hover:text-slate-900"
+              disabled={isGenerating}
+              onClick={() => {
+                setLanguage("EN");
+                setError(null);
+              }}
+              className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-medium transition-colors disabled:opacity-50 ${
+                language === "EN"
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
             >
-              {isOpen ? (
-                <ChevronUp className="h-4 w-4" />
-              ) : (
-                <ChevronDown className="h-4 w-4" />
-              )}
-            </Button>
+              <span>English</span>
+              {coverLetters.cover_letter_en ? (
+                <span
+                  className="h-1.5 w-1.5 rounded-full bg-emerald-500"
+                  aria-hidden="true"
+                />
+              ) : null}
+            </button>
+            <button
+              type="button"
+              disabled={isGenerating}
+              onClick={() => {
+                setLanguage("VI");
+                setError(null);
+              }}
+              className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-medium transition-colors disabled:opacity-50 ${
+                language === "VI"
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <span>Vietnamese</span>
+              {coverLetters.cover_letter_vi ? (
+                <span
+                  className="h-1.5 w-1.5 rounded-full bg-emerald-500"
+                  aria-hidden="true"
+                />
+              ) : null}
+            </button>
           </div>
-        </div>
-
-        {isOpen ? (
-          <CardDescription>
-            Generate a tailored cover letter ready to paste into company
-            application portals.
-          </CardDescription>
-        ) : null}
-      </CardHeader>
-
-      {isOpen ? (
-        <CardContent className="space-y-4">
+        ) : null
+      }
+    >
           {error ? <Alert variant="destructive">{error}</Alert> : null}
 
           {!currentCoverLetter ? (
             <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-slate-200 bg-slate-50/70 px-4 py-6 text-center">
               <p className="max-w-sm text-xs leading-relaxed text-slate-600">
                 {language === "VI"
-                  ? "Tạo Cover Letter bằng tiếng Việt tối ưu để dán trực tiếp vào form nộp hồ sơ tuyển dụng."
+                  ? "Generate a Vietnamese cover letter tailored to paste directly into job application forms."
                   : "Create an English cover letter tailored to this company and ready to paste into portal forms."}
               </p>
               <Button
@@ -383,8 +349,6 @@ export function CoverLetterPanel({
               </div>
             </div>
           )}
-        </CardContent>
-      ) : null}
-    </Card>
+    </CollapsibleSectionCard>
   );
 }

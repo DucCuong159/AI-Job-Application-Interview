@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Question Bank | AI Career & Interview OS",
   description:
-    "Tìm kiếm câu hỏi phỏng vấn theo ngành nghề, vị trí chuyên môn, cấp bậc kinh nghiệm và luyện tập trực tiếp cùng AI.",
+    "Search interview questions by industry, role, and experience level, and practice directly with AI.",
 };
 
 interface QuestionBankPageProps {
@@ -37,7 +37,7 @@ export default async function QuestionBankPage({
     return (
       <main className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
         <Alert variant="destructive">
-          Không thể tải Question Bank (HTTP {response.status}). Vui lòng tải lại trang.
+          Failed to load Question Bank (HTTP {response.status}). Please reload the page.
         </Alert>
       </main>
     );

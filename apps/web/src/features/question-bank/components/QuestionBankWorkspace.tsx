@@ -20,16 +20,14 @@ import {
   ArrowUpDown,
   Briefcase,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   Languages,
-  Layers,
   Plus,
   Search,
   TrendingUp,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { PaginationBar } from "@/components/shared/PaginationBar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -117,7 +115,7 @@ export function QuestionBankWorkspace({
   const handleDelete = async (question: QuestionBankItemDto) => {
     if (deletingId) return;
     const confirmed = window.confirm(
-      "Bạn có chắc chắn muốn xóa câu hỏi này khỏi ngân hàng không?",
+      "Are you sure you want to delete this question from the bank?",
     );
     if (!confirmed) return;
 
@@ -131,17 +129,17 @@ export function QuestionBankWorkspace({
         const body = (await response.json().catch(() => null)) as {
           error?: { message?: string };
         } | null;
-        toast.error(body?.error?.message ?? "Không thể xóa câu hỏi.");
+        toast.error(body?.error?.message ?? "Failed to delete question.");
         return;
       }
-      toast.success("Đã xóa câu hỏi");
+      toast.success("Question deleted");
       if (initialData.items.length === 1 && filters.page > 1) {
         navigateWithFilters({ page: filters.page - 1 });
       } else {
         router.refresh();
       }
     } catch {
-      toast.error("Lỗi kết nối tới máy chủ.");
+      toast.error("Network error while connecting to the server.");
     } finally {
       setDeletingId(null);
     }
@@ -168,24 +166,12 @@ export function QuestionBankWorkspace({
               className="inline-flex items-center gap-1.5 font-medium text-slate-600 transition-colors hover:text-slate-900"
             >
               <ArrowLeft className="h-4 w-4" />
-              {isAuthenticated ? "Dashboard" : "Trang chủ"}
+              {isAuthenticated ? "Dashboard" : "Home"}
             </Link>
-            {isAuthenticated ? (
-              <Link
-                href="/vault"
-                className="inline-flex items-center gap-1 text-slate-500 transition-colors hover:text-slate-900"
-              >
-                <Layers className="h-3.5 w-3.5" />
-                Interview Vault
-              </Link>
-            ) : null}
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             Question Bank
           </h1>
-          <p className="text-sm text-slate-600">
-            Luyện tập từng câu hỏi phỏng vấn thực chiến theo đúng ngành nghề, vị trí và cấp bậc cùng AI.
-          </p>
         </div>
 
         <Button
@@ -195,7 +181,7 @@ export function QuestionBankWorkspace({
           className="h-9 gap-1.5 bg-slate-900 px-4 text-xs font-medium text-white hover:bg-slate-800"
         >
           <Plus className="h-3.5 w-3.5" />
-          Thêm câu hỏi
+          Add Question
         </Button>
       </header>
 
@@ -211,8 +197,8 @@ export function QuestionBankWorkspace({
                   name="q"
                   maxLength={120}
                   defaultValue={filters.q}
-                  placeholder="Tìm kiếm câu hỏi..."
-                  aria-label="Tìm kiếm câu hỏi"
+                  placeholder="Search questions..."
+                  aria-label="Search questions"
                   className="h-10 rounded-lg border-slate-300 pl-9 text-sm"
                 />
               </div>
@@ -221,50 +207,29 @@ export function QuestionBankWorkspace({
                 size="sm"
                 className="h-10 bg-slate-900 px-4 text-xs text-white hover:bg-slate-800"
               >
-                Tìm kiếm
+                Search
               </Button>
             </form>
 
-            <div
-              className="flex flex-wrap items-center gap-2"
-              role="group"
-              aria-label="Lọc theo vòng phỏng vấn"
-            >
-              <button
-                type="button"
-                aria-pressed={filters.round === "ALL"}
-                onClick={() => navigateWithFilters({ round: "ALL" })}
-                className={`inline-flex h-8 items-center rounded-full border px-3 text-xs font-medium transition ${
-                  filters.round === "ALL"
-                    ? "border-slate-900 bg-slate-900 text-white"
-                    : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100"
-                }`}
-              >
-                Tất cả vòng
-              </button>
-              {INTERVIEW_ROUND_TYPES.map((rt) => {
-                const isActive = filters.round === rt;
-                return (
-                  <button
-                    key={rt}
-                    type="button"
-                    aria-pressed={isActive}
-                    onClick={() =>
-                      navigateWithFilters({ round: rt as InterviewRoundType })
-                    }
-                    className={`inline-flex h-8 items-center rounded-full border px-3 text-xs font-medium transition ${
-                      isActive
-                        ? "border-slate-900 bg-slate-900 text-white"
-                        : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100"
-                    }`}
-                  >
-                    {QUESTION_ROUND_SHORT_LABELS[rt]}
-                  </button>
-                );
-              })}
-            </div>
-
             <div className="flex flex-wrap items-center gap-3">
+              <select
+                value={filters.round}
+                onChange={(event) =>
+                  navigateWithFilters({
+                    round: event.target.value as "ALL" | InterviewRoundType,
+                  })
+                }
+                aria-label="Filter by interview round"
+                className="h-9 rounded-lg border border-slate-300 bg-white px-3 pr-7 text-xs font-medium text-slate-700 focus:border-slate-500 focus:outline-none"
+              >
+                <option value="ALL">All rounds</option>
+                {INTERVIEW_ROUND_TYPES.map((rt) => (
+                  <option key={rt} value={rt}>
+                    {QUESTION_ROUND_SHORT_LABELS[rt]}
+                  </option>
+                ))}
+              </select>
+
               <button
                 type="button"
                 onClick={() => setTaxonomyOpen(true)}
@@ -276,8 +241,8 @@ export function QuestionBankWorkspace({
               >
                 <Briefcase className="h-3.5 w-3.5" />
                 {selectedPositionCount > 0
-                  ? `Đã chọn (${selectedPositionCount}) vị trí`
-                  : "Tất cả vị trí"}
+                  ? `Selected (${selectedPositionCount}) positions`
+                  : "All positions"}
                 <ChevronDown className="h-3.5 w-3.5 opacity-70" />
               </button>
 
@@ -290,10 +255,10 @@ export function QuestionBankWorkspace({
                       level: event.target.value as "ALL" | QuestionLevel,
                     })
                   }
-                  aria-label="Lọc theo cấp bậc kinh nghiệm"
+                  aria-label="Filter by experience level"
                   className="h-9 rounded-lg border border-slate-300 bg-white pl-8 pr-7 text-xs font-medium text-slate-700 focus:border-slate-500 focus:outline-none"
                 >
-                  <option value="ALL">Tất cả kinh nghiệm</option>
+                  <option value="ALL">All experience levels</option>
                   {QUESTION_LEVELS.map((lv) => (
                     <option key={lv} value={lv}>
                       {QUESTION_LEVEL_LABELS[lv]}
@@ -311,7 +276,7 @@ export function QuestionBankWorkspace({
                   }
                   className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-500"
                 />
-                Hiển thị câu hỏi chung
+                Show general questions
               </label>
             </div>
 
@@ -331,7 +296,7 @@ export function QuestionBankWorkspace({
                       </span>
                       <button
                         type="button"
-                        aria-label={`Xóa bộ lọc ${chip.prefix}: ${chip.value}`}
+                        aria-label={`Remove filter ${chip.prefix}: ${chip.value}`}
                         onClick={() =>
                           router.replace(buildQuestionBankHref(chip.nextState))
                         }
@@ -353,7 +318,7 @@ export function QuestionBankWorkspace({
                   }
                   className="text-xs font-medium text-slate-600 underline underline-offset-4 transition hover:text-slate-900"
                 >
-                  Xóa tất cả
+                  Clear all
                 </button>
               </div>
             ) : null}
@@ -363,12 +328,12 @@ export function QuestionBankWorkspace({
         {/* Toolbar */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-xs text-slate-600">
-            Hiển thị <strong className="text-slate-900">{initialData.total}</strong> Kết quả
+            Showing <strong className="text-slate-900">{initialData.total}</strong> results
           </p>
 
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-1.5 text-xs text-slate-600">
-              <span className="hidden sm:inline">Hiển thị câu hỏi bằng:</span>
+              <span className="hidden sm:inline">Display language:</span>
               <div className="relative inline-flex items-center">
                 <Languages className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-500" />
                 <select
@@ -379,10 +344,10 @@ export function QuestionBankWorkspace({
                       page: filters.page,
                     })
                   }
-                  aria-label="Ngôn ngữ hiển thị câu hỏi"
+                  aria-label="Question display language"
                   className="h-8 rounded-lg border border-slate-300 bg-white pl-8 pr-6 text-xs font-medium text-slate-700 focus:border-slate-500 focus:outline-none"
                 >
-                  <option value="VI">Tiếng Việt</option>
+                  <option value="VI">Vietnamese</option>
                   <option value="EN">English</option>
                 </select>
               </div>
@@ -397,11 +362,11 @@ export function QuestionBankWorkspace({
                     sort: event.target.value as QuestionSortMode,
                   })
                 }
-                aria-label="Sắp xếp câu hỏi"
+                aria-label="Sort questions"
                 className="h-8 rounded-lg border border-slate-300 bg-white pl-8 pr-6 text-xs font-medium text-slate-700 focus:border-slate-500 focus:outline-none"
               >
-                <option value="popular">Phổ biến nhất</option>
-                <option value="newest">Mới nhất</option>
+                <option value="popular">Most popular</option>
+                <option value="newest">Newest</option>
               </select>
             </div>
           </div>
@@ -412,10 +377,10 @@ export function QuestionBankWorkspace({
           <Card className="border-dashed border-slate-300 bg-white">
             <CardContent className="space-y-3 py-12 text-center">
               <p className="text-sm font-semibold text-slate-800">
-                Không tìm thấy câu hỏi phù hợp
+                No matching questions found
               </p>
               <p className="text-xs text-slate-500">
-                Thử bỏ bớt bộ lọc vị trí, đổi ngôn ngữ hoặc tick &ldquo;Hiển thị câu hỏi chung&rdquo;.
+                Try clearing some position filters, switching languages, or enabling &ldquo;Show general questions&rdquo;.
               </p>
               <Button
                 type="button"
@@ -425,7 +390,7 @@ export function QuestionBankWorkspace({
                   router.replace("/question-bank");
                 }}
               >
-                Đặt lại bộ lọc
+                Reset filters
               </Button>
             </CardContent>
           </Card>
@@ -444,35 +409,12 @@ export function QuestionBankWorkspace({
         )}
 
         {/* Pagination */}
-        {initialData.totalPages > 1 ? (
-          <div className="flex items-center justify-center gap-2 pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={filters.page <= 1}
-              onClick={() => navigateWithFilters({ page: filters.page - 1 })}
-              className="h-8 gap-1 text-xs"
-            >
-              <ChevronLeft className="h-3.5 w-3.5" />
-              Trước
-            </Button>
-            <span className="px-2 text-xs text-slate-600">
-              Trang <strong>{initialData.page}</strong> / {initialData.totalPages}
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={filters.page >= initialData.totalPages}
-              onClick={() => navigateWithFilters({ page: filters.page + 1 })}
-              className="h-8 gap-1 text-xs"
-            >
-              Sau
-              <ChevronRight className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-        ) : null}
+        <PaginationBar
+          page={initialData.page}
+          totalPages={initialData.totalPages}
+          onPageChange={(nextPage) => navigateWithFilters({ page: nextPage })}
+          ariaLabel="Question bank pagination"
+        />
       </div>
 
       {taxonomyOpen ? (

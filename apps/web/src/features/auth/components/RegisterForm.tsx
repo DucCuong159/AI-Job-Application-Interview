@@ -6,7 +6,7 @@ import { useState, type FormEvent } from "react";
 import { registerSchema } from "@career-os/shared";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -62,7 +62,6 @@ export function RegisterForm({ nextPath }: RegisterFormProps) {
     <Card className="w-full max-w-md">
       <CardHeader>
         <CardTitle>Create account</CardTitle>
-        <CardDescription>Start organizing CV versions and ATS diagnostics.</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4">

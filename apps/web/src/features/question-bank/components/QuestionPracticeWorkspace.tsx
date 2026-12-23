@@ -121,7 +121,7 @@ export function QuestionPracticeWorkspace({
 
     if (isStartingRef.current) return;
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
-      toast.error("Trình duyệt không hỗ trợ ghi âm.");
+      toast.error("Your browser does not support audio recording.");
       return;
     }
 
@@ -160,7 +160,7 @@ export function QuestionPracticeWorkspace({
         chunksRef.current = [];
         if (mountedRef.current) {
           setVoiceStatus("idle");
-          toast.error("Lỗi ghi âm. Vui lòng thử lại.");
+          toast.error("Recording error. Please try again.");
         }
       };
 
@@ -196,7 +196,7 @@ export function QuestionPracticeWorkspace({
 
             if (!mountedRef.current) return;
             if (!response.ok || !body?.transcript) {
-              toast.error(body?.error?.message ?? "Không thể chuyển giọng nói thành văn bản.");
+              toast.error(body?.error?.message ?? "Could not transcribe audio.");
               return;
             }
             setAnswerText((prev) =>
@@ -204,7 +204,7 @@ export function QuestionPracticeWorkspace({
             );
           } catch {
             if (mountedRef.current) {
-              toast.error("Lỗi kết nối khi chuyển đổi giọng nói.");
+              toast.error("Network error while transcribing audio.");
             }
           } finally {
             if (mountedRef.current) {
@@ -224,7 +224,7 @@ export function QuestionPracticeWorkspace({
       chunksRef.current = [];
       if (mountedRef.current) {
         setVoiceStatus("idle");
-        toast.error("Không thể truy cập micro. Vui lòng cấp quyền trình duyệt.");
+        toast.error("Could not access microphone. Please grant browser permission.");
       }
     } finally {
       isStartingRef.current = false;
@@ -258,7 +258,7 @@ export function QuestionPracticeWorkspace({
       } | null;
 
       if (!response.ok || !body?.attempt) {
-        setError(body?.error?.message ?? `Chấm điểm thất bại (HTTP ${response.status}).`);
+        setError(body?.error?.message ?? `Grading failed (HTTP ${response.status}).`);
         return;
       }
 
@@ -269,9 +269,9 @@ export function QuestionPracticeWorkspace({
         setPracticeCount(body.practiceCount);
       }
       setAnswerText("");
-      toast.success(`Đã chấm điểm: ${attempt.scoreOutOf10}/10`);
+      toast.success(`Graded: ${attempt.scoreOutOf10}/10`);
     } catch {
-      setError("Lỗi kết nối khi chấm điểm AI. Vui lòng thử lại.");
+      setError("Network error during AI grading. Please try again.");
     } finally {
       setSubmitting(false);
     }
@@ -281,11 +281,11 @@ export function QuestionPracticeWorkspace({
     try {
       await navigator.clipboard.writeText(text);
       setCopiedId(attemptId);
-      toast.success("Đã sao chép câu trả lời mẫu");
+      toast.success("Copied optimal sample answer");
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
       copyTimerRef.current = setTimeout(() => setCopiedId(null), 1800);
     } catch {
-      toast.error("Không thể sao chép.");
+      toast.error("Failed to copy.");
     }
   };
 
@@ -326,7 +326,7 @@ export function QuestionPracticeWorkspace({
               </Badge>
               {question.isGeneral ? (
                 <Badge variant="outline" className="border-slate-300 bg-slate-100 text-[11px] text-slate-700">
-                  Câu hỏi chung
+                  General
                 </Badge>
               ) : taxonomy.roleLabel || taxonomy.disciplineLabel || taxonomy.groupLabel ? (
                 <Badge variant="outline" className="border-slate-200 bg-slate-50 text-[11px]">
@@ -343,7 +343,7 @@ export function QuestionPracticeWorkspace({
             <div
               className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5"
               role="group"
-              aria-label="Ngôn ngữ luyện tập"
+              aria-label="Practice language"
             >
               <button
                 type="button"
@@ -355,7 +355,7 @@ export function QuestionPracticeWorkspace({
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                Tiếng Việt
+                Vietnamese
               </button>
               <button
                 type="button"
@@ -385,7 +385,7 @@ export function QuestionPracticeWorkspace({
             ) : null}
             <span className="inline-flex items-center gap-1">
               <BarChart2 className="h-3.5 w-3.5" />
-              {practiceCount} lần luyện tập
+              {practiceCount} {practiceCount === 1 ? "practice" : "practices"}
             </span>
           </div>
         </CardHeader>
@@ -395,7 +395,7 @@ export function QuestionPracticeWorkspace({
       <Card className="border-slate-200 bg-white">
         <CardHeader className="pb-3">
           <CardTitle className="text-base font-semibold text-slate-900">
-            Câu trả lời của bạn
+            Your Answer
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -404,7 +404,7 @@ export function QuestionPracticeWorkspace({
 
             <div className="space-y-1.5">
               <Label htmlFor="practice-app" className="text-xs text-slate-600">
-                Tham chiếu CV/JD (tùy chọn — giúp AI viết câu mẫu sát kinh nghiệm của bạn)
+                Reference CV/JD (optional — helps AI tailor sample answers to your experience)
               </Label>
               <select
                 id="practice-app"
@@ -412,7 +412,7 @@ export function QuestionPracticeWorkspace({
                 onChange={(event) => setSelectedAppId(event.target.value)}
                 className="h-9 w-full rounded-md border border-slate-300 bg-white px-2.5 text-xs text-slate-700 sm:max-w-md"
               >
-                <option value="">-- Luyện độc lập (không gắn CV) --</option>
+                <option value="">-- Standalone practice (no CV attached) --</option>
                 {applications.map((app) => (
                   <option key={app.id} value={app.id}>
                     {app.jobTitle} — {app.companyName}
@@ -429,11 +429,7 @@ export function QuestionPracticeWorkspace({
               disabled={voiceStatus === "recording" || voiceStatus === "transcribing"}
               value={answerText}
               onChange={(event) => setAnswerText(event.target.value)}
-              placeholder={
-                activeLanguage === "VI"
-                  ? "Nhập câu trả lời của bạn (hoặc bấm Mic để ghi âm)..."
-                  : "Type your answer here (or click Mic to dictate)..."
-              }
+              placeholder="Type your answer here (or click Mic to dictate)..."
             />
 
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -448,17 +444,17 @@ export function QuestionPracticeWorkspace({
                 {voiceStatus === "recording" ? (
                   <>
                     <Square className="h-3.5 w-3.5" />
-                    Dừng ghi âm
+                    Stop recording
                   </>
                 ) : voiceStatus === "transcribing" ? (
                   <>
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    Đang chuyển giọng nói...
+                    Transcribing...
                   </>
                 ) : (
                   <>
                     <Mic className="h-3.5 w-3.5" />
-                    Trả lời bằng giọng nói
+                    Answer by voice
                   </>
                 )}
               </Button>
@@ -474,7 +470,7 @@ export function QuestionPracticeWorkspace({
                 ) : (
                   <Send className="h-3.5 w-3.5" />
                 )}
-                {submitting ? "Đang chấm điểm..." : "Chấm điểm với AI"}
+                {submitting ? "Grading..." : "Grade with AI"}
               </Button>
             </div>
           </form>
@@ -487,7 +483,7 @@ export function QuestionPracticeWorkspace({
           <CardHeader className="pb-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <CardTitle className="text-base font-semibold text-slate-900">
-                Đánh giá mới nhất
+                Latest Evaluation
               </CardTitle>
               <div className="flex items-center gap-2">
                 <Badge
@@ -513,7 +509,7 @@ export function QuestionPracticeWorkspace({
               <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-3">
                 <p className="mb-1.5 flex items-center gap-1.5 font-semibold text-emerald-900">
                   <Check className="h-3.5 w-3.5" />
-                  Điểm mạnh
+                  Strengths
                 </p>
                 <ul className="list-disc space-y-1 pl-4 text-slate-700">
                   {latestAttempt.feedback.strengths.map((s, idx) => (
@@ -524,7 +520,7 @@ export function QuestionPracticeWorkspace({
               <div className="rounded-lg border border-amber-200 bg-amber-50/50 p-3">
                 <p className="mb-1.5 flex items-center gap-1.5 font-semibold text-amber-900">
                   <TriangleAlert className="h-3.5 w-3.5" />
-                  Lỗ hổng cần cải thiện
+                  Areas to improve
                 </p>
                 <ul className="list-disc space-y-1 pl-4 text-slate-700">
                   {latestAttempt.feedback.blindSpots.map((b, idx) => (
@@ -537,7 +533,7 @@ export function QuestionPracticeWorkspace({
             {latestAttempt.feedback.optimalAnswer ? (
               <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5">
                 <div className="mb-1.5 flex items-center justify-between gap-2">
-                  <p className="font-semibold text-slate-900">Câu trả lời mẫu tối ưu</p>
+                  <p className="font-semibold text-slate-900">Optimal Sample Answer</p>
                   <Button
                     type="button"
                     variant="outline"
@@ -553,7 +549,7 @@ export function QuestionPracticeWorkspace({
                     {copiedId === latestAttempt.id ? (
                       <>
                         <Check className="mr-1 h-3 w-3" />
-                        Đã chép
+                        Copied
                       </>
                     ) : (
                       <>
@@ -573,7 +569,7 @@ export function QuestionPracticeWorkspace({
               <div className="flex gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-slate-700">
                 <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
                 <div>
-                  <p className="font-semibold text-slate-900">Câu hỏi xoáy có thể gặp tiếp</p>
+                  <p className="font-semibold text-slate-900">Likely Follow-up Question</p>
                   <p className="mt-0.5 leading-relaxed">{latestAttempt.feedback.followUpTip}</p>
                 </div>
               </div>
@@ -586,7 +582,7 @@ export function QuestionPracticeWorkspace({
       {attempts.length > 0 ? (
         <section className="space-y-3">
           <h2 className="text-sm font-bold text-slate-900">
-            Lịch sử luyện tập của bạn ({attempts.length})
+            Your Practice History ({attempts.length})
           </h2>
           <div className="space-y-2.5">
             {attempts.map((att) => (
@@ -601,7 +597,7 @@ export function QuestionPracticeWorkspace({
                         {att.language}
                       </Badge>
                       <span className="text-slate-500" suppressHydrationWarning>
-                        {new Date(att.createdAt).toLocaleString("vi-VN", {
+                        {new Date(att.createdAt).toLocaleString("en-US", {
                           timeZone: "Asia/Ho_Chi_Minh",
                         })}
                       </span>
@@ -618,7 +614,7 @@ export function QuestionPracticeWorkspace({
                       className="h-6 px-2 text-[11px]"
                       onClick={() => setLatestAttempt(att)}
                     >
-                      Xem đánh giá
+                      View evaluation
                     </Button>
                   </div>
                   <p className="line-clamp-2 text-slate-700">{att.answerText}</p>

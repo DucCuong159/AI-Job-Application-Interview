@@ -253,7 +253,7 @@ export function MarkdownCvPreview({
   typography,
 }: MarkdownCvPreviewProps) {
   const containerRef = React.useRef<HTMLDivElement | null>(null);
-  const [scale, setScale] = React.useState(0.76);
+  const [scale, setScale] = React.useState(0.42);
 
   React.useEffect(() => {
     const el = containerRef.current;
@@ -263,7 +263,7 @@ export function MarkdownCvPreview({
 
     function updateScale() {
       if (!el) return;
-      const availableWidth = Math.max(280, el.clientWidth - 24);
+      const availableWidth = Math.max(200, el.clientWidth - 24);
       const nextScale = Math.min(1, availableWidth / SHEET_NATURAL_WIDTH_PX);
       setScale(nextScale);
     }
@@ -288,7 +288,7 @@ export function MarkdownCvPreview({
     <div
       ref={containerRef}
       data-testid="markdown-cv-preview"
-      className="max-h-[760px] overflow-y-auto rounded-lg border border-slate-200 bg-slate-100 p-3"
+      className="max-h-[760px] w-full max-w-full overflow-x-hidden overflow-y-auto rounded-lg border border-slate-200 bg-slate-100 p-3"
     >
       <div className="flex flex-col items-center gap-5">
         {pages.map((pageBlocks, pageIdx) => (

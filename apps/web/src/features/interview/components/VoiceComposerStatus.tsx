@@ -16,7 +16,6 @@ interface VoiceComposerStatusProps {
 export const VoiceComposerStatus = React.memo(function VoiceComposerStatus({
   isTranscribing,
   canRetry,
-  language,
   onRetry,
   onDiscardRetry
 }: VoiceComposerStatusProps) {
@@ -33,9 +32,7 @@ export const VoiceComposerStatus = React.memo(function VoiceComposerStatus({
           className="flex items-center gap-1.5 rounded-md border border-blue-100 bg-blue-50/50 px-2.5 py-1.5 text-xs font-medium text-blue-700"
         >
           <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          {language === "VI"
-            ? "Đang chuyển giọng nói thành văn bản bằng Gemini Transcribe..."
-            : "Transcribing your voice recording with Gemini Transcribe..."}
+          Transcribing your voice recording with Gemini Transcribe...
         </p>
       ) : null}
 
@@ -45,9 +42,7 @@ export const VoiceComposerStatus = React.memo(function VoiceComposerStatus({
           className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-900"
         >
           <span>
-            {language === "VI"
-              ? "Bản ghi âm vẫn được giữ — bấm Thử lại để không phải nói lại."
-              : "Your audio recording was kept — click Retry to transcribe again."}
+            Your audio recording was kept — click Retry to transcribe again.
           </span>
           <div className="flex items-center gap-1.5">
             <Button
@@ -57,7 +52,7 @@ export const VoiceComposerStatus = React.memo(function VoiceComposerStatus({
               onClick={onDiscardRetry}
               className="h-6 px-2 text-xs text-amber-800"
             >
-              {language === "VI" ? "Hủy bản ghi" : "Discard"}
+              Discard
             </Button>
             <Button
               type="button"
@@ -67,7 +62,7 @@ export const VoiceComposerStatus = React.memo(function VoiceComposerStatus({
               className="h-6 border-amber-300 bg-white px-2 text-xs text-amber-900"
             >
               <RotateCcw className="h-3 w-3" />
-              {language === "VI" ? "Thử lại" : "Retry"}
+              Retry
             </Button>
           </div>
         </div>

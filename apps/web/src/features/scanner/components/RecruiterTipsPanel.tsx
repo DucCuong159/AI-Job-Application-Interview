@@ -1,11 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
 import type { RecruiterTipsReport } from "@career-os/shared";
+import { CollapsibleSectionCard } from "@/components/shared/CollapsibleSectionCard";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 interface RecruiterTipsPanelProps {
   report: RecruiterTipsReport;
@@ -15,41 +14,23 @@ export function RecruiterTipsPanel({ report }: RecruiterTipsPanelProps) {
   const [isOpen, setIsOpen] = React.useState(true);
 
   return (
-    <Card>
-      <CardHeader className={isOpen ? "pb-3" : "py-3.5"}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <CardTitle className="text-base">Recruiter Tips</CardTitle>
-            <Badge className="bg-slate-800 text-[10px] font-semibold uppercase tracking-wide text-white">
-              IMPORTANT
-            </Badge>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-medium text-slate-500">
-              {report.passedCount}/{report.totalCount} checks optimal
-            </span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              aria-expanded={isOpen}
-              aria-label="Toggle Recruiter Tips"
-              onClick={() => setIsOpen((prev) => !prev)}
-              className="h-7 w-7 p-0 text-slate-500 hover:text-slate-900"
-            >
-              {isOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-            </Button>
-          </div>
-        </div>
-        {isOpen ? (
-          <CardDescription>
-            Real-time checks hiring managers look for during a 10-second resume review.
-          </CardDescription>
-        ) : null}
-      </CardHeader>
-
-      {isOpen ? (
-        <CardContent>
+    <CollapsibleSectionCard
+      title="Recruiter Tips"
+      titleSuffix={
+        <Badge className="bg-slate-800 text-[10px] font-semibold uppercase tracking-wide text-white">
+          IMPORTANT
+        </Badge>
+      }
+      headerActions={
+        <span className="text-xs font-medium text-slate-500">
+          {report.passedCount}/{report.totalCount} checks optimal
+        </span>
+      }
+      description="Real-time checks hiring managers look for during a 10-second resume review."
+      open={isOpen}
+      onOpenChange={setIsOpen}
+      toggleAriaLabel="Toggle Recruiter Tips"
+    >
           <div className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
             {report.items.map((item) => (
               <div
@@ -72,8 +53,6 @@ export function RecruiterTipsPanel({ report }: RecruiterTipsPanelProps) {
               </div>
             ))}
           </div>
-        </CardContent>
-      ) : null}
-    </Card>
+    </CollapsibleSectionCard>
   );
 }

@@ -23,7 +23,6 @@ interface ApplicationSelectorProps {
 export function ApplicationSelector({
   applications,
   selectedIds,
-  labelLanguage,
   onApply,
 }: ApplicationSelectorProps) {
   const [draftIds, setDraftIds] = React.useState<string[]>(() => [...selectedIds]);
@@ -59,15 +58,13 @@ export function ApplicationSelector({
     );
   };
 
-  const isVi = labelLanguage === "VI";
-
   return (
     <Card className="border-slate-200 bg-white">
       <CardHeader className="pb-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2 text-sm font-semibold text-slate-900">
             <Layers className="h-4 w-4 text-slate-600" />
-            {isVi ? "Chọn hồ sơ để gộp" : "Target Applications"}
+            Target Applications
             <Badge variant="secondary" className="text-[11px]">
               {draftIds.length}/{applications.length}
             </Badge>
@@ -81,7 +78,7 @@ export function ApplicationSelector({
               onClick={handleSelectAll}
               disabled={applications.length === 0}
             >
-              {isVi ? "Tất cả" : "All"}
+              All
             </Button>
             {sameIndustryAnchor ? (
               <Button
@@ -91,8 +88,7 @@ export function ApplicationSelector({
                 className="h-7 px-2.5 text-xs"
                 onClick={handleSameIndustry}
               >
-                {isVi ? "Cùng ngành" : "Same industry"} (
-                {INDUSTRY_LABELS[sameIndustryAnchor]})
+                Same industry ({INDUSTRY_LABELS[sameIndustryAnchor]})
               </Button>
             ) : null}
             <Button
@@ -103,7 +99,7 @@ export function ApplicationSelector({
               onClick={() => onApply(draftIds)}
             >
               <Filter className="mr-1 h-3 w-3" />
-              {isVi ? "Áp dụng" : "Apply"}
+              Apply
             </Button>
           </div>
         </div>
@@ -111,12 +107,10 @@ export function ApplicationSelector({
       <CardContent>
         {applications.length === 0 ? (
           <p className="text-xs text-slate-500">
-            {isVi
-              ? "Chưa có hồ sơ CV–JD nào. Hãy tạo bản quét mới trên Dashboard."
-              : "No CV–JD applications found yet. Create a scan from the Dashboard."}
+            No CV–JD applications found yet. Create a scan from the Dashboard.
           </p>
         ) : (
-          <div className="grid max-h-44 gap-2 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid max-h-64 gap-2 overflow-x-hidden overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3">
             {applications.map((app) => {
               const checked = draftIds.includes(app.id);
               const atCap = !checked && draftIds.length >= VAULT_MAX_APPLICATIONS;
@@ -128,7 +122,7 @@ export function ApplicationSelector({
                   aria-checked={checked}
                   disabled={atCap}
                   onClick={() => handleToggle(app.id)}
-                  className={`flex items-start gap-2.5 rounded-lg border p-2.5 text-left transition ${
+                  className={`flex w-full min-w-0 items-start gap-2.5 rounded-lg border p-2.5 text-left transition ${
                     checked
                       ? "border-slate-900 bg-slate-50"
                       : atCap

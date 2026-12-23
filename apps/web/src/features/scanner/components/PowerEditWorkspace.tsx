@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ChevronDown, ChevronUp, Layers, RefreshCw, X } from "lucide-react";
+import { Layers, RefreshCw, X } from "lucide-react";
 import {
   CV_MIN_TEXT_CHARS,
   compareSkills,
@@ -17,9 +17,9 @@ import {
   type InterviewSessionSummaryDto,
   type XyzSuggestion
 } from "@career-os/shared";
+import { CollapsibleSectionCard } from "@/components/shared/CollapsibleSectionCard";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DebriefHistoryCard } from "@/features/debrief";
 import { InterviewPipelineBar } from "@/features/interview";
 import { apiFetch } from "@/lib/api-client";
@@ -385,7 +385,7 @@ export function PowerEditWorkspace({
             className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition hover:bg-slate-50 hover:text-slate-900"
           >
             <Layers className="h-3.5 w-3.5" />
-            Mở trong Vault
+            Open in Vault
           </Link>
           <Button
             type="button"
@@ -443,7 +443,7 @@ export function PowerEditWorkspace({
           appliedLineSignal={appliedLineSignal}
         />
 
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <ScoreSummary scannedScore={scannedScore} provider={provider} liveAts={liveAts} />
 
           <InterviewPipelineBar
@@ -461,33 +461,14 @@ export function PowerEditWorkspace({
           />
 
           {summary ? (
-            <Card>
-              <CardHeader className={isOverviewOpen ? "pb-2" : "py-3.5"}>
-                <div className="flex items-center justify-between gap-2">
-                  <CardTitle className="text-base">AI Overview</CardTitle>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    aria-expanded={isOverviewOpen}
-                    aria-label="Toggle AI Overview"
-                    onClick={() => setIsOverviewOpen((prev) => !prev)}
-                    className="h-7 w-7 p-0 text-slate-500 hover:text-slate-900"
-                  >
-                    {isOverviewOpen ? (
-                      <ChevronUp className="h-4 w-4" />
-                    ) : (
-                      <ChevronDown className="h-4 w-4" />
-                    )}
-                  </Button>
-                </div>
-              </CardHeader>
-              {isOverviewOpen ? (
-                <CardContent>
-                  <p className="text-sm leading-relaxed text-slate-700">{summary}</p>
-                </CardContent>
-              ) : null}
-            </Card>
+            <CollapsibleSectionCard
+              title="AI Overview"
+              open={isOverviewOpen}
+              onOpenChange={setIsOverviewOpen}
+              toggleAriaLabel="Toggle AI Overview"
+            >
+              <p className="text-sm leading-relaxed text-slate-700">{summary}</p>
+            </CollapsibleSectionCard>
           ) : null}
 
           <SearchabilityPanel report={searchabilityReport} />

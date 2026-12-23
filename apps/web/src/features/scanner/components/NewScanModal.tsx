@@ -30,8 +30,12 @@ export function NewScanModal() {
 
   return (
     <>
-      <Button type="button" onClick={() => setIsOpen(true)}>
-        <Plus className="h-4 w-4" />
+      <Button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        className="h-9 gap-1.5 px-3.5 text-xs"
+      >
+        <Plus className="h-3.5 w-3.5" />
         New CV-JD Scan
       </Button>
 
@@ -56,11 +60,6 @@ export function NewScanModal() {
                   <Sparkles className="h-5 w-5 text-slate-800" />
                   New CV-JD Scan
                 </h2>
-                <p className="mt-1 text-xs text-slate-600">
-                  Upload your resume (.pdf) or paste CV text directly alongside
-                  a Job Description to launch ATS diagnostics and the Markdown
-                  CV Studio.
-                </p>
               </div>
               <button
                 type="button"

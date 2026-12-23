@@ -183,7 +183,7 @@ export function buildActiveFilterChips(
   if (state.q.trim()) {
     chips.push({
       key: "q",
-      prefix: "Từ khóa",
+      prefix: "Keyword",
       value: state.q.trim(),
       nextState: { ...state, q: "", page: 1 },
     });
@@ -192,7 +192,7 @@ export function buildActiveFilterChips(
   if (state.round !== "ALL") {
     chips.push({
       key: `round:${state.round}`,
-      prefix: "Vòng phỏng vấn",
+      prefix: "Round",
       value: QUESTION_ROUND_SHORT_LABELS[state.round],
       nextState: { ...state, round: "ALL", page: 1 },
     });
@@ -201,7 +201,7 @@ export function buildActiveFilterChips(
   for (const code of state.industryGroups) {
     chips.push({
       key: `group:${code}`,
-      prefix: "Ngành nghề",
+      prefix: "Category",
       value: TAXONOMY_GROUP_LABEL_MAP.get(code) ?? code,
       nextState: {
         ...state,
@@ -214,7 +214,7 @@ export function buildActiveFilterChips(
   for (const code of state.disciplines) {
     chips.push({
       key: `discipline:${code}`,
-      prefix: "Ngành nghề",
+      prefix: "Category",
       value: TAXONOMY_DISCIPLINE_LABEL_MAP.get(code) ?? code,
       nextState: {
         ...state,
@@ -227,7 +227,7 @@ export function buildActiveFilterChips(
   for (const code of state.roles) {
     chips.push({
       key: `role:${code}`,
-      prefix: "Ngành nghề",
+      prefix: "Category",
       value: TAXONOMY_ROLE_LABEL_MAP.get(code) ?? code,
       nextState: {
         ...state,
@@ -240,7 +240,7 @@ export function buildActiveFilterChips(
   if (state.level !== "ALL") {
     chips.push({
       key: `level:${state.level}`,
-      prefix: "Cấp độ kinh nghiệm",
+      prefix: "Experience Level",
       value: QUESTION_LEVEL_LABELS[state.level],
       nextState: { ...state, level: "ALL", page: 1 },
     });
@@ -249,8 +249,8 @@ export function buildActiveFilterChips(
   if (state.includeGeneral) {
     chips.push({
       key: "general",
-      prefix: "Câu hỏi chung",
-      value: "Hiển thị",
+      prefix: "General Questions",
+      value: "Shown",
       nextState: { ...state, includeGeneral: false, page: 1 },
     });
   }

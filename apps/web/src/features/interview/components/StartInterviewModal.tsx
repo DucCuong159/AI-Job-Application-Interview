@@ -197,7 +197,7 @@ function StartInterviewModalContent({
                 onClick={() => setLanguage("VI")}
                 disabled={isSubmitting}
               >
-                Tiếng Việt (VI)
+                Vietnamese (VI)
               </Button>
               <Button
                 type="button"
