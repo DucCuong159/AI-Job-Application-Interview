@@ -2,12 +2,15 @@
 
 import * as React from "react";
 import {
+  INTERVIEW_ROUND_TYPES,
   QUESTION_DIFFICULTIES,
   QUESTION_DIFFICULTY_LABELS,
   QUESTION_LEVEL_LABELS,
   QUESTION_LEVELS,
   QUESTION_MAX_TAGS,
+  QUESTION_ROUND_SHORT_LABELS,
   QUESTION_TAXONOMY,
+  type InterviewRoundType,
   type QuestionBankItemDto,
   type QuestionDifficulty,
   type QuestionLevel,
@@ -40,6 +43,9 @@ export function AddQuestionModal({
   );
   const [questionTextEn, setQuestionTextEn] = React.useState(
     editingQuestion?.questionTextEn ?? "",
+  );
+  const [roundType, setRoundType] = React.useState<InterviewRoundType>(
+    editingQuestion?.roundType ?? "SPECIALIST_TECHNICAL",
   );
   const [level, setLevel] = React.useState<QuestionLevel>(
     editingQuestion?.level ?? "MID",
@@ -129,6 +135,7 @@ export function AddQuestionModal({
     const payload = {
       ...(trimmedVi ? { questionTextVi: trimmedVi } : {}),
       ...(trimmedEn ? { questionTextEn: trimmedEn } : {}),
+      roundType,
       level,
       difficulty,
       isGeneral,
@@ -234,7 +241,29 @@ export function AddQuestionModal({
             ) : null}
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="qb-round">Vòng phỏng vấn</Label>
+              <select
+                id="qb-round"
+                value={roundType}
+                onChange={(event) => {
+                  const nextRound = event.target.value as InterviewRoundType;
+                  setRoundType(nextRound);
+                  if (!isEdit) {
+                    setIsGeneral(nextRound !== "SPECIALIST_TECHNICAL");
+                  }
+                }}
+                className="h-9 w-full rounded-md border border-slate-300 bg-white px-2.5 text-xs"
+              >
+                {INTERVIEW_ROUND_TYPES.map((rt) => (
+                  <option key={rt} value={rt}>
+                    {QUESTION_ROUND_SHORT_LABELS[rt]}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             <div className="space-y-1.5">
               <Label htmlFor="qb-level">Kinh nghiệm</Label>
               <select

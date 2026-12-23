@@ -1,6 +1,18 @@
 import { z } from "zod";
+import type { InterviewRoundType } from "../constants/interview";
 import { validateTaxonomyPath } from "../constants/question-taxonomy";
-import { interviewLanguageSchema, type InterviewLanguage } from "./interview.schema";
+import {
+  interviewLanguageSchema,
+  interviewRoundTypeSchema,
+  type InterviewLanguage,
+} from "./interview.schema";
+
+export const QUESTION_ROUND_SHORT_LABELS: Record<InterviewRoundType, string> = {
+  HR_SCREENING: "Vòng 1: HR Screening",
+  SPECIALIST_TECHNICAL: "Vòng 2: Chuyên môn",
+  CEO_EXECUTIVE: "Vòng 3: CEO / Lãnh đạo",
+  OFFER_NEGOTIATION: "Vòng 4: Đàm phán Offer",
+};
 
 export const QUESTION_LEVELS = [
   "FRESHER",
@@ -76,6 +88,7 @@ export const listQuestionsQuerySchema = z.object({
   disciplines: csvCodeArraySchema(),
   roles: csvCodeArraySchema(),
   level: z.enum(QUESTION_LEVELS).optional(),
+  roundType: interviewRoundTypeSchema.optional(),
   includeGeneral: booleanFlagSchema,
   sort: z.enum(QUESTION_SORT_MODES).default("popular"),
   page: z.coerce.number().int().min(1).max(1000).default(1),
@@ -132,6 +145,7 @@ export const createQuestionSchema = z
   .object({
     questionTextVi: optionalQuestionTextSchema,
     questionTextEn: optionalQuestionTextSchema,
+    roundType: interviewRoundTypeSchema.default("SPECIALIST_TECHNICAL"),
     level: z.enum(QUESTION_LEVELS),
     difficulty: z.enum(QUESTION_DIFFICULTIES).default("MEDIUM"),
     isGeneral: z.boolean().default(false),
@@ -219,6 +233,7 @@ export const updateQuestionSchema = z
   .object({
     questionTextVi: questionTextSchema.optional(),
     questionTextEn: questionTextSchema.optional(),
+    roundType: interviewRoundTypeSchema.optional(),
     level: z.enum(QUESTION_LEVELS).optional(),
     difficulty: z.enum(QUESTION_DIFFICULTIES).optional(),
     isGeneral: z.boolean().optional(),
@@ -268,6 +283,7 @@ export interface QuestionBankItemDto {
   slug: string;
   questionTextVi: string;
   questionTextEn: string;
+  roundType: InterviewRoundType;
   level: QuestionLevel;
   difficulty: QuestionDifficulty;
   isGeneral: boolean;
