@@ -1,11 +1,20 @@
 import {
   QUESTION_BANK_DEFAULT_LIMIT,
+  QUESTION_LEVEL_LABELS,
   QUESTION_LEVELS,
   QUESTION_SORT_MODES,
+  QUESTION_TAXONOMY,
   type InterviewLanguage,
   type QuestionLevel,
   type QuestionSortMode,
 } from "@career-os/shared";
+
+export interface ActiveFilterChip {
+  key: string;
+  prefix: string;
+  value: string;
+  nextState: QuestionBankFilterState;
+}
 
 export interface QuestionBankFilterState {
   q: string;
@@ -122,4 +131,105 @@ export function toQuestionBankApiQueryString(
   params.set("page", String(state.page));
   params.set("limit", String(limit));
   return params.toString();
+}
+
+const TAXONOMY_GROUP_LABEL_MAP = new Map(
+  QUESTION_TAXONOMY.map((g) => [g.code, g.label]),
+);
+const TAXONOMY_DISCIPLINE_LABEL_MAP = new Map(
+  QUESTION_TAXONOMY.flatMap((g) => g.disciplines.map((d) => [d.code, d.label])),
+);
+const TAXONOMY_ROLE_LABEL_MAP = new Map(
+  QUESTION_TAXONOMY.flatMap((g) =>
+    g.disciplines.flatMap((d) => d.roles.map((r) => [r.code, r.label])),
+  ),
+);
+
+export function clearAllQuestionBankFilters(
+  state: QuestionBankFilterState,
+): QuestionBankFilterState {
+  return {
+    ...state,
+    q: "",
+    industryGroups: [],
+    disciplines: [],
+    roles: [],
+    level: "ALL",
+    includeGeneral: false,
+    page: 1,
+  };
+}
+
+export function buildActiveFilterChips(
+  state: QuestionBankFilterState,
+): ActiveFilterChip[] {
+  const chips: ActiveFilterChip[] = [];
+
+  if (state.q.trim()) {
+    chips.push({
+      key: "q",
+      prefix: "Từ khóa",
+      value: state.q.trim(),
+      nextState: { ...state, q: "", page: 1 },
+    });
+  }
+
+  for (const code of state.industryGroups) {
+    chips.push({
+      key: `group:${code}`,
+      prefix: "Ngành nghề",
+      value: TAXONOMY_GROUP_LABEL_MAP.get(code) ?? code,
+      nextState: {
+        ...state,
+        industryGroups: state.industryGroups.filter((item) => item !== code),
+        page: 1,
+      },
+    });
+  }
+
+  for (const code of state.disciplines) {
+    chips.push({
+      key: `discipline:${code}`,
+      prefix: "Ngành nghề",
+      value: TAXONOMY_DISCIPLINE_LABEL_MAP.get(code) ?? code,
+      nextState: {
+        ...state,
+        disciplines: state.disciplines.filter((item) => item !== code),
+        page: 1,
+      },
+    });
+  }
+
+  for (const code of state.roles) {
+    chips.push({
+      key: `role:${code}`,
+      prefix: "Ngành nghề",
+      value: TAXONOMY_ROLE_LABEL_MAP.get(code) ?? code,
+      nextState: {
+        ...state,
+        roles: state.roles.filter((item) => item !== code),
+        page: 1,
+      },
+    });
+  }
+
+  if (state.level !== "ALL") {
+    chips.push({
+      key: `level:${state.level}`,
+      prefix: "Cấp độ kinh nghiệm",
+      value: QUESTION_LEVEL_LABELS[state.level],
+      nextState: { ...state, level: "ALL", page: 1 },
+    });
+  }
+
+  if (state.includeGeneral) {
+    chips.push({
+      key: "general",
+      prefix: "Câu hỏi chung",
+      value: "Hiển thị",
+      nextState: { ...state, includeGeneral: false, page: 1 },
+    });
+  }
+
+  return chips;
 }

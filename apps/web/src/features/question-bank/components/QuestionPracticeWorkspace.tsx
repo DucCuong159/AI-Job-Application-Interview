@@ -296,7 +296,7 @@ export function QuestionPracticeWorkspace({
           className="inline-flex items-center gap-1.5 font-medium text-slate-600 transition hover:text-slate-900"
         >
           <ArrowLeft className="h-4 w-4" />
-          Ngân hàng câu hỏi
+          Question Bank
         </Link>
         <Link href="/dashboard" className="text-slate-500 transition hover:text-slate-900">
           Dashboard
@@ -318,7 +318,7 @@ export function QuestionPracticeWorkspace({
                 {QUESTION_LEVEL_LABELS[question.level]}
               </Badge>
               {question.isGeneral ? (
-                <Badge variant="outline" className="border-blue-200 bg-blue-50 text-[11px] text-blue-700">
+                <Badge variant="outline" className="border-slate-300 bg-slate-100 text-[11px] text-slate-700">
                   Câu hỏi chung
                 </Badge>
               ) : taxonomy.roleLabel || taxonomy.disciplineLabel || taxonomy.groupLabel ? (
@@ -344,7 +344,7 @@ export function QuestionPracticeWorkspace({
                 onClick={() => handleLanguageChange("VI")}
                 className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
                   activeLanguage === "VI"
-                    ? "bg-white text-blue-700 shadow-xs"
+                    ? "bg-white text-slate-900 shadow-xs"
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
@@ -356,7 +356,7 @@ export function QuestionPracticeWorkspace({
                 onClick={() => handleLanguageChange("EN")}
                 className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
                   activeLanguage === "EN"
-                    ? "bg-white text-blue-700 shadow-xs"
+                    ? "bg-white text-slate-900 shadow-xs"
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
@@ -460,7 +460,7 @@ export function QuestionPracticeWorkspace({
                 type="submit"
                 size="sm"
                 disabled={submitting || voiceStatus !== "idle" || answerText.trim().length < 10}
-                className="gap-1.5 bg-blue-600 px-5 text-xs font-semibold text-white hover:bg-blue-700"
+                className="gap-1.5 bg-slate-900 px-5 text-xs font-semibold text-white hover:bg-slate-800"
               >
                 {submitting ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -528,9 +528,9 @@ export function QuestionPracticeWorkspace({
             </div>
 
             {latestAttempt.feedback.optimalAnswer ? (
-              <div className="rounded-lg border border-blue-200 bg-blue-50/50 p-3.5">
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5">
                 <div className="mb-1.5 flex items-center justify-between gap-2">
-                  <p className="font-semibold text-blue-900">Câu trả lời mẫu tối ưu</p>
+                  <p className="font-semibold text-slate-900">Câu trả lời mẫu tối ưu</p>
                   <Button
                     type="button"
                     variant="outline"

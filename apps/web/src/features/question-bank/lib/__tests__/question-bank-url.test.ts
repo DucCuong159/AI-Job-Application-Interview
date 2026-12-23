@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildActiveFilterChips,
   buildQuestionBankHref,
+  clearAllQuestionBankFilters,
   parseQuestionBankSearchParams,
   toQuestionBankApiQueryString,
 } from "../question-bank-url";
@@ -75,5 +77,53 @@ describe("question-bank-url", () => {
     expect(parsed.language).toBe("VI");
     expect(parsed.sort).toBe("popular");
     expect(parsed.page).toBe(1);
+  });
+
+  it("builds removable active filter chips and clears all filters while keeping language & sort", () => {
+    const state = parseQuestionBankSearchParams({
+      q: "React",
+      industryGroups: "it",
+      disciplines: "software_engineering",
+      roles: "frontend_developer",
+      level: "FRESHER",
+      lang: "EN",
+      general: "1",
+      sort: "newest",
+      page: "3",
+    });
+
+    const chips = buildActiveFilterChips(state);
+    expect(chips.map((c) => `${c.prefix}: ${c.value}`)).toEqual([
+      "Từ khóa: React",
+      "Ngành nghề: CÔNG NGHỆ THÔNG TIN",
+      "Ngành nghề: Software Engineering",
+      "Ngành nghề: Frontend Developer",
+      "Cấp độ kinh nghiệm: Mới tốt nghiệp",
+      "Câu hỏi chung: Hiển thị",
+    ]);
+
+    // Removing a single chip resets page to 1 and only removes that filter
+    const roleChip = chips.find((c) => c.value === "Frontend Developer");
+    expect(roleChip?.nextState.roles).toEqual([]);
+    expect(roleChip?.nextState.industryGroups).toEqual(["it"]);
+    expect(roleChip?.nextState.page).toBe(1);
+
+    const generalChip = chips.find((c) => c.prefix === "Câu hỏi chung");
+    expect(generalChip?.nextState.includeGeneral).toBe(false);
+    expect(generalChip?.nextState.level).toBe("FRESHER");
+
+    const cleared = clearAllQuestionBankFilters(state);
+    expect(cleared).toEqual({
+      q: "",
+      industryGroups: [],
+      disciplines: [],
+      roles: [],
+      level: "ALL",
+      language: "EN",
+      includeGeneral: false,
+      sort: "newest",
+      page: 1,
+    });
+    expect(buildActiveFilterChips(cleared)).toEqual([]);
   });
 });

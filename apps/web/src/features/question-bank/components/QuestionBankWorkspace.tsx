@@ -24,6 +24,7 @@ import {
   Plus,
   Search,
   TrendingUp,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -31,7 +32,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { apiFetch } from "@/lib/api-client";
 import {
+  buildActiveFilterChips,
   buildQuestionBankHref,
+  clearAllQuestionBankFilters,
   type QuestionBankFilterState,
 } from "../lib/question-bank-url";
 import { AddQuestionModal } from "./AddQuestionModal";
@@ -63,6 +66,11 @@ export function QuestionBankWorkspace({
     filters.industryGroups.length +
     filters.disciplines.length +
     filters.roles.length;
+
+  const activeChips = React.useMemo(
+    () => buildActiveFilterChips(filters),
+    [filters],
+  );
 
   const navigateWithFilters = (patch: Partial<QuestionBankFilterState>) => {
     const next: QuestionBankFilterState = {
@@ -147,43 +155,50 @@ export function QuestionBankWorkspace({
   ].join("|");
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      {/* Hero Banner matching reference screenshot */}
-      <section className="bg-gradient-to-r from-blue-900 via-blue-800 to-indigo-800 px-4 py-10 text-white sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-6xl space-y-3">
-          <div className="flex flex-wrap items-center gap-4 text-xs font-medium text-blue-100">
+    <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+      {/* Header matching Dashboard & Interview Vault */}
+      <header className="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-3 text-sm">
             <Link
               href={isAuthenticated ? "/dashboard" : "/"}
-              className="inline-flex items-center gap-1 transition hover:text-white"
+              className="inline-flex items-center gap-1.5 font-medium text-slate-600 transition-colors hover:text-slate-900"
             >
-              <ArrowLeft className="h-3.5 w-3.5" />
+              <ArrowLeft className="h-4 w-4" />
               {isAuthenticated ? "Dashboard" : "Trang chủ"}
             </Link>
             {isAuthenticated ? (
               <Link
                 href="/vault"
-                className="inline-flex items-center gap-1 transition hover:text-white"
+                className="inline-flex items-center gap-1 text-slate-500 transition-colors hover:text-slate-900"
               >
                 <Layers className="h-3.5 w-3.5" />
                 Interview Vault
               </Link>
             ) : null}
           </div>
-
-          <div className="text-center">
-            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-              Ngân hàng câu hỏi
-            </h1>
-            <p className="mx-auto mt-2 max-w-2xl text-sm text-blue-100">
-              Luyện tập từng câu hỏi phỏng vấn thực chiến theo đúng ngành nghề, vị trí và cấp bậc cùng AI.
-            </p>
-          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            Question Bank
+          </h1>
+          <p className="text-sm text-slate-600">
+            Luyện tập từng câu hỏi phỏng vấn thực chiến theo đúng ngành nghề, vị trí và cấp bậc cùng AI.
+          </p>
         </div>
-      </section>
 
-      <main className="mx-auto -mt-5 max-w-6xl space-y-5 px-4 pb-12 sm:px-6 lg:px-8">
+        <Button
+          type="button"
+          size="sm"
+          onClick={handleAddClick}
+          className="h-9 gap-1.5 bg-slate-900 px-4 text-xs font-medium text-white hover:bg-slate-800"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          Thêm câu hỏi
+        </Button>
+      </header>
+
+      <div className="space-y-5">
         {/* Search & Filter Panel */}
-        <Card className="border-slate-200 bg-white shadow-sm">
+        <Card className="border-slate-200 bg-white shadow-xs">
           <CardContent className="space-y-4 p-4 sm:p-5">
             <form key={filters.q} onSubmit={handleSearchSubmit} className="flex gap-2">
               <div className="relative flex-1">
@@ -198,7 +213,11 @@ export function QuestionBankWorkspace({
                   className="h-10 rounded-lg border-slate-300 pl-9 text-sm"
                 />
               </div>
-              <Button type="submit" size="sm" className="h-10 px-4 text-xs">
+              <Button
+                type="submit"
+                size="sm"
+                className="h-10 bg-slate-900 px-4 text-xs text-white hover:bg-slate-800"
+              >
                 Tìm kiếm
               </Button>
             </form>
@@ -209,7 +228,7 @@ export function QuestionBankWorkspace({
                 onClick={() => setTaxonomyOpen(true)}
                 className={`inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-xs font-medium transition ${
                   selectedPositionCount > 0
-                    ? "border-blue-600 bg-blue-50 text-blue-700"
+                    ? "border-slate-900 bg-slate-900 text-white"
                     : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
                 }`}
               >
@@ -230,7 +249,7 @@ export function QuestionBankWorkspace({
                     })
                   }
                   aria-label="Lọc theo cấp bậc kinh nghiệm"
-                  className="h-9 rounded-lg border border-slate-300 bg-white pl-8 pr-7 text-xs font-medium text-slate-700 focus:border-blue-500 focus:outline-none"
+                  className="h-9 rounded-lg border border-slate-300 bg-white pl-8 pr-7 text-xs font-medium text-slate-700 focus:border-slate-500 focus:outline-none"
                 >
                   <option value="ALL">Tất cả kinh nghiệm</option>
                   {QUESTION_LEVELS.map((lv) => (
@@ -248,11 +267,54 @@ export function QuestionBankWorkspace({
                   onChange={(event) =>
                     navigateWithFilters({ includeGeneral: event.target.checked })
                   }
-                  className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                  className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-500"
                 />
                 Hiển thị câu hỏi chung
               </label>
             </div>
+
+            {activeChips.length > 0 ? (
+              <div className="space-y-2 border-t border-slate-100 pt-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  {activeChips.map((chip) => (
+                    <span
+                      key={chip.key}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-xs text-slate-700"
+                    >
+                      <span>
+                        {chip.prefix}:{" "}
+                        <strong className="font-semibold text-slate-900">
+                          {chip.value}
+                        </strong>
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={`Xóa bộ lọc ${chip.prefix}: ${chip.value}`}
+                        onClick={() =>
+                          router.replace(buildQuestionBankHref(chip.nextState))
+                        }
+                        className="rounded-full p-0.5 text-slate-500 transition hover:bg-slate-200 hover:text-slate-900"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    router.replace(
+                      buildQuestionBankHref(
+                        clearAllQuestionBankFilters(filters),
+                      ),
+                    )
+                  }
+                  className="text-xs font-medium text-slate-600 underline underline-offset-4 transition hover:text-slate-900"
+                >
+                  Xóa tất cả
+                </button>
+              </div>
+            ) : null}
           </CardContent>
         </Card>
 
@@ -272,10 +334,11 @@ export function QuestionBankWorkspace({
                   onChange={(event) =>
                     navigateWithFilters({
                       language: event.target.value as InterviewLanguage,
+                      page: filters.page,
                     })
                   }
                   aria-label="Ngôn ngữ hiển thị câu hỏi"
-                  className="h-8 rounded-lg border border-slate-300 bg-white pl-8 pr-6 text-xs font-medium text-slate-700 focus:border-blue-500 focus:outline-none"
+                  className="h-8 rounded-lg border border-slate-300 bg-white pl-8 pr-6 text-xs font-medium text-slate-700 focus:border-slate-500 focus:outline-none"
                 >
                   <option value="VI">Tiếng Việt</option>
                   <option value="EN">English</option>
@@ -293,22 +356,12 @@ export function QuestionBankWorkspace({
                   })
                 }
                 aria-label="Sắp xếp câu hỏi"
-                className="h-8 rounded-lg border border-slate-300 bg-white pl-8 pr-6 text-xs font-medium text-slate-700 focus:border-blue-500 focus:outline-none"
+                className="h-8 rounded-lg border border-slate-300 bg-white pl-8 pr-6 text-xs font-medium text-slate-700 focus:border-slate-500 focus:outline-none"
               >
                 <option value="popular">Phổ biến nhất</option>
                 <option value="newest">Mới nhất</option>
               </select>
             </div>
-
-            <Button
-              type="button"
-              size="sm"
-              onClick={handleAddClick}
-              className="h-8 gap-1 rounded-full bg-blue-600 px-3.5 text-xs font-semibold text-white hover:bg-blue-700"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Thêm câu hỏi
-            </Button>
           </div>
         </div>
 
@@ -378,7 +431,7 @@ export function QuestionBankWorkspace({
             </Button>
           </div>
         ) : null}
-      </main>
+      </div>
 
       {taxonomyOpen ? (
         <TaxonomyPickerModal
@@ -403,6 +456,6 @@ export function QuestionBankWorkspace({
           onSaved={handleSaved}
         />
       ) : null}
-    </div>
+    </main>
   );
 }

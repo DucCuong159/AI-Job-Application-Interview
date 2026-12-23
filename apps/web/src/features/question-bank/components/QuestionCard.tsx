@@ -60,7 +60,7 @@ export function QuestionCard({
             {question.isGeneral ? (
               <Badge
                 variant="outline"
-                className="rounded-md border-blue-200 bg-blue-50 px-2 py-0.5 text-[10px] text-blue-700"
+                className="rounded-md border-slate-300 bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-700"
               >
                 Câu hỏi chung
               </Badge>
@@ -129,7 +129,7 @@ export function QuestionCard({
 
           <Link
             href={`/question-bank/${encodeURIComponent(question.id)}/practice?lang=${displayLanguage}`}
-            className="inline-flex h-9 items-center justify-center rounded-full border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-800 transition hover:border-blue-600 hover:bg-blue-50 hover:text-blue-700"
+            className="inline-flex h-9 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-800 transition hover:border-slate-900 hover:bg-slate-900 hover:text-white"
           >
             Luyện câu này với AI
           </Link>

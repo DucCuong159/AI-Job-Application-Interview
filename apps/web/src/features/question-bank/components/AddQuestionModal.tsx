@@ -275,7 +275,7 @@ export function AddQuestionModal({
               type="checkbox"
               checked={isGeneral}
               onChange={(event) => setIsGeneral(event.target.checked)}
-              className="h-4 w-4 rounded border-slate-300 text-blue-600"
+              className="h-4 w-4 rounded border-slate-300 text-slate-900"
             />
             Đây là câu hỏi chung (Behavioral / HR Screening áp dụng cho mọi ngành)
           </label>
@@ -362,7 +362,7 @@ export function AddQuestionModal({
               type="submit"
               size="sm"
               disabled={submitting}
-              className="gap-1.5 bg-blue-600 text-white hover:bg-blue-700"
+              className="gap-1.5 bg-slate-900 text-white hover:bg-slate-800"
             >
               {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
               {isEdit ? "Lưu thay đổi" : "Đăng câu hỏi"}

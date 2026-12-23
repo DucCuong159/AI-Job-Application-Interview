@@ -146,8 +146,8 @@ export function TaxonomyPickerModal({
                       }}
                       className={`flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 transition ${
                         isActive
-                          ? "bg-blue-50 text-blue-700"
-                          : "text-slate-700 hover:bg-slate-100"
+                          ? "bg-slate-100 text-slate-900"
+                          : "text-slate-700 hover:bg-slate-50"
                       }`}
                     >
                       <button
@@ -164,7 +164,7 @@ export function TaxonomyPickerModal({
                         }}
                         className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
                           isChecked
-                            ? "border-blue-600 bg-blue-600 text-white"
+                            ? "border-slate-900 bg-slate-900 text-white"
                             : "border-slate-300 bg-white"
                         }`}
                       >
@@ -202,8 +202,8 @@ export function TaxonomyPickerModal({
                       onClick={() => setActiveDisciplineCode(disc.code)}
                       className={`flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 transition ${
                         isActive
-                          ? "bg-blue-50 text-blue-700"
-                          : "text-slate-700 hover:bg-slate-100"
+                          ? "bg-slate-100 text-slate-900"
+                          : "text-slate-700 hover:bg-slate-50"
                       }`}
                     >
                       <button
@@ -220,7 +220,7 @@ export function TaxonomyPickerModal({
                         }}
                         className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
                           isChecked
-                            ? "border-blue-600 bg-blue-600 text-white"
+                            ? "border-slate-900 bg-slate-900 text-white"
                             : "border-slate-300 bg-white"
                         }`}
                       >
@@ -264,7 +264,7 @@ export function TaxonomyPickerModal({
                         }
                         className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition ${
                           isChecked
-                            ? "border-blue-600 bg-blue-600 text-white"
+                            ? "border-slate-900 bg-slate-900 text-white"
                             : "border-slate-200 bg-slate-100 text-slate-700 hover:border-slate-300 hover:bg-slate-200"
                         }`}
                       >
@@ -296,7 +296,7 @@ export function TaxonomyPickerModal({
             type="button"
             size="sm"
             onClick={() => onApply(selection)}
-            className="gap-1.5 bg-blue-600 px-5 text-xs text-white hover:bg-blue-700"
+            className="gap-1.5 bg-slate-900 px-5 text-xs text-white hover:bg-slate-800"
           >
             Áp dụng {totalSelected > 0 ? `(${totalSelected})` : ""}
             <Check className="h-3.5 w-3.5" />

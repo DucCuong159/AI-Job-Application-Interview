@@ -138,7 +138,7 @@ export function VaultWorkspace({ vault }: VaultWorkspaceProps) {
               className="inline-flex items-center gap-1 text-slate-500 transition-colors hover:text-slate-900"
             >
               <BookOpen className="h-3.5 w-3.5" />
-              Ngân hàng câu hỏi
+              Question Bank
             </Link>
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
