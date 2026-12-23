@@ -223,4 +223,41 @@ describe("QuestionBankService", () => {
       statusCode: 404,
     });
   });
+
+  it("supports partial PATCH update preserving omitted fields and validates merged taxonomy", async () => {
+    const updateMock = vi.fn().mockResolvedValue(makeRow({ questionText: "Updated question text?" }));
+    const prisma = {
+      interviewQuestion: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: "q_1",
+          createdById: "user_1",
+          isGeneral: false,
+          industryGroup: "it",
+          discipline: "software_engineering",
+          role: "frontend_developer",
+        }),
+        update: updateMock,
+      },
+    } as unknown as PrismaService;
+    const service = new QuestionBankService(
+      prisma,
+      { mode: "mock", evaluate: vi.fn() },
+      { transcribeAudio: vi.fn() },
+    );
+
+    await service.update("user_1", "q_1", { questionText: "Updated question text?" });
+    expect(updateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "q_1" },
+        data: { questionText: "Updated question text?" },
+      }),
+    );
+
+    await expect(
+      service.update("user_1", "q_1", { industryGroup: "sales" }),
+    ).rejects.toMatchObject({
+      code: "INVALID_TAXONOMY",
+      statusCode: 400,
+    });
+  });
 });

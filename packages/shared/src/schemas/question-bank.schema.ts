@@ -171,8 +171,55 @@ export const createQuestionSchema = z
 
 export type CreateQuestionInput = z.infer<typeof createQuestionSchema>;
 
-export const updateQuestionSchema = createQuestionSchema;
-export type UpdateQuestionInput = CreateQuestionInput;
+const optionalTagsArraySchema = z
+  .array(z.string().trim().min(1).max(40))
+  .max(20)
+  .transform((tags) => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const tag of tags) {
+      const key = tag.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(tag);
+      if (out.length >= QUESTION_MAX_TAGS) break;
+    }
+    return out;
+  })
+  .optional();
+
+const questionTextSchema = z
+  .string()
+  .trim()
+  .min(10, "Câu hỏi tối thiểu 10 ký tự")
+  .max(1000, "Câu hỏi tối đa 1000 ký tự");
+
+const optionalCompanyNameSchema = z
+  .string()
+  .trim()
+  .max(100)
+  .nullable()
+  .transform((val) => (val && val.length > 0 ? val : null))
+  .optional();
+
+export const updateQuestionSchema = z
+  .object({
+    questionText: questionTextSchema.optional(),
+    language: interviewLanguageSchema.optional(),
+    level: z.enum(QUESTION_LEVELS).optional(),
+    difficulty: z.enum(QUESTION_DIFFICULTIES).optional(),
+    isGeneral: z.boolean().optional(),
+    industryGroup: optionalTaxonomyCode,
+    discipline: optionalTaxonomyCode,
+    role: optionalTaxonomyCode,
+    companyName: optionalCompanyNameSchema,
+    tags: optionalTagsArraySchema,
+  })
+  .refine((data) => Object.values(data).some((value) => value !== undefined), {
+    message: "At least one field must be provided for update",
+  });
+
+export type UpdateQuestionInput = z.infer<typeof updateQuestionSchema>;
 
 export const practiceQuestionSchema = z.object({
   answerText: z

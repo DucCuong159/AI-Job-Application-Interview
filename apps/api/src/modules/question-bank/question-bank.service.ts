@@ -12,6 +12,7 @@ import {
   questionPracticeFeedbackSchema,
   type TranscribeInterviewResponse,
   type UpdateQuestionInput,
+  validateTaxonomyPath,
 } from "@career-os/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { SpeechService, type SpeechServicePort } from "../speech/speech.service";
@@ -233,7 +234,14 @@ export class QuestionBankService {
   ): Promise<QuestionBankItemDto> {
     const existing = await this.prisma.interviewQuestion.findUnique({
       where: { id },
-      select: { id: true, createdById: true },
+      select: {
+        id: true,
+        createdById: true,
+        isGeneral: true,
+        industryGroup: true,
+        discipline: true,
+        role: true,
+      },
     });
     if (!existing) {
       throw new QuestionBankServiceError("QUESTION_NOT_FOUND", "Question not found", 404);
@@ -246,24 +254,65 @@ export class QuestionBankService {
       );
     }
 
-    const updated = await this.prisma.interviewQuestion.update({
-      relationLoadStrategy: "join",
-      where: { id },
-      data: {
-        questionText: dto.questionText,
-        language: dto.language,
-        level: dto.level,
-        difficulty: dto.difficulty,
-        isGeneral: dto.isGeneral,
-        industryGroup: dto.isGeneral ? null : dto.industryGroup,
-        discipline: dto.isGeneral ? null : dto.discipline,
-        role: dto.isGeneral ? null : dto.role,
-        companyName: dto.companyName,
-        tagsJson: dto.tags,
-      },
-      select: QUESTION_SELECT,
-    });
-    return mapQuestion(updated, userId);
+    const nextIsGeneral = dto.isGeneral ?? existing.isGeneral;
+    const nextGroup =
+      dto.industryGroup !== undefined ? dto.industryGroup : existing.industryGroup;
+    const nextDiscipline =
+      dto.discipline !== undefined ? dto.discipline : existing.discipline;
+    const nextRole = dto.role !== undefined ? dto.role : existing.role;
+
+    const taxonomyChanged =
+      dto.isGeneral !== undefined ||
+      dto.industryGroup !== undefined ||
+      dto.discipline !== undefined ||
+      dto.role !== undefined;
+
+    if (!nextIsGeneral && taxonomyChanged) {
+      if (!nextGroup || !validateTaxonomyPath(nextGroup, nextDiscipline, nextRole)) {
+        throw new QuestionBankServiceError(
+          "INVALID_TAXONOMY",
+          "Nhóm ngành, ngành nghề hoặc vị trí chuyên môn không hợp lệ.",
+          400,
+        );
+      }
+    }
+
+    const data: Prisma.InterviewQuestionUpdateInput = {};
+    if (dto.questionText !== undefined) data.questionText = dto.questionText;
+    if (dto.language !== undefined) data.language = dto.language;
+    if (dto.level !== undefined) data.level = dto.level;
+    if (dto.difficulty !== undefined) data.difficulty = dto.difficulty;
+    if (dto.companyName !== undefined) data.companyName = dto.companyName;
+    if (dto.tags !== undefined) data.tagsJson = dto.tags;
+
+    if (dto.isGeneral !== undefined) {
+      data.isGeneral = dto.isGeneral;
+    }
+
+    if (nextIsGeneral && taxonomyChanged) {
+      data.industryGroup = null;
+      data.discipline = null;
+      data.role = null;
+    } else {
+      if (dto.industryGroup !== undefined) data.industryGroup = dto.industryGroup;
+      if (dto.discipline !== undefined) data.discipline = dto.discipline;
+      if (dto.role !== undefined) data.role = dto.role;
+    }
+
+    try {
+      const updated = await this.prisma.interviewQuestion.update({
+        relationLoadStrategy: "join",
+        where: { id },
+        data,
+        select: QUESTION_SELECT,
+      });
+      return mapQuestion(updated, userId);
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+        throw new QuestionBankServiceError("QUESTION_NOT_FOUND", "Question not found", 404);
+      }
+      throw error;
+    }
   }
 
   async delete(userId: string, id: string): Promise<void> {

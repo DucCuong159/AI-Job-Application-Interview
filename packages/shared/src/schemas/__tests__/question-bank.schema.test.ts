@@ -10,6 +10,7 @@ import {
   listQuestionsQuerySchema,
   practiceQuestionSchema,
   questionPracticeFeedbackSchema,
+  updateQuestionSchema,
 } from "../question-bank.schema";
 
 describe("question-taxonomy", () => {
@@ -150,5 +151,19 @@ describe("question-bank schemas", () => {
         followUpTip: "Explain trade-offs with pagination.",
       }).success,
     ).toBe(true);
+  });
+
+  it("supports partial updateQuestionSchema payloads without injecting create defaults and rejects empty updates", () => {
+    expect(updateQuestionSchema.safeParse({}).success).toBe(false);
+
+    const partial = updateQuestionSchema.parse({
+      questionText: "Updated question text with at least 10 chars?",
+    });
+    expect(partial).toEqual({
+      questionText: "Updated question text with at least 10 chars?",
+    });
+    expect("level" in partial).toBe(false);
+    expect("isGeneral" in partial).toBe(false);
+    expect("tags" in partial).toBe(false);
   });
 });
