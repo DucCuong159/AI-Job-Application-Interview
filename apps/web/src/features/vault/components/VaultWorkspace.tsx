@@ -10,7 +10,6 @@ import {
 } from "@career-os/shared";
 import {
   ArrowLeft,
-  BookOpen,
   CheckSquare,
   ChevronsDownUp,
   ChevronsUpDown,
@@ -38,8 +37,7 @@ interface VaultWorkspaceProps {
 
 export function VaultWorkspace({ vault }: VaultWorkspaceProps) {
   const router = useRouter();
-  const labels = VAULT_LABELS[vault.labelLanguage];
-  const isVi = vault.labelLanguage === "VI";
+  const labels = VAULT_LABELS.EN;
 
   const [sourceFilter, setSourceFilter] = React.useState<VaultSourceFilter>("ALL");
   const [roundFilter, setRoundFilter] = React.useState<VaultRoundFilter>("ALL");
@@ -133,18 +131,10 @@ export function VaultWorkspace({ vault }: VaultWorkspaceProps) {
               <ArrowLeft className="h-4 w-4" />
               Dashboard
             </Link>
-            <Link
-              href="/question-bank"
-              className="inline-flex items-center gap-1 text-slate-500 transition-colors hover:text-slate-900"
-            >
-              <BookOpen className="h-3.5 w-3.5" />
-              Question Bank
-            </Link>
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             {labels.title}
           </h1>
-          <p className="text-sm text-slate-600">{labels.subtitle}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -160,27 +150,6 @@ export function VaultWorkspace({ vault }: VaultWorkspaceProps) {
             }}
           />
         </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2 text-xs">
-        <Badge variant="secondary">
-          {isVi ? "Tổng" : "Total"}: {vault.stats.totalItems}
-        </Badge>
-        <Badge variant="outline" className="border-rose-200 bg-rose-50 text-rose-700">
-          Critical: {vault.stats.criticalCount}
-        </Badge>
-        <Badge variant="outline" className="border-amber-200 bg-amber-50 text-amber-800">
-          Weak: {vault.stats.weakCount}
-        </Badge>
-        <Badge variant="outline" className="border-slate-200 text-slate-600">
-          Debrief: {vault.stats.debriefItems}
-        </Badge>
-        <Badge variant="outline" className="border-slate-200 text-slate-600">
-          Mock Coach: {vault.stats.mockCoachItems}
-        </Badge>
-        <Badge variant="outline" className="border-slate-200 text-slate-600">
-          Mock Scorecard: {vault.stats.mockScorecardItems}
-        </Badge>
       </div>
 
       {/* a. Target Applications */}
@@ -205,7 +174,7 @@ export function VaultWorkspace({ vault }: VaultWorkspaceProps) {
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              {isVi ? "Câu yếu (<70)" : "Weak (<70)"}
+              Weak (&lt;70)
             </button>
             <button
               type="button"
@@ -216,7 +185,7 @@ export function VaultWorkspace({ vault }: VaultWorkspaceProps) {
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              {isVi ? "Tất cả câu" : "All questions"}
+              All questions
             </button>
           </div>
 
@@ -233,9 +202,7 @@ export function VaultWorkspace({ vault }: VaultWorkspaceProps) {
                 }`}
               >
                 {src === "ALL"
-                  ? isVi
-                    ? "Mọi nguồn"
-                    : "All sources"
+                  ? "All sources"
                   : src === "DEBRIEF"
                     ? "Debrief"
                     : "Mock"}
@@ -246,10 +213,10 @@ export function VaultWorkspace({ vault }: VaultWorkspaceProps) {
           <select
             value={roundFilter}
             onChange={(event) => setRoundFilter(event.target.value as VaultRoundFilter)}
-            aria-label={isVi ? "Lọc theo vòng phỏng vấn" : "Filter by interview round"}
+            aria-label="Filter by interview round"
             className="h-7 rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-700 focus:border-slate-400 focus:outline-none"
           >
-            <option value="ALL">{isVi ? "Mọi vòng (R1–R4)" : "All rounds (R1–R4)"}</option>
+            <option value="ALL">All rounds (R1–R4)</option>
             {Object.entries(VAULT_ROUND_LABELS).map(([key, label]) => (
               <option key={key} value={key}>
                 {label}
@@ -272,13 +239,7 @@ export function VaultWorkspace({ vault }: VaultWorkspaceProps) {
             ) : (
               <ChevronsDownUp className="h-3.5 w-3.5" />
             )}
-            {allVisibleCollapsed
-              ? isVi
-                ? "Mở tất cả"
-                : "Expand all"
-              : isVi
-                ? "Thu gọn tất cả"
-                : "Collapse all"}
+            {allVisibleCollapsed ? "Expand all" : "Collapse all"}
           </Button>
 
           <Button
@@ -294,16 +255,29 @@ export function VaultWorkspace({ vault }: VaultWorkspaceProps) {
             ) : (
               <Square className="h-3.5 w-3.5" />
             )}
-            {allVisibleSelected
-              ? isVi
-                ? "Bỏ chọn tất cả"
-                : "Deselect all"
-              : isVi
-                ? "Chọn tất cả"
-                : "Select all"}{" "}
-            ({selectedVisibleItems.length}/{visibleItems.length})
+            {allVisibleSelected ? "Deselect all" : "Select all"} (
+            {selectedVisibleItems.length}/{visibleItems.length})
           </Button>
         </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <Badge variant="secondary">Total: {vault.stats.totalItems}</Badge>
+        <Badge variant="outline" className="border-rose-200 bg-rose-50 text-rose-700">
+          Critical: {vault.stats.criticalCount}
+        </Badge>
+        <Badge variant="outline" className="border-amber-200 bg-amber-50 text-amber-800">
+          Weak: {vault.stats.weakCount}
+        </Badge>
+        <Badge variant="outline" className="border-slate-200 text-slate-600">
+          Debrief: {vault.stats.debriefItems}
+        </Badge>
+        <Badge variant="outline" className="border-slate-200 text-slate-600">
+          Mock Coach: {vault.stats.mockCoachItems}
+        </Badge>
+        <Badge variant="outline" className="border-slate-200 text-slate-600">
+          Mock Scorecard: {vault.stats.mockScorecardItems}
+        </Badge>
       </div>
 
       <VaultSummaryPanel
@@ -329,7 +303,7 @@ export function VaultWorkspace({ vault }: VaultWorkspaceProps) {
                 href="/dashboard"
                 className="inline-flex h-8 items-center rounded-md bg-slate-900 px-3 text-xs font-medium text-white hover:bg-slate-800"
               >
-                {isVi ? "Về Dashboard" : "Go to Dashboard"}
+                Go to Dashboard
               </Link>
             </div>
           </CardContent>

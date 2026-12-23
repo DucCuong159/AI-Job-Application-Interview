@@ -62,7 +62,7 @@ export default async function QuestionPracticePage({
     return (
       <main className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
         <Alert variant="destructive">
-          Không thể tải câu hỏi luyện tập (HTTP {questionRes.status}).
+          Failed to load practice question (HTTP {questionRes.status}).
         </Alert>
       </main>
     );

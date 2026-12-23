@@ -387,13 +387,13 @@ export function NewScanForm({
               className="h-10 shrink-0 gap-1.5 px-3 text-xs"
             >
               <Briefcase className="h-3.5 w-3.5" />
-              Chọn vị trí
+              Select role
             </Button>
           </div>
           {industry ? (
             <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] text-slate-700">
               <span>
-                Ngành:{" "}
+                Industry:{" "}
                 <strong className="font-semibold text-slate-900">
                   {INDUSTRY_LABELS[industry]}
                 </strong>

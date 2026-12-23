@@ -343,7 +343,7 @@ export function MarkdownCvStudio({
   }
 
   return (
-    <Card className="flex flex-col lg:sticky lg:top-6">
+    <Card className="flex min-w-0 flex-col overflow-hidden lg:sticky lg:top-6">
       <CardHeader className="space-y-3 border-b border-slate-200 pb-3">
         {/* Top Row: ATS Status Badges & Mode Switcher Tabs */}
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -486,7 +486,7 @@ export function MarkdownCvStudio({
             </label>
 
             <label className="inline-flex items-center gap-1.5 text-slate-600">
-              <span className="font-medium text-slate-700">Cỡ chữ</span>
+              <span className="font-medium text-slate-700">Font size</span>
               <input
                 type="range"
                 aria-label="CV font size"
@@ -507,7 +507,7 @@ export function MarkdownCvStudio({
             </label>
 
             <label className="inline-flex items-center gap-1.5 text-slate-600">
-              <span className="font-medium text-slate-700">Giãn dòng</span>
+              <span className="font-medium text-slate-700">Line spacing</span>
               <input
                 type="range"
                 aria-label="CV line spacing"
@@ -586,12 +586,12 @@ export function MarkdownCvStudio({
               ) : null}
             </div>
 
-            <div className="flex flex-1 flex-wrap items-center justify-end gap-1.5 sm:flex-initial">
+            <div className="flex w-full min-w-0 flex-wrap items-center justify-end gap-1.5 sm:w-auto sm:flex-initial">
               <Input
                 aria-label="PDF file name"
                 value={fileName}
                 onChange={(event) => setCustomFileName(event.target.value)}
-                className="h-8 w-48 font-mono text-xs sm:w-56"
+                className="h-8 min-w-0 flex-1 font-mono text-xs sm:w-56 sm:flex-initial"
                 placeholder="resume-cv.pdf"
               />
               <Button

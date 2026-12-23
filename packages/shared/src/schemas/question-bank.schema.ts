@@ -8,10 +8,10 @@ import {
 } from "./interview.schema";
 
 export const QUESTION_ROUND_SHORT_LABELS: Record<InterviewRoundType, string> = {
-  HR_SCREENING: "Vòng 1: HR Screening",
-  SPECIALIST_TECHNICAL: "Vòng 2: Chuyên môn",
-  CEO_EXECUTIVE: "Vòng 3: CEO / Lãnh đạo",
-  OFFER_NEGOTIATION: "Vòng 4: Đàm phán Offer",
+  HR_SCREENING: "Round 1: HR Screening",
+  SPECIALIST_TECHNICAL: "Round 2: Specialist Panel",
+  CEO_EXECUTIVE: "Round 3: CEO / Executive",
+  OFFER_NEGOTIATION: "Round 4: Offer Negotiation",
 };
 
 export const QUESTION_LEVELS = [
@@ -24,7 +24,7 @@ export const QUESTION_LEVELS = [
 export type QuestionLevel = (typeof QUESTION_LEVELS)[number];
 
 export const QUESTION_LEVEL_LABELS: Record<QuestionLevel, string> = {
-  FRESHER: "Mới tốt nghiệp",
+  FRESHER: "Fresher",
   JUNIOR: "Junior",
   MID: "Mid-level",
   SENIOR: "Senior",
@@ -35,9 +35,9 @@ export const QUESTION_DIFFICULTIES = ["EASY", "MEDIUM", "HARD"] as const;
 export type QuestionDifficulty = (typeof QUESTION_DIFFICULTIES)[number];
 
 export const QUESTION_DIFFICULTY_LABELS: Record<QuestionDifficulty, string> = {
-  EASY: "DỄ",
-  MEDIUM: "TRUNG BÌNH",
-  HARD: "KHÓ",
+  EASY: "EASY",
+  MEDIUM: "MEDIUM",
+  HARD: "HARD",
 };
 
 export const QUESTION_SORT_MODES = ["popular", "newest"] as const;
@@ -136,8 +136,8 @@ const optionalQuestionTextSchema = z
     },
     z
       .string()
-      .min(10, "Câu hỏi tối thiểu 10 ký tự")
-      .max(1000, "Câu hỏi tối đa 1000 ký tự")
+      .min(10, "Question must be at least 10 characters")
+      .max(1000, "Question must be at most 1000 characters")
       .optional(),
   );
 
@@ -166,7 +166,7 @@ export const createQuestionSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["questionTextVi"],
-        message: "Vui lòng nhập nội dung câu hỏi bằng Tiếng Việt hoặc Tiếng Anh.",
+        message: "Please enter question content in Vietnamese or English.",
       });
     }
     if (data.isGeneral) {
@@ -176,7 +176,7 @@ export const createQuestionSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["industryGroup"],
-        message: "Vui lòng chọn nhóm ngành hoặc đánh dấu là Câu hỏi chung.",
+        message: "Please select an industry group or mark as a General question.",
       });
       return;
     }
@@ -184,7 +184,7 @@ export const createQuestionSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["role"],
-        message: "Nhóm ngành, ngành nghề hoặc vị trí chuyên môn không hợp lệ.",
+        message: "Invalid industry group, discipline, or role selection.",
       });
     }
   })
@@ -218,8 +218,8 @@ const optionalTagsArraySchema = z
 const questionTextSchema = z
   .string()
   .trim()
-  .min(10, "Câu hỏi tối thiểu 10 ký tự")
-  .max(1000, "Câu hỏi tối đa 1000 ký tự");
+  .min(10, "Question must be at least 10 characters")
+  .max(1000, "Question must be at most 1000 characters");
 
 const optionalCompanyNameSchema = z
   .string()
@@ -253,8 +253,8 @@ export const practiceQuestionSchema = z.object({
   answerText: z
     .string()
     .trim()
-    .min(10, "Câu trả lời tối thiểu 10 ký tự")
-    .max(5000, "Câu trả lời tối đa 5000 ký tự"),
+    .min(10, "Answer must be at least 10 characters")
+    .max(5000, "Answer must be at most 5000 characters"),
   language: interviewLanguageSchema.default("VI"),
   jobApplicationId: z
     .string()

@@ -92,16 +92,16 @@ export function ApplicationList({
               return (
                 <li
                   key={app.id}
-                  className="flex flex-wrap items-start justify-between gap-4 px-4 py-4 transition-colors hover:bg-slate-50/80"
+                  className="flex flex-col gap-3 px-4 py-4 transition-colors hover:bg-slate-50/80 sm:flex-row sm:items-start sm:justify-between sm:gap-4"
                 >
                   <div className="min-w-0 flex-1">
                     <Link
                       href={`/scanner/${app.id}`}
                       className="group flex cursor-pointer items-start gap-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
                     >
-                      <Briefcase className="mt-0.5 h-4 w-4 shrink-0 text-slate-500 transition-colors group-hover:text-slate-900" />
+                      <Briefcase className="mt-0.5 hidden h-4 w-4 shrink-0 text-slate-500 transition-colors group-hover:text-slate-900 sm:block" />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold text-slate-900 transition-colors group-hover:text-slate-700">
+                        <p className="line-clamp-2 text-sm font-semibold text-slate-900 transition-colors group-hover:text-slate-700 sm:truncate">
                           {app.jobTitle} — {app.companyName}
                         </p>
                         <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
@@ -130,7 +130,7 @@ export function ApplicationList({
                       </div>
                     </Link>
 
-                    <div className="pl-7">
+                    <div className="sm:pl-7">
                       <InterviewPipelineBar
                         compact
                         jobApplicationId={app.id}
@@ -142,7 +142,7 @@ export function ApplicationList({
                     </div>
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-2">
+                  <div className="flex w-full shrink-0 items-center justify-between gap-2 sm:w-auto sm:justify-end">
                     <Badge variant="outline" className={getHistoryScoreBadgeClass(score)}>
                       AI Score: {score}%
                     </Badge>

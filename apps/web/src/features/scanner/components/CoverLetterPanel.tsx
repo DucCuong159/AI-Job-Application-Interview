@@ -238,7 +238,7 @@ export function CoverLetterPanel({
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              <span>Tiếng Việt</span>
+              <span>Vietnamese</span>
               {coverLetters.cover_letter_vi ? (
                 <span
                   className="h-1.5 w-1.5 rounded-full bg-emerald-500"
@@ -256,7 +256,7 @@ export function CoverLetterPanel({
             <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-slate-200 bg-slate-50/70 px-4 py-6 text-center">
               <p className="max-w-sm text-xs leading-relaxed text-slate-600">
                 {language === "VI"
-                  ? "Tạo Cover Letter bằng tiếng Việt tối ưu để dán trực tiếp vào form nộp hồ sơ tuyển dụng."
+                  ? "Generate a Vietnamese cover letter tailored to paste directly into job application forms."
                   : "Create an English cover letter tailored to this company and ready to paste into portal forms."}
               </p>
               <Button

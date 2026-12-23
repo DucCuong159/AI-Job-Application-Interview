@@ -385,7 +385,7 @@ export function PowerEditWorkspace({
             className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition hover:bg-slate-50 hover:text-slate-900"
           >
             <Layers className="h-3.5 w-3.5" />
-            Mở trong Vault
+            Open in Vault
           </Link>
           <Button
             type="button"
@@ -443,7 +443,7 @@ export function PowerEditWorkspace({
           appliedLineSignal={appliedLineSignal}
         />
 
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <ScoreSummary scannedScore={scannedScore} provider={provider} liveAts={liveAts} />
 
           <InterviewPipelineBar

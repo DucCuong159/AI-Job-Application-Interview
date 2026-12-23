@@ -976,27 +976,15 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
                           }}
                           readOnly={voice.isTranscribing}
                           disabled={isStreaming || effectiveReadyToFinish}
-                          placeholder={
-                            session.language === "VI"
-                              ? "Nhập câu trả lời hoặc bấm Mic · Ctrl+Enter để gửi"
-                              : "Type your answer or click Mic · Ctrl+Enter to send"
-                          }
+                          placeholder="Type your answer or click Mic · Ctrl+Enter to send"
                           style={{ height: `${composerHeight}px` }}
                           className="min-h-0 w-full resize-none overflow-y-auto border-0 bg-transparent py-2 pl-2 pr-6 text-sm leading-5 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
                         />
                         <div
                           role="separator"
                           aria-orientation="horizontal"
-                          aria-label={
-                            session.language === "VI"
-                              ? "Kéo lên để mở rộng ô nhập câu trả lời"
-                              : "Drag up to expand answer editor"
-                          }
-                          title={
-                            session.language === "VI"
-                              ? "Kéo lên để mở rộng · Nhấp đúp để thu gọn"
-                              : "Drag up to expand · Double-click to reset"
-                          }
+                          aria-label="Drag up to expand answer editor"
+                          title="Drag up to expand · Double-click to reset"
                           onPointerDown={handleComposerResizeStart}
                           onDoubleClick={() => setComposerHeight(COMPOSER_MIN_HEIGHT)}
                           className="group absolute right-0.5 top-0.5 flex h-4 w-4 cursor-ns-resize touch-none select-none items-start justify-end p-0.5 text-slate-400 transition-colors hover:text-blue-600"
@@ -1033,22 +1021,14 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
                       onClick={() => voice.toggle(answerDraft)}
                       aria-label={
                         voice.isListening
-                          ? session.language === "VI"
-                            ? "Dừng và chuyển giọng nói thành chữ"
-                            : "Stop recording and transcribe"
-                          : session.language === "VI"
-                            ? "Bắt đầu thu âm"
-                            : "Start voice input"
+                          ? "Stop recording and transcribe"
+                          : "Start voice input"
                       }
                       title={
                         voice.isSupported
                           ? voice.isListening
-                            ? session.language === "VI"
-                              ? "Dừng ghi âm và chuyển thành chữ"
-                              : "Stop recording and transcribe"
-                            : session.language === "VI"
-                              ? "Thu âm câu trả lời bằng giọng nói (tối đa 5 phút)"
-                              : "Record voice answer (up to 5 minutes)"
+                            ? "Stop recording and transcribe"
+                            : "Record voice answer (up to 5 minutes)"
                           : "Microphone recording is not supported in this browser"
                       }
                       className="h-9 shrink-0 rounded-full px-3.5 text-xs font-medium"
@@ -1056,9 +1036,7 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
                       {voice.isTranscribing
                         ? "..."
                         : voice.isListening
-                          ? session.language === "VI"
-                            ? "Dừng"
-                            : "Stop"
+                          ? "Stop"
                           : "Mic"}
                     </Button>
 

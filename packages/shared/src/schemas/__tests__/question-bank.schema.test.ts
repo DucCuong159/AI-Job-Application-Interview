@@ -28,18 +28,18 @@ describe("question-taxonomy", () => {
     expect(validateTaxonomyPath("marketing", "software_engineering")).toBe(false);
   });
 
-  it("resolves display labels and supports Vietnamese accent-insensitive search", () => {
+  it("resolves display labels and supports case-insensitive taxonomy search", () => {
     const labels = getTaxonomyLabels(
       "it",
       "software_engineering",
       "frontend_developer",
     );
-    expect(labels.groupLabel).toBe("CÔNG NGHỆ THÔNG TIN");
+    expect(labels.groupLabel).toBe("INFORMATION TECHNOLOGY");
     expect(labels.disciplineLabel).toBe("Software Engineering");
     expect(labels.roleLabel).toBe("Frontend Developer");
 
-    const noAccentResults = searchTaxonomy("cong nghe thong tin");
-    expect(noAccentResults.some((g) => g.code === "it")).toBe(true);
+    const searchResults = searchTaxonomy("information technology");
+    expect(searchResults.some((g) => g.code === "it")).toBe(true);
 
     const roleResults = searchTaxonomy("frontend");
     expect(

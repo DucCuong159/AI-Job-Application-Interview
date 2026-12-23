@@ -235,7 +235,7 @@ export function EmailGeneratorPanel({
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              Tiếng Việt
+              Vietnamese
             </button>
           </div>
         ) : null
@@ -247,7 +247,7 @@ export function EmailGeneratorPanel({
             <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-slate-200 bg-slate-50/70 px-4 py-6 text-center">
               <p className="max-w-sm text-xs leading-relaxed text-slate-600">
                 {language === "VI"
-                  ? "Tạo email ứng tuyển bằng tiếng Việt kèm chữ ký SĐT, LinkedIn và GitHub từ CV."
+                  ? "Generate a Vietnamese application email with phone, LinkedIn, and GitHub signature from your CV."
                   : "Create an English application email highlighting your CV achievements and contact links."}
               </p>
               <Button

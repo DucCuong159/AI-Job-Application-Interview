@@ -16,7 +16,6 @@ interface VaultSummaryPanelProps {
 }
 
 export function VaultSummaryPanel({
-  labelLanguage,
   jdKeywords,
   missingKeywords,
   cvMetricHighlights,
@@ -24,8 +23,7 @@ export function VaultSummaryPanel({
   onToggleIncludeSummary,
 }: VaultSummaryPanelProps) {
   const [open, setOpen] = React.useState(true);
-  const labels = VAULT_LABELS[labelLanguage];
-  const isVi = labelLanguage === "VI";
+  const labels = VAULT_LABELS.EN;
 
   if (
     jdKeywords.length === 0 &&
@@ -39,16 +37,10 @@ export function VaultSummaryPanel({
     <CollapsibleSectionCard
       className="border-slate-200 bg-white"
       leading={<KeyRound className="h-4 w-4 text-slate-600" />}
-      title={
-        isVi
-          ? "Tóm tắt ôn gấp: Từ khóa & Số liệu CV"
-          : "Quick Review: Keywords & CV Metrics"
-      }
+      title="Quick Review: Keywords & CV Metrics"
       open={open}
       onOpenChange={setOpen}
-      toggleAriaLabel={
-        isVi ? "Thu gọn/mở rộng tóm tắt" : "Toggle quick review summary"
-      }
+      toggleAriaLabel="Toggle quick review summary"
       headerActions={
         <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-600">
           <input
@@ -57,7 +49,7 @@ export function VaultSummaryPanel({
             onChange={(event) => onToggleIncludeSummary(event.target.checked)}
             className="h-3.5 w-3.5 rounded border-slate-300 text-slate-900 focus:ring-slate-400"
           />
-          {isVi ? "Đưa vào PDF" : "Include in PDF"}
+          Include in PDF
         </label>
       }
       contentClassName="grid gap-4 md:grid-cols-2"

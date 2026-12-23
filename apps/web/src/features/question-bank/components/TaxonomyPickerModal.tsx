@@ -125,7 +125,7 @@ export function TaxonomyPickerModal({
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]"
       role="dialog"
       aria-modal="true"
-      aria-label="Chọn ngành nghề"
+      aria-label="Select industry and role"
       onClick={onClose}
     >
       <div
@@ -133,11 +133,11 @@ export function TaxonomyPickerModal({
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
-          <h2 className="text-base font-bold text-slate-900">Chọn ngành nghề</h2>
+          <h2 className="text-base font-bold text-slate-900">Select Industry &amp; Role</h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Đóng"
+            aria-label="Close"
             className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
           >
             <X className="h-4 w-4" />
@@ -151,23 +151,23 @@ export function TaxonomyPickerModal({
               type="search"
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="Tìm kiếm ngành nghề..."
-              aria-label="Tìm kiếm ngành nghề"
+              placeholder="Search industries or roles..."
+              aria-label="Search industries or roles"
               className="h-10 rounded-xl border-slate-300 bg-slate-50 pl-9 text-sm focus:bg-white"
             />
           </div>
         </div>
 
         <div className="grid min-h-0 flex-1 grid-cols-1 divide-y divide-slate-200 overflow-hidden md:grid-cols-3 md:divide-x md:divide-y-0">
-          {/* Column 1: NHÓM NGÀNH */}
+          {/* Column 1: INDUSTRY GROUPS */}
           <div className="flex min-h-0 flex-col">
             <div className="bg-slate-50 px-4 py-2 text-[11px] font-bold tracking-wide text-slate-500">
-              NHÓM NGÀNH
+              INDUSTRY GROUP
             </div>
             <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-2">
               {filteredGroups.length === 0 ? (
                 <p className="p-4 text-center text-xs text-slate-400">
-                  Không tìm thấy nhóm ngành
+                  No matching industry groups
                 </p>
               ) : (
                 filteredGroups.map((group) => {
@@ -194,7 +194,7 @@ export function TaxonomyPickerModal({
                         type="button"
                         role="checkbox"
                         aria-checked={isChecked}
-                        aria-label={`Chọn nhóm ngành ${group.label}`}
+                        aria-label={`Select industry group ${group.label}`}
                         onClick={(event) => {
                           event.stopPropagation();
                           if (isSingle) {
@@ -234,16 +234,16 @@ export function TaxonomyPickerModal({
             </div>
           </div>
 
-          {/* Column 2: NGÀNH NGHỀ */}
+          {/* Column 2: DISCIPLINES */}
           <div className="flex min-h-0 flex-col">
             <div className="bg-slate-50 px-4 py-2 text-[11px] font-bold tracking-wide text-slate-500">
-              NGÀNH NGHỀ
+              DISCIPLINE
             </div>
             <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-2">
               {!activeGroup ? (
                 <div className="flex h-full flex-col items-center justify-center gap-1.5 p-6 text-center text-xs text-slate-400">
                   <ArrowLeft className="h-4 w-4" />
-                  <span>Chọn nhóm nghề</span>
+                  <span>Select an industry group</span>
                 </div>
               ) : (
                 activeGroup.disciplines.map((disc) => {
@@ -267,7 +267,7 @@ export function TaxonomyPickerModal({
                         type="button"
                         role="checkbox"
                         aria-checked={isChecked}
-                        aria-label={`Chọn ngành ${disc.label}`}
+                        aria-label={`Select discipline ${disc.label}`}
                         onClick={(event) => {
                           event.stopPropagation();
                           if (isSingle) {
@@ -307,16 +307,16 @@ export function TaxonomyPickerModal({
             </div>
           </div>
 
-          {/* Column 3: VỊ TRÍ CHUYÊN MÔN */}
+          {/* Column 3: ROLES */}
           <div className="flex min-h-0 flex-col">
             <div className="bg-slate-50 px-4 py-2 text-[11px] font-bold tracking-wide text-slate-500">
-              VỊ TRÍ CHUYÊN MÔN
+              SPECIALIZATION / ROLE
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto p-3">
               {!activeDiscipline ? (
                 <div className="flex h-full flex-col items-center justify-center gap-1.5 p-6 text-center text-xs text-slate-400">
                   <ArrowLeft className="h-4 w-4" />
-                  <span>Chọn nghề</span>
+                  <span>Select a discipline</span>
                 </div>
               ) : (
                 <div className="flex flex-wrap gap-2">
@@ -375,7 +375,7 @@ export function TaxonomyPickerModal({
             className="gap-1.5 text-xs"
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            Bỏ chọn tất cả
+            Clear all
           </Button>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -395,7 +395,7 @@ export function TaxonomyPickerModal({
                 }}
                 className="text-xs"
               >
-                Dùng vị trí &ldquo;{searchQuery.trim()}&rdquo;
+                Use &ldquo;{searchQuery.trim()}&rdquo;
               </Button>
             ) : null}
 
@@ -406,7 +406,7 @@ export function TaxonomyPickerModal({
               onClick={handleConfirm}
               className="gap-1.5 bg-slate-900 px-5 text-xs text-white hover:bg-slate-800"
             >
-              Áp dụng {totalSelected > 0 ? `(${totalSelected})` : ""}
+              Apply {totalSelected > 0 ? `(${totalSelected})` : ""}
               <Check className="h-3.5 w-3.5" />
             </Button>
           </div>

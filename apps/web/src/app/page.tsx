@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, BookOpen, FileText, Mic } from "lucide-react";
+import { BookOpen, FileText, Mic } from "lucide-react";
 import {
   Card,
   CardDescription,

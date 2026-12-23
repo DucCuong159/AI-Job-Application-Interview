@@ -190,15 +190,21 @@ export function SkillsComparisonTable({
             No skills match this filter yet.
           </p>
         ) : (
-          <div className="overflow-x-auto rounded-lg border border-slate-200">
-            <table className="w-full border-collapse text-left text-sm">
+          <div className="w-full min-w-0 overflow-x-auto rounded-lg border border-slate-200">
+            <table className="w-full border-collapse text-left text-xs sm:text-sm">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-600">
-                  <th className="px-3 py-2">Skill</th>
-                  <th className="px-3 py-2 text-center">Nice-to-have</th>
-                  <th className="px-3 py-2 text-center">Resume</th>
-                  <th className="px-3 py-2 text-center">Job Description</th>
-                  {onRemoveSkill ? <th className="w-10 px-2 py-2 text-right"><span className="sr-only">Actions</span></th> : null}
+                  <th className="px-2 py-2 sm:px-3">Skill</th>
+                  <th className="hidden px-3 py-2 text-center sm:table-cell">Nice-to-have</th>
+                  <th className="px-1.5 py-2 text-center sm:px-3">
+                    <span className="sm:hidden">CV</span>
+                    <span className="hidden sm:inline">Resume</span>
+                  </th>
+                  <th className="px-1.5 py-2 text-center sm:px-3">
+                    <span className="sm:hidden">JD</span>
+                    <span className="hidden sm:inline">Job Description</span>
+                  </th>
+                  {onRemoveSkill ? <th className="w-8 px-1 py-2 text-right sm:w-10 sm:px-2"><span className="sr-only">Actions</span></th> : null}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 bg-white">
@@ -213,8 +219,8 @@ export function SkillsComparisonTable({
                         : "hover:bg-slate-50/80"
                     }
                   >
-                    <td className="px-3 py-2 font-medium text-slate-800">{row.skill}</td>
-                    <td className="px-3 py-2 text-center">
+                    <td className="break-words px-2 py-2 font-medium text-slate-800 sm:px-3">{row.skill}</td>
+                    <td className="hidden px-3 py-2 text-center sm:table-cell">
                       {row.priority === "nice_to_have" ? (
                         <span
                           className="inline-flex items-center justify-center text-sky-600"
@@ -225,7 +231,7 @@ export function SkillsComparisonTable({
                         </span>
                       ) : null}
                     </td>
-                    <td className="px-3 py-2 text-center">
+                    <td className="px-1.5 py-2 text-center sm:px-3">
                       {row.resumeCount === 0 ? (
                         <span
                           className="inline-flex items-center justify-center text-red-600"
@@ -237,11 +243,11 @@ export function SkillsComparisonTable({
                         <span className="font-semibold text-slate-900">{row.resumeCount}</span>
                       )}
                     </td>
-                    <td className="px-3 py-2 text-center text-slate-700">
+                    <td className="px-1.5 py-2 text-center text-slate-700 sm:px-3">
                       {row.jdCount > 0 ? row.jdCount : "—"}
                     </td>
                     {onRemoveSkill ? (
-                      <td className="px-2 py-1.5 text-right">
+                      <td className="px-1 py-1.5 text-right sm:px-2">
                         <button
                           type="button"
                           aria-label={`Remove skill ${row.skill}`}

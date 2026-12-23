@@ -213,7 +213,7 @@ export function DebriefReportView({ initialDebrief }: DebriefReportViewProps) {
               href={`/vault?applicationIds=${encodeURIComponent(debrief.jobApplicationId)}`}
               className="font-medium text-slate-600 transition-colors hover:text-slate-900"
             >
-              Mở trong Vault
+              Open in Vault
             </Link>
           </div>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">

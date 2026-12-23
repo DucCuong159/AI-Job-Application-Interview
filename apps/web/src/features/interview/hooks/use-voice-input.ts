@@ -252,9 +252,7 @@ export function createVoiceInputController(options: {
 
       if (!transcript.trim()) {
         error =
-          options.language === "VI"
-            ? "Không nghe rõ giọng nói trong đoạn ghi âm. Hãy thử nói gần micro hơn."
-            : "No intelligible speech detected. Try speaking closer to your microphone.";
+          "No intelligible speech detected. Try speaking closer to your microphone.";
         emitState();
         return;
       }
@@ -270,9 +268,7 @@ export function createVoiceInputController(options: {
       error =
         err instanceof Error && err.message
           ? err.message
-          : options.language === "VI"
-            ? "Không thể chuyển giọng nói thành văn bản. Bấm Thử lại để gửi lại đoạn ghi âm."
-            : "Failed to transcribe recording. Click Retry to submit again.";
+          : "Failed to transcribe recording. Click Retry to submit again.";
       emitState();
     } finally {
       if (transcribeAbortController === abortController) {
@@ -290,9 +286,7 @@ export function createVoiceInputController(options: {
     if (!supported) {
       status = "error";
       error =
-        options.language === "VI"
-          ? "Trình duyệt này không hỗ trợ ghi âm micro. Bạn có thể gõ trực tiếp câu trả lời."
-          : "Voice recording is not supported in this browser. You can type your answer directly.";
+        "Voice recording is not supported in this browser. You can type your answer directly.";
       emitState();
       return;
     }
@@ -362,11 +356,7 @@ export function createVoiceInputController(options: {
       recorder.onerror = (event) => {
         releaseMediaResources();
         status = "error";
-        error =
-          event.error?.message ??
-          (options.language === "VI"
-            ? "Đã xảy ra lỗi khi ghi âm micro."
-            : "An error occurred while recording audio.");
+        error = event.error?.message ?? "An error occurred while recording audio.";
         emitState();
       };
 
@@ -391,10 +381,7 @@ export function createVoiceInputController(options: {
         if (audioBlob.size === 0) {
           status = "idle";
           elapsedMs = 0;
-          error =
-            options.language === "VI"
-              ? "Đoạn ghi âm trống. Hãy thử nói lại."
-              : "Recording was empty. Please try speaking again.";
+          error = "Recording was empty. Please try speaking again.";
           emitState();
           return;
         }
@@ -425,19 +412,11 @@ export function createVoiceInputController(options: {
       const errName = err instanceof Error ? err.name : "";
       if (errName === "NotAllowedError" || errName === "PermissionDeniedError") {
         error =
-          options.language === "VI"
-            ? "Quyền truy cập micro bị từ chối. Hãy cấp quyền micro hoặc gõ câu trả lời."
-            : "Microphone permission was denied. Allow microphone access or type your answer.";
+          "Microphone permission was denied. Allow microphone access or type your answer.";
       } else if (errName === "NotFoundError") {
-        error =
-          options.language === "VI"
-            ? "Không tìm thấy thiết bị micro trên máy của bạn."
-            : "No microphone device was found on your system.";
+        error = "No microphone device was found on your system.";
       } else {
-        error =
-          options.language === "VI"
-            ? "Không thể khởi động micro. Vui lòng thử lại."
-            : "Unable to start microphone recording. Please try again.";
+        error = "Unable to start microphone recording. Please try again.";
       }
       emitState();
     }
