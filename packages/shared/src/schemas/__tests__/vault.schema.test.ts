@@ -28,9 +28,12 @@ describe("vaultQuerySchema", () => {
     expect(parsed.applicationIds?.[19]).toBe("app_19");
   });
 
-  it("returns undefined for blank applicationIds string", () => {
+  it("returns undefined for blank applicationIds string and empty array for oversized-only IDs", () => {
     const parsed = vaultQuerySchema.parse({ applicationIds: "  , ,  " });
     expect(parsed.applicationIds).toBeUndefined();
+
+    const oversizedOnly = vaultQuerySchema.parse({ applicationIds: "a".repeat(101) });
+    expect(oversizedOnly.applicationIds).toEqual([]);
   });
 
   it("rejects invalid scope values", () => {
@@ -60,6 +63,12 @@ describe("normalizeQuestionKey", () => {
     );
     expect(normalizeQuestionKey("How   do you handle   conflicts?")).toBe(
       "how do you handle conflicts",
+    );
+    expect(normalizeQuestionKey("Explain C++ memory management?")).not.toBe(
+      normalizeQuestionKey("Explain C# memory management?"),
+    );
+    expect(normalizeQuestionKey("Explain C++ memory management?")).not.toBe(
+      normalizeQuestionKey("Explain C memory management?"),
     );
   });
 });

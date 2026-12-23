@@ -26,16 +26,24 @@ export const vaultQuerySchema = z.object({
     .max(2200)
     .transform((raw) => {
       const unique = new Set<string>();
+      let hasNonEmptyPart = false;
       for (const part of raw.split(",")) {
         const trimmed = part.trim();
-        if (trimmed.length > 0 && trimmed.length <= 100) {
+        if (trimmed.length === 0) {
+          continue;
+        }
+        hasNonEmptyPart = true;
+        if (trimmed.length <= 100) {
           unique.add(trimmed);
         }
         if (unique.size >= VAULT_MAX_APPLICATIONS) {
           break;
         }
       }
-      return unique.size > 0 ? Array.from(unique) : undefined;
+      if (!hasNonEmptyPart) {
+        return undefined;
+      }
+      return Array.from(unique);
     })
     .optional(),
   scope: z.enum(VAULT_SCOPES).default("weak"),
@@ -57,7 +65,7 @@ export function classifyVaultScore(score: number): VaultAssessment {
 /** Normalizes a question string for exact-match deduplication across applications. */
 export function normalizeQuestionKey(text: string): string {
   return normalizeForSearch(stripMarkdown(text))
-    .replace(/[^\p{L}\p{N}\s]+/gu, " ")
+    .replace(/[^\p{L}\p{N}+#\s]+/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
