@@ -1,6 +1,6 @@
 import { InjectQueue } from "@nestjs/bullmq";
 import { Inject, Injectable } from "@nestjs/common";
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import type { Queue } from "bullmq";
 import {
   type CreateDebriefInput,
@@ -10,11 +10,16 @@ import {
   type DebriefStreamEvent,
   type DebriefSummaryDto,
   type InterviewLanguage,
+  type InterviewVaultDto,
   type TranscribeInterviewResponse,
+  VAULT_MAX_APPLICATIONS,
+  type VaultApplicationOptionDto,
+  type VaultQueryInput,
 } from "@career-os/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { RedisService } from "../redis/redis.service";
 import { SpeechService, type SpeechServicePort } from "../speech/speech.service";
+import { buildInterviewVault } from "./debrief-vault";
 
 export const DEBRIEF_EVALUATION_QUEUE = "debrief-evaluation";
 export const DEBRIEF_JOB_NAME = "evaluate-debrief";
@@ -301,6 +306,149 @@ export class DebriefService {
       throw new DebriefServiceError("DEBRIEF_NOT_FOUND", "Interview debrief not found", 404);
     }
     return mapDebriefDetail(row);
+  }
+
+  async getVault(userId: string, query: VaultQueryInput): Promise<InterviewVaultDto> {
+    const optionRows = await this.prisma.jobApplication.findMany({
+      where: { userId },
+      orderBy: { updatedAt: "desc" },
+      take: 50,
+      select: {
+        id: true,
+        companyName: true,
+        jobTitle: true,
+        industry: true,
+        language: true,
+        scanResult: { select: { matchScore: true } },
+        _count: {
+          select: {
+            debriefs: { where: { status: "COMPLETED" } },
+            interviewSessions: {
+              where: {
+                OR: [
+                  { scorecard: { status: "COMPLETED" } },
+                  {
+                    messages: {
+                      some: {
+                        role: "CANDIDATE",
+                        feedbackJson: { not: Prisma.DbNull },
+                      },
+                    },
+                  },
+                ],
+              },
+            },
+          },
+        },
+      },
+    });
+
+    const availableApplications: VaultApplicationOptionDto[] = optionRows.map((row) => ({
+      id: row.id,
+      companyName: row.companyName,
+      jobTitle: row.jobTitle,
+      industry: row.industry,
+      language: row.language,
+      matchScore: row.scanResult?.matchScore ?? null,
+      debriefCount: row._count.debriefs,
+      mockCount: row._count.interviewSessions,
+    }));
+
+    const targetIds = query.applicationIds
+      ? query.applicationIds
+      : availableApplications.slice(0, VAULT_MAX_APPLICATIONS).map((app) => app.id);
+
+    if (targetIds.length === 0) {
+      return buildInterviewVault({
+        scope: query.scope,
+        selectedApplicationIds: [],
+        availableApplications,
+        applications: [],
+      });
+    }
+
+    const applications = await this.prisma.jobApplication.findMany({
+      relationLoadStrategy: "join",
+      where: {
+        userId,
+        id: { in: targetIds },
+      },
+      orderBy: { updatedAt: "desc" },
+      select: {
+        id: true,
+        companyName: true,
+        jobTitle: true,
+        language: true,
+        cvTextSnapshot: true,
+        scannedCvText: true,
+        scanResult: {
+          select: {
+            jdKeywords: true,
+            missingKeywords: true,
+          },
+        },
+        debriefs: {
+          where: { status: "COMPLETED" },
+          orderBy: { createdAt: "desc" },
+          select: {
+            roundType: true,
+            createdAt: true,
+            items: {
+              where:
+                query.scope === "weak"
+                  ? { score: { lt: DEBRIEF_WEAK_SCORE_THRESHOLD } }
+                  : { score: { not: null } },
+              orderBy: { orderIndex: "asc" },
+              select: {
+                id: true,
+                question: true,
+                candidateAnswer: true,
+                score: true,
+                critique: true,
+                redFlagsJson: true,
+                missingPointsJson: true,
+                goldenAnswer: true,
+                createdAt: true,
+              },
+            },
+          },
+        },
+        interviewSessions: {
+          orderBy: { updatedAt: "desc" },
+          select: {
+            id: true,
+            roundType: true,
+            updatedAt: true,
+            messages: {
+              where: { role: { in: ["INTERVIEWER", "CANDIDATE"] } },
+              orderBy: { sequenceNo: "asc" },
+              select: {
+                role: true,
+                stageOrder: true,
+                content: true,
+                feedbackJson: true,
+                sequenceNo: true,
+              },
+            },
+            scorecard: {
+              select: {
+                status: true,
+                payload: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    const selectedApplicationIds = applications.map((app) => app.id);
+
+    return buildInterviewVault({
+      scope: query.scope,
+      selectedApplicationIds,
+      availableApplications,
+      applications,
+    });
   }
 
   async retry(userId: string, debriefId: string): Promise<DebriefDetailDto> {

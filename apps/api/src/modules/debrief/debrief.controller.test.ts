@@ -116,4 +116,38 @@ describe("DebriefController", () => {
     });
     expect(res.flushHeaders).not.toHaveBeenCalled();
   });
+
+  it("delegates GET /debriefs/vault with validated query", async () => {
+    const getVault = vi.fn().mockResolvedValue({
+      scope: "weak",
+      items: [],
+      selectedApplicationIds: ["app_1"],
+    });
+    const service = { getVault } as unknown as DebriefService;
+    const controller = new DebriefController(service);
+
+    const result = await controller.getVault(user, {
+      applicationIds: ["app_1"],
+      scope: "weak",
+    });
+
+    expect(getVault).toHaveBeenCalledWith("user_1", {
+      applicationIds: ["app_1"],
+      scope: "weak",
+    });
+    expect(result).toEqual({
+      vault: {
+        scope: "weak",
+        items: [],
+        selectedApplicationIds: ["app_1"],
+      },
+    });
+  });
+
+  it("declares GET vault route before GET :id to avoid path shadowing", () => {
+    const proto = DebriefController.prototype;
+    const keys = Object.getOwnPropertyNames(proto);
+    expect(keys.indexOf("getVault")).toBeGreaterThan(-1);
+    expect(keys.indexOf("getVault")).toBeLessThan(keys.indexOf("getById"));
+  });
 });

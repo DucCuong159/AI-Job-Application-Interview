@@ -26,7 +26,9 @@ import {
   createDebriefSchema,
   INTERVIEW_AUDIO_MAX_BYTES,
   interviewLanguageSchema,
+  vaultQuerySchema,
   type CreateDebriefInput,
+  type VaultQueryInput,
 } from "@career-os/shared";
 import {
   CurrentUser,
@@ -110,6 +112,16 @@ export class DebriefController {
     }
     const debriefs = await this.debriefService.listByApplication(user.userId, cleanAppId);
     return { debriefs };
+  }
+
+  @Get("vault")
+  async getVault(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Query(new ZodValidationPipe(vaultQuerySchema, "Invalid vault query"))
+    query: VaultQueryInput,
+  ) {
+    const vault = await this.debriefService.getVault(user.userId, query);
+    return { vault };
   }
 
   @Post("transcribe")
