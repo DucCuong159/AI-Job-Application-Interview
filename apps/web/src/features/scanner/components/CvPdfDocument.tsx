@@ -3,7 +3,6 @@
 import * as React from "react";
 import {
   Document,
-  Font,
   Link,
   Page,
   StyleSheet,
@@ -11,6 +10,7 @@ import {
   View,
   pdf
 } from "@react-pdf/renderer";
+import { ensurePdfFontsRegistered } from "@/lib/pdf-fonts";
 import {
   paginateCvBlocks,
   parseCvMarkdownAst,
@@ -20,29 +20,6 @@ import {
   type CvTypographySettings,
   type ResolvedA4Layout
 } from "../lib/cv-markdown-ast";
-
-let fontsRegistered = false;
-
-function registerFontVariants(family: string, filePrefix: string): void {
-  Font.register({
-    family,
-    fonts: [
-      { src: `/fonts/${filePrefix}-Regular.ttf`, fontWeight: 400, fontStyle: "normal" },
-      { src: `/fonts/${filePrefix}-Bold.ttf`, fontWeight: 700, fontStyle: "normal" },
-      { src: `/fonts/${filePrefix}-Italic.ttf`, fontWeight: 400, fontStyle: "italic" },
-      { src: `/fonts/${filePrefix}-BoldItalic.ttf`, fontWeight: 700, fontStyle: "italic" }
-    ]
-  });
-}
-
-function ensurePdfFontsRegistered(): void {
-  if (fontsRegistered) return;
-  registerFontVariants("Roboto", "Roboto");
-  registerFontVariants("Be Vietnam Pro", "BeVietnamPro");
-  registerFontVariants("Tinos", "Tinos");
-  Font.registerHyphenationCallback((word) => [word]);
-  fontsRegistered = true;
-}
 
 function createPdfStyles(layout: ResolvedA4Layout) {
   return StyleSheet.create({

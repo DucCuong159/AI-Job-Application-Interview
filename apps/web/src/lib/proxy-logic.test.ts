@@ -164,4 +164,18 @@ describe("evaluateProxyRequest", () => {
       })
     ).toEqual({ action: "json_401" });
   });
+
+  it("protects /vault SSR paths", () => {
+    expect(
+      evaluateProxyRequest({
+        pathname: "/vault",
+        search: "?applicationIds=app_1&scope=weak",
+        hasAccessTokenValid: false,
+        hasRefreshCookie: false
+      })
+    ).toEqual({
+      action: "redirect",
+      location: "/login?next=%2Fvault%3FapplicationIds%3Dapp_1%26scope%3Dweak"
+    });
+  });
 });

@@ -209,6 +209,12 @@ export function DebriefReportView({ initialDebrief }: DebriefReportViewProps) {
             >
               Dashboard
             </Link>
+            <Link
+              href={`/vault?applicationIds=${encodeURIComponent(debrief.jobApplicationId)}`}
+              className="font-medium text-slate-600 transition-colors hover:text-slate-900"
+            >
+              Mở trong Vault
+            </Link>
           </div>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
             Post-Interview Debrief Report

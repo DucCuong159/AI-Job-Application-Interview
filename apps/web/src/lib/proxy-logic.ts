@@ -10,7 +10,7 @@ export interface ProxyEvaluationInput {
   hasRefreshCookie: boolean;
 }
 
-const PROTECTED_SSR_PREFIXES = ["/dashboard", "/scanner", "/interview", "/debrief"] as const;
+const PROTECTED_SSR_PREFIXES = ["/dashboard", "/scanner", "/interview", "/debrief", "/vault"] as const;
 const PROTECTED_API_PREFIXES = ["/api/scans", "/api/interviews", "/api/debriefs", "/api/auth/me"] as const;
 const AUTH_GUEST_PATHS = ["/login", "/register"] as const;
 

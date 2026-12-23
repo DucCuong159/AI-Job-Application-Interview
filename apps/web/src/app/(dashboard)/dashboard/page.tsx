@@ -1,9 +1,10 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import type {
   ApplicationListItem,
   InterviewSessionSummaryDto,
 } from "@career-os/shared";
-import { ShieldCheck } from "lucide-react";
+import { Layers, ShieldCheck } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -94,7 +95,14 @@ export default async function DashboardPage() {
           <p className="text-sm text-slate-600">{user.email}</p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            href="/vault"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition hover:bg-slate-50 hover:text-slate-900"
+          >
+            <Layers className="h-3.5 w-3.5" />
+            Interview Vault
+          </Link>
           <NewScanModal />
           <LogoutButton />
         </div>
