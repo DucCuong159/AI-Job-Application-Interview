@@ -6,9 +6,9 @@ import { useRouter } from "next/navigation";
 import {
   QUESTION_LEVEL_LABELS,
   QUESTION_LEVELS,
+  type InterviewLanguage,
   type QuestionBankItemDto,
   type QuestionBankListResponseDto,
-  type QuestionLanguageFilter,
   type QuestionLevel,
   type QuestionSortMode,
 } from "@career-os/shared";
@@ -271,13 +271,12 @@ export function QuestionBankWorkspace({
                   value={filters.language}
                   onChange={(event) =>
                     navigateWithFilters({
-                      language: event.target.value as QuestionLanguageFilter,
+                      language: event.target.value as InterviewLanguage,
                     })
                   }
-                  aria-label="Lọc theo ngôn ngữ câu hỏi"
+                  aria-label="Ngôn ngữ hiển thị câu hỏi"
                   className="h-8 rounded-lg border border-slate-300 bg-white pl-8 pr-6 text-xs font-medium text-slate-700 focus:border-blue-500 focus:outline-none"
                 >
-                  <option value="ALL">Tất cả (VI &amp; EN)</option>
                   <option value="VI">Tiếng Việt</option>
                   <option value="EN">English</option>
                 </select>
@@ -341,6 +340,7 @@ export function QuestionBankWorkspace({
               <QuestionCard
                 key={question.id}
                 question={question}
+                displayLanguage={filters.language}
                 onEdit={handleEdit}
                 onDelete={handleDelete}
               />

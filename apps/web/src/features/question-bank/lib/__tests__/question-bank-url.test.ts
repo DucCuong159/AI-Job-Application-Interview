@@ -6,28 +6,28 @@ import {
 } from "../question-bank-url";
 
 describe("question-bank-url", () => {
-  it("parses default params cleanly", () => {
+  it("parses default params cleanly with VI default display language", () => {
     expect(parseQuestionBankSearchParams({})).toEqual({
       q: "",
       industryGroups: [],
       disciplines: [],
       roles: [],
       level: "ALL",
-      language: "ALL",
+      language: "VI",
       includeGeneral: false,
       sort: "popular",
       page: 1,
     });
   });
 
-  it("round-trips filters through URL and API query strings", () => {
+  it("round-trips filters through URL and omits language from API query string", () => {
     const state = parseQuestionBankSearchParams({
       q: "React",
       industryGroups: "it",
       disciplines: "software_engineering",
       roles: "frontend_developer,backend_developer",
       level: "MID",
-      lang: "VI",
+      lang: "EN",
       general: "1",
       sort: "newest",
       page: "2",
@@ -39,7 +39,7 @@ describe("question-bank-url", () => {
       disciplines: ["software_engineering"],
       roles: ["frontend_developer", "backend_developer"],
       level: "MID",
-      language: "VI",
+      language: "EN",
       includeGeneral: true,
       sort: "newest",
       page: 2,
@@ -49,28 +49,30 @@ describe("question-bank-url", () => {
     expect(href).toContain("q=React");
     expect(href).toContain("roles=frontend_developer%2Cbackend_developer");
     expect(href).toContain("general=1");
-    expect(href).toContain("lang=VI");
+    expect(href).toContain("lang=EN");
     expect(href).toContain("sort=newest");
     expect(href).toContain("page=2");
 
+    expect(buildQuestionBankHref({ ...state, language: "VI" })).not.toContain("lang=");
+
     const apiQs = toQuestionBankApiQueryString(state);
     expect(apiQs).toContain("includeGeneral=true");
-    expect(apiQs).toContain("language=VI");
+    expect(apiQs).not.toContain("language=");
     expect(apiQs).toContain("limit=20");
   });
 
-  it("caps oversized q at 120 chars and falls back cleanly on invalid enums/page", () => {
+  it("caps oversized q at 120 chars and falls back cleanly on invalid enums/page (including ALL)", () => {
     const parsed = parseQuestionBankSearchParams({
       q: "x".repeat(200),
       level: "INVALID",
-      lang: "FR",
+      lang: "ALL",
       sort: "random",
       page: "-5",
     });
 
     expect(parsed.q).toHaveLength(120);
     expect(parsed.level).toBe("ALL");
-    expect(parsed.language).toBe("ALL");
+    expect(parsed.language).toBe("VI");
     expect(parsed.sort).toBe("popular");
     expect(parsed.page).toBe(1);
   });

@@ -6,6 +6,7 @@ import {
   getTaxonomyLabels,
   QUESTION_DIFFICULTY_LABELS,
   QUESTION_LEVEL_LABELS,
+  type InterviewLanguage,
   type QuestionBankItemDto,
   type QuestionDifficulty,
 } from "@career-os/shared";
@@ -22,17 +23,25 @@ const DIFFICULTY_STYLES: Record<QuestionDifficulty, string> = {
 
 interface QuestionCardProps {
   question: QuestionBankItemDto;
+  displayLanguage: InterviewLanguage;
   onEdit: (question: QuestionBankItemDto) => void;
   onDelete: (question: QuestionBankItemDto) => void;
 }
 
-export function QuestionCard({ question, onEdit, onDelete }: QuestionCardProps) {
+export function QuestionCard({
+  question,
+  displayLanguage,
+  onEdit,
+  onDelete,
+}: QuestionCardProps) {
   const taxonomy = getTaxonomyLabels(
     question.industryGroup,
     question.discipline,
     question.role,
   );
   const roleBadge = taxonomy.roleLabel ?? taxonomy.disciplineLabel ?? taxonomy.groupLabel;
+  const displayText =
+    displayLanguage === "EN" ? question.questionTextEn : question.questionTextVi;
 
   return (
     <Card className="border-slate-200 bg-white px-5 py-4 transition hover:border-slate-300 hover:shadow-xs">
@@ -47,12 +56,6 @@ export function QuestionCard({ question, onEdit, onDelete }: QuestionCardProps) 
             </Badge>
             <Badge variant="secondary" className="rounded-md px-2 py-0.5 text-[10px]">
               {QUESTION_LEVEL_LABELS[question.level]}
-            </Badge>
-            <Badge
-              variant="outline"
-              className="rounded-md border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-600"
-            >
-              {question.language}
             </Badge>
             {question.isGeneral ? (
               <Badge
@@ -81,7 +84,7 @@ export function QuestionCard({ question, onEdit, onDelete }: QuestionCardProps) 
           </div>
 
           <h3 className="text-[15px] font-semibold leading-snug text-slate-900">
-            {question.questionText}
+            {displayText}
           </h3>
 
           <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
@@ -125,7 +128,7 @@ export function QuestionCard({ question, onEdit, onDelete }: QuestionCardProps) 
           ) : null}
 
           <Link
-            href={`/question-bank/${encodeURIComponent(question.id)}/practice`}
+            href={`/question-bank/${encodeURIComponent(question.id)}/practice?lang=${displayLanguage}`}
             className="inline-flex h-9 items-center justify-center rounded-full border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-800 transition hover:border-blue-600 hover:bg-blue-50 hover:text-blue-700"
           >
             Luyện câu này với AI

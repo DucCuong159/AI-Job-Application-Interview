@@ -8,7 +8,6 @@ import {
   QUESTION_LEVELS,
   QUESTION_MAX_TAGS,
   QUESTION_TAXONOMY,
-  type InterviewLanguage,
   type QuestionBankItemDto,
   type QuestionDifficulty,
   type QuestionLevel,
@@ -36,11 +35,11 @@ export function AddQuestionModal({
   onSaved,
 }: AddQuestionModalProps) {
   const isEdit = Boolean(editingQuestion);
-  const [questionText, setQuestionText] = React.useState(
-    editingQuestion?.questionText ?? "",
+  const [questionTextVi, setQuestionTextVi] = React.useState(
+    editingQuestion?.questionTextVi ?? "",
   );
-  const [language, setLanguage] = React.useState<InterviewLanguage>(
-    editingQuestion?.language ?? "VI",
+  const [questionTextEn, setQuestionTextEn] = React.useState(
+    editingQuestion?.questionTextEn ?? "",
   );
   const [level, setLevel] = React.useState<QuestionLevel>(
     editingQuestion?.level ?? "MID",
@@ -95,6 +94,30 @@ export function AddQuestionModal({
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError(null);
+
+    const trimmedVi = questionTextVi.trim();
+    const trimmedEn = questionTextEn.trim();
+
+    if (isEdit) {
+      if (trimmedVi.length < 10 || trimmedEn.length < 10) {
+        setError("Khi chỉnh sửa, vui lòng nhập cả bản Tiếng Việt và Tiếng Anh (tối thiểu 10 ký tự).");
+        return;
+      }
+    } else {
+      if (!trimmedVi && !trimmedEn) {
+        setError("Vui lòng nhập nội dung câu hỏi bằng Tiếng Việt hoặc Tiếng Anh.");
+        return;
+      }
+      if (trimmedVi && trimmedVi.length < 10) {
+        setError("Nội dung Tiếng Việt tối thiểu 10 ký tự.");
+        return;
+      }
+      if (trimmedEn && trimmedEn.length < 10) {
+        setError("Nội dung Tiếng Anh tối thiểu 10 ký tự.");
+        return;
+      }
+    }
+
     setSubmitting(true);
 
     const tags = tagsRaw
@@ -104,8 +127,8 @@ export function AddQuestionModal({
       .slice(0, QUESTION_MAX_TAGS);
 
     const payload = {
-      questionText: questionText.trim(),
-      language,
+      ...(trimmedVi ? { questionTextVi: trimmedVi } : {}),
+      ...(trimmedEn ? { questionTextEn: trimmedEn } : {}),
       level,
       difficulty,
       isGeneral,
@@ -175,34 +198,43 @@ export function AddQuestionModal({
         <form onSubmit={handleSubmit} className="space-y-4 overflow-y-auto p-5">
           {error ? <Alert variant="destructive">{error}</Alert> : null}
 
-          <div className="space-y-1.5">
-            <Label htmlFor="qb-question-text">Nội dung câu hỏi *</Label>
-            <Textarea
-              id="qb-question-text"
-              required
-              minLength={10}
-              maxLength={1000}
-              rows={3}
-              value={questionText}
-              onChange={(event) => setQuestionText(event.target.value)}
-              placeholder="Ví dụ: Bạn xử lý bài toán race condition khi gọi API trong React như thế nào?"
-            />
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="space-y-3">
             <div className="space-y-1.5">
-              <Label htmlFor="qb-lang">Ngôn ngữ</Label>
-              <select
-                id="qb-lang"
-                value={language}
-                onChange={(event) => setLanguage(event.target.value as InterviewLanguage)}
-                className="h-9 w-full rounded-md border border-slate-300 bg-white px-2.5 text-sm"
-              >
-                <option value="VI">Tiếng Việt</option>
-                <option value="EN">English</option>
-              </select>
+              <Label htmlFor="qb-question-text-vi">
+                Nội dung Tiếng Việt {isEdit ? "*" : ""}
+              </Label>
+              <Textarea
+                id="qb-question-text-vi"
+                maxLength={1000}
+                rows={3}
+                value={questionTextVi}
+                onChange={(event) => setQuestionTextVi(event.target.value)}
+                placeholder="Ví dụ: Bạn xử lý bài toán race condition khi gọi API trong React như thế nào?"
+              />
             </div>
 
+            <div className="space-y-1.5">
+              <Label htmlFor="qb-question-text-en">
+                Nội dung Tiếng Anh {isEdit ? "*" : ""}
+              </Label>
+              <Textarea
+                id="qb-question-text-en"
+                maxLength={1000}
+                rows={3}
+                value={questionTextEn}
+                onChange={(event) => setQuestionTextEn(event.target.value)}
+                placeholder="Example: How do you prevent race conditions when handling async API requests in React?"
+              />
+            </div>
+
+            {!isEdit ? (
+              <p className="text-xs text-slate-500">
+                Nhập ít nhất 1 ngôn ngữ (tối thiểu 10 ký tự). Ô để trống sẽ được hệ thống tự động điền bản dịch song ngữ.
+              </p>
+            ) : null}
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="qb-level">Kinh nghiệm</Label>
               <select

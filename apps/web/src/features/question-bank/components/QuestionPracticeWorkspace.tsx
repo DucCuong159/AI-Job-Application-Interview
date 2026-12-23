@@ -7,6 +7,7 @@ import {
   QUESTION_DIFFICULTY_LABELS,
   QUESTION_LEVEL_LABELS,
   type ApplicationListItem,
+  type InterviewLanguage,
   type QuestionBankItemDto,
   type QuestionDifficulty,
   type QuestionPracticeAttemptDto,
@@ -41,6 +42,7 @@ const DIFFICULTY_STYLES: Record<QuestionDifficulty, string> = {
 
 interface QuestionPracticeWorkspaceProps {
   question: QuestionBankItemDto;
+  initialLanguage: InterviewLanguage;
   initialAttempts: QuestionPracticeAttemptDto[];
   applications: ApplicationListItem[];
 }
@@ -49,9 +51,12 @@ type VoiceStatus = "idle" | "recording" | "transcribing";
 
 export function QuestionPracticeWorkspace({
   question,
+  initialLanguage,
   initialAttempts,
   applications,
 }: QuestionPracticeWorkspaceProps) {
+  const [activeLanguage, setActiveLanguage] =
+    React.useState<InterviewLanguage>(initialLanguage);
   const [answerText, setAnswerText] = React.useState("");
   const [selectedAppId, setSelectedAppId] = React.useState("");
   const [practiceCount, setPracticeCount] = React.useState(question.practiceCount);
@@ -89,6 +94,21 @@ export function QuestionPracticeWorkspace({
     question.discipline,
     question.role,
   );
+  const activeQuestionText =
+    activeLanguage === "EN" ? question.questionTextEn : question.questionTextVi;
+
+  const handleLanguageChange = (nextLang: InterviewLanguage) => {
+    setActiveLanguage(nextLang);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (nextLang === "EN") {
+        url.searchParams.set("lang", "EN");
+      } else {
+        url.searchParams.delete("lang");
+      }
+      window.history.replaceState(null, "", url.pathname + url.search);
+    }
+  };
 
   const handleToggleVoice = async () => {
     if (voiceStatus === "transcribing") return;
@@ -163,7 +183,7 @@ export function QuestionPracticeWorkspace({
           try {
             const formData = new FormData();
             formData.append("file", blob, "practice.webm");
-            formData.append("language", question.language);
+            formData.append("language", activeLanguage);
             const response = await apiFetch("/api/questions/transcribe", {
               method: "POST",
               body: formData,
@@ -224,6 +244,7 @@ export function QuestionPracticeWorkspace({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             answerText: answerText.trim(),
+            language: activeLanguage,
             ...(selectedAppId ? { jobApplicationId: selectedAppId } : {}),
           }),
         },
@@ -285,37 +306,67 @@ export function QuestionPracticeWorkspace({
       {/* Question Card */}
       <Card className="border-slate-200 bg-white">
         <CardHeader className="space-y-3">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Badge
-              variant="outline"
-              className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${DIFFICULTY_STYLES[question.difficulty]}`}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Badge
+                variant="outline"
+                className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${DIFFICULTY_STYLES[question.difficulty]}`}
+              >
+                {QUESTION_DIFFICULTY_LABELS[question.difficulty]}
+              </Badge>
+              <Badge variant="secondary" className="text-[11px]">
+                {QUESTION_LEVEL_LABELS[question.level]}
+              </Badge>
+              {question.isGeneral ? (
+                <Badge variant="outline" className="border-blue-200 bg-blue-50 text-[11px] text-blue-700">
+                  Câu hỏi chung
+                </Badge>
+              ) : taxonomy.roleLabel || taxonomy.disciplineLabel || taxonomy.groupLabel ? (
+                <Badge variant="outline" className="border-slate-200 bg-slate-50 text-[11px]">
+                  {taxonomy.roleLabel ?? taxonomy.disciplineLabel ?? taxonomy.groupLabel}
+                </Badge>
+              ) : null}
+              {question.tags.map((tag) => (
+                <Badge key={tag} variant="secondary" className="text-[10px] font-normal">
+                  {tag}
+                </Badge>
+              ))}
+            </div>
+
+            <div
+              className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5"
+              role="group"
+              aria-label="Ngôn ngữ luyện tập"
             >
-              {QUESTION_DIFFICULTY_LABELS[question.difficulty]}
-            </Badge>
-            <Badge variant="secondary" className="text-[11px]">
-              {QUESTION_LEVEL_LABELS[question.level]}
-            </Badge>
-            <Badge variant="outline" className="border-slate-200 text-[11px]">
-              {question.language}
-            </Badge>
-            {question.isGeneral ? (
-              <Badge variant="outline" className="border-blue-200 bg-blue-50 text-[11px] text-blue-700">
-                Câu hỏi chung
-              </Badge>
-            ) : taxonomy.roleLabel || taxonomy.disciplineLabel || taxonomy.groupLabel ? (
-              <Badge variant="outline" className="border-slate-200 bg-slate-50 text-[11px]">
-                {taxonomy.roleLabel ?? taxonomy.disciplineLabel ?? taxonomy.groupLabel}
-              </Badge>
-            ) : null}
-            {question.tags.map((tag) => (
-              <Badge key={tag} variant="secondary" className="text-[10px] font-normal">
-                {tag}
-              </Badge>
-            ))}
+              <button
+                type="button"
+                aria-pressed={activeLanguage === "VI"}
+                onClick={() => handleLanguageChange("VI")}
+                className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+                  activeLanguage === "VI"
+                    ? "bg-white text-blue-700 shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Tiếng Việt
+              </button>
+              <button
+                type="button"
+                aria-pressed={activeLanguage === "EN"}
+                onClick={() => handleLanguageChange("EN")}
+                className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+                  activeLanguage === "EN"
+                    ? "bg-white text-blue-700 shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                English
+              </button>
+            </div>
           </div>
 
           <h1 className="text-xl font-bold leading-snug text-slate-900 sm:text-2xl">
-            {question.questionText}
+            {activeQuestionText}
           </h1>
 
           <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500">
@@ -372,7 +423,7 @@ export function QuestionPracticeWorkspace({
               value={answerText}
               onChange={(event) => setAnswerText(event.target.value)}
               placeholder={
-                question.language === "VI"
+                activeLanguage === "VI"
                   ? "Nhập câu trả lời của bạn (hoặc bấm Mic để ghi âm)..."
                   : "Type your answer here (or click Mic to dictate)..."
               }
@@ -538,6 +589,9 @@ export function QuestionPracticeWorkspace({
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant="outline" className="text-[11px] font-semibold">
                         {att.scoreOutOf10}/10
+                      </Badge>
+                      <Badge variant="outline" className="border-slate-200 text-[10px] text-slate-600">
+                        {att.language}
                       </Badge>
                       <span className="text-slate-500" suppressHydrationWarning>
                         {new Date(att.createdAt).toLocaleString("vi-VN", {

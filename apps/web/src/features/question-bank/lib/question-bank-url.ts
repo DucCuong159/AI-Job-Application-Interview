@@ -1,9 +1,8 @@
 import {
   QUESTION_BANK_DEFAULT_LIMIT,
-  QUESTION_LANGUAGE_FILTERS,
   QUESTION_LEVELS,
   QUESTION_SORT_MODES,
-  type QuestionLanguageFilter,
+  type InterviewLanguage,
   type QuestionLevel,
   type QuestionSortMode,
 } from "@career-os/shared";
@@ -14,7 +13,7 @@ export interface QuestionBankFilterState {
   disciplines: string[];
   roles: string[];
   level: "ALL" | QuestionLevel;
-  language: QuestionLanguageFilter;
+  language: InterviewLanguage;
   includeGeneral: boolean;
   sort: QuestionSortMode;
   page: number;
@@ -50,11 +49,7 @@ export function parseQuestionBankSearchParams(
     : "ALL";
 
   const rawLang = firstValue(params.lang)?.trim().toUpperCase();
-  const language: QuestionLanguageFilter = QUESTION_LANGUAGE_FILTERS.includes(
-    rawLang as QuestionLanguageFilter,
-  )
-    ? (rawLang as QuestionLanguageFilter)
-    : "ALL";
+  const language: InterviewLanguage = rawLang === "EN" ? "EN" : "VI";
 
   const rawSort = firstValue(params.sort)?.trim().toLowerCase();
   const sort: QuestionSortMode = QUESTION_SORT_MODES.includes(
@@ -97,7 +92,7 @@ export function buildQuestionBankHref(
     params.set("roles", state.roles.join(","));
   }
   if (state.level !== "ALL") params.set("level", state.level);
-  if (state.language !== "ALL") params.set("lang", state.language);
+  if (state.language === "EN") params.set("lang", "EN");
   if (state.includeGeneral) params.set("general", "1");
   if (state.sort !== "popular") params.set("sort", state.sort);
   if (state.page > 1) params.set("page", String(state.page));
@@ -122,7 +117,6 @@ export function toQuestionBankApiQueryString(
     params.set("roles", state.roles.join(","));
   }
   if (state.level !== "ALL") params.set("level", state.level);
-  params.set("language", state.language);
   params.set("includeGeneral", state.includeGeneral ? "true" : "false");
   params.set("sort", state.sort);
   params.set("page", String(state.page));
