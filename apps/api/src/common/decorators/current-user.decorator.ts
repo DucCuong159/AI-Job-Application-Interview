@@ -25,3 +25,13 @@ export const CurrentUser = createParamDecorator(
     return request.user;
   },
 );
+
+export const OptionalCurrentUser = createParamDecorator(
+  (
+    _data: unknown,
+    ctx: ExecutionContext,
+  ): AuthenticatedUserContext | undefined => {
+    const request = ctx.switchToHttp().getRequest<RequestWithUser>();
+    return request.user;
+  },
+);

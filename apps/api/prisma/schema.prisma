@@ -43,6 +43,8 @@ model User {
   jobApplications   JobApplication[]
   interviewSessions InterviewSession[]
   debriefs          InterviewDebrief[]
+  createdQuestions  InterviewQuestion[]
+  questionPracticeAttempts QuestionPracticeAttempt[]
 
   @@map("users")
 }
@@ -79,6 +81,7 @@ model JobApplication {
   scanResult        ScanResult?
   interviewSessions InterviewSession[]
   debriefs          InterviewDebrief[]
+  questionPracticeAttempts QuestionPracticeAttempt[]
 
   @@index([userId, status])
   @@map("job_applications")
@@ -268,4 +271,68 @@ model DebriefItem {
   @@unique([debriefId, orderIndex])
   @@index([debriefId, score])
   @@map("debrief_items")
+}
+
+enum QuestionLevel {
+  FRESHER
+  JUNIOR
+  MID
+  SENIOR
+  LEAD
+}
+
+enum QuestionDifficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+model InterviewQuestion {
+  id            String                    @id @default(cuid())
+  slug          String                    @unique
+  questionText  String                    @db.Text
+  language      JobLanguage               @default(VI)
+  level         QuestionLevel
+  difficulty    QuestionDifficulty        @default(MEDIUM)
+  isGeneral     Boolean                   @default(false)
+  industryGroup String?
+  discipline    String?
+  role          String?
+  companyName   String?
+  tagsJson      Json                      @default("[]")
+  practiceCount Int                       @default(0)
+  createdById   String?
+  createdBy     User?                     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt     DateTime                  @default(now())
+  updatedAt     DateTime                  @updatedAt
+  attempts      QuestionPracticeAttempt[]
+
+  @@index([practiceCount(sort: Desc), createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
+  @@index([language, practiceCount(sort: Desc)])
+  @@index([language, createdAt(sort: Desc)])
+  @@index([industryGroup, discipline, role])
+  @@index([level])
+  @@index([isGeneral])
+  @@map("interview_questions")
+}
+
+model QuestionPracticeAttempt {
+  id               String            @id @default(cuid())
+  questionId       String
+  question         InterviewQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  userId           String
+  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobApplicationId String?
+  jobApplication   JobApplication?   @relation(fields: [jobApplicationId], references: [id], onDelete: SetNull)
+  answerText       String            @db.Text
+  scoreOutOf10     Int
+  feedbackJson     Json
+  provider         String            @default("mock")
+  createdAt        DateTime          @default(now())
+
+  @@index([userId, questionId, createdAt(sort: Desc)])
+  @@index([questionId])
+  @@index([jobApplicationId])
+  @@map("question_practice_attempts")
 }

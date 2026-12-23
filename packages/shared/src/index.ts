@@ -109,6 +109,8 @@ export {
   type SearchabilitySubItem,
 } from "./engine/ats-diagnostics";
 export * from "./constants/interview";
+export * from "./constants/question-taxonomy";
 export * from "./schemas/interview.schema";
 export * from "./schemas/debrief.schema";
 export * from "./schemas/vault.schema";
+export * from "./schemas/question-bank.schema";

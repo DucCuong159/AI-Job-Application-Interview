@@ -1,0 +1,226 @@
+import { Prisma } from "@prisma/client";
+import { describe, expect, it, vi } from "vitest";
+import type { PrismaService } from "../prisma/prisma.service";
+import type { SpeechServicePort } from "../speech/speech.service";
+import type { QuestionPracticeAiProvider } from "./question-practice-ai.provider";
+import { QuestionBankService } from "./question-bank.service";
+
+function makeRow(overrides: Record<string, unknown> = {}) {
+  const now = new Date("2026-12-23T00:00:00.000Z");
+  return {
+    id: "q_1",
+    slug: "q-react-1",
+    questionText: "How does React reconciliation work?",
+    language: "EN" as const,
+    level: "MID" as const,
+    difficulty: "MEDIUM" as const,
+    isGeneral: false,
+    industryGroup: "it",
+    discipline: "software_engineering",
+    role: "frontend_developer",
+    companyName: "Viettel IDC",
+    tagsJson: ["React"],
+    practiceCount: 10,
+    createdById: "user_1",
+    createdBy: { name: "Cuong Pham" },
+    createdAt: now,
+    updatedAt: now,
+    ...overrides,
+  };
+}
+
+describe("QuestionBankService", () => {
+  it("lists paginated questions with isOwner flag", async () => {
+    const prisma = {
+      interviewQuestion: {
+        findMany: vi.fn().mockResolvedValue([makeRow({ createdById: "user_1" }), makeRow({ id: "q_2", createdById: null })]),
+        count: vi.fn().mockResolvedValue(2),
+      },
+    } as unknown as PrismaService;
+    const ai: QuestionPracticeAiProvider = { mode: "mock", evaluate: vi.fn() };
+    const speech: SpeechServicePort = { transcribeAudio: vi.fn() };
+
+    const service = new QuestionBankService(prisma, ai, speech);
+    const result = await service.list(
+      { language: "ALL", includeGeneral: false, sort: "popular", page: 1, limit: 20 },
+      "user_1",
+    );
+
+    expect(result.total).toBe(2);
+    expect(result.totalPages).toBe(1);
+    expect(result.items[0]?.isOwner).toBe(true);
+    expect(result.items[1]?.isOwner).toBe(false);
+  });
+
+  it("forbids updating or deleting another user's or seeded question", async () => {
+    const prisma = {
+      interviewQuestion: {
+        findUnique: vi.fn().mockResolvedValue(makeRow({ createdById: "other_user" })),
+      },
+    } as unknown as PrismaService;
+    const ai: QuestionPracticeAiProvider = { mode: "mock", evaluate: vi.fn() };
+    const speech: SpeechServicePort = { transcribeAudio: vi.fn() };
+
+    const service = new QuestionBankService(prisma, ai, speech);
+    await expect(service.delete("user_1", "q_1")).rejects.toMatchObject({
+      code: "QUESTION_FORBIDDEN",
+      statusCode: 403,
+    });
+    await expect(
+      service.update("user_1", "q_1", {
+        questionText: "Updated question text here?",
+        language: "EN",
+        level: "MID",
+        difficulty: "MEDIUM",
+        isGeneral: true,
+        industryGroup: null,
+        discipline: null,
+        role: null,
+        companyName: null,
+        tags: [],
+      }),
+    ).rejects.toMatchObject({
+      code: "QUESTION_FORBIDDEN",
+      statusCode: 403,
+    });
+  });
+
+  it("saves practice attempt and increments practiceCount atomically inside $transaction", async () => {
+    const now = new Date("2026-12-23T01:00:00.000Z");
+    const tx = {
+      questionPracticeAttempt: {
+        create: vi.fn().mockResolvedValue({
+          id: "att_1",
+          questionId: "q_1",
+          jobApplicationId: "app_1",
+          jobApplication: { companyName: "Takumi", jobTitle: "FE" },
+          answerText: "I profile rendering first then virtualize.",
+          scoreOutOf10: 8,
+          feedbackJson: {
+            scoreOutOf10: 8,
+            strengths: ["Measured first"],
+            blindSpots: ["Mention keys"],
+            optimalAnswer: "Profile, virtualize, measure.",
+            followUpTip: "Discuss memoization trade-offs.",
+          },
+          provider: "mock",
+          createdAt: now,
+        }),
+      },
+      interviewQuestion: {
+        update: vi.fn().mockResolvedValue({ practiceCount: 11 }),
+      },
+    };
+    const prisma = {
+      interviewQuestion: {
+        findUnique: vi.fn().mockResolvedValue(makeRow()),
+      },
+      jobApplication: {
+        findFirst: vi.fn().mockResolvedValue({
+          id: "app_1",
+          companyName: "Takumi",
+          jobTitle: "FE",
+          cvTextSnapshot: "CV text",
+          scannedCvText: "CV text",
+          jdText: "JD text",
+        }),
+      },
+      $transaction: vi.fn(async (fn: (client: typeof tx) => Promise<unknown>) => fn(tx)),
+    } as unknown as PrismaService;
+    const ai: QuestionPracticeAiProvider = {
+      mode: "mock",
+      evaluate: vi.fn().mockResolvedValue({
+        scoreOutOf10: 8,
+        strengths: ["Measured first"],
+        blindSpots: ["Mention keys"],
+        optimalAnswer: "Profile, virtualize, measure.",
+        followUpTip: "Discuss memoization trade-offs.",
+      }),
+    };
+    const speech: SpeechServicePort = { transcribeAudio: vi.fn() };
+
+    const service = new QuestionBankService(prisma, ai, speech);
+    const result = await service.practice("user_1", "q_1", {
+      answerText: "I profile rendering first then virtualize.",
+      jobApplicationId: "app_1",
+    });
+
+    expect(tx.interviewQuestion.update).toHaveBeenCalledWith({
+      where: { id: "q_1" },
+      data: { practiceCount: { increment: 1 } },
+      select: { practiceCount: true },
+    });
+    expect(result.practiceCount).toBe(11);
+    expect(result.attempt.scoreOutOf10).toBe(8);
+  });
+
+  it("forbids editing or deleting seeded questions (createdById: null)", async () => {
+    const prisma = {
+      interviewQuestion: {
+        findUnique: vi.fn().mockResolvedValue(makeRow({ createdById: null })),
+      },
+    } as unknown as PrismaService;
+    const service = new QuestionBankService(
+      prisma,
+      { mode: "mock", evaluate: vi.fn() },
+      { transcribeAudio: vi.fn() },
+    );
+    await expect(service.delete("user_1", "q_1")).rejects.toMatchObject({
+      code: "QUESTION_FORBIDDEN",
+      statusCode: 403,
+    });
+  });
+
+  it("maps foreign jobApplicationId and concurrent P2003 deletion to 404 (never 401)", async () => {
+    const prismaForeign = {
+      interviewQuestion: { findUnique: vi.fn().mockResolvedValue(makeRow()) },
+      jobApplication: { findFirst: vi.fn().mockResolvedValue(null) },
+    } as unknown as PrismaService;
+    const svcForeign = new QuestionBankService(
+      prismaForeign,
+      { mode: "mock", evaluate: vi.fn() },
+      { transcribeAudio: vi.fn() },
+    );
+    await expect(
+      svcForeign.practice("user_1", "q_1", {
+        answerText: "Valid answer with sufficient length.",
+        jobApplicationId: "foreign_app",
+      }),
+    ).rejects.toMatchObject({
+      code: "JOB_APPLICATION_NOT_FOUND",
+      statusCode: 404,
+    });
+
+    const p2003 = new Prisma.PrismaClientKnownRequestError("FK violation", {
+      code: "P2003",
+      clientVersion: "6.19.3",
+      meta: { field_name: "questionId" },
+    });
+    const prismaRace = {
+      interviewQuestion: { findUnique: vi.fn().mockResolvedValue(makeRow()) },
+      $transaction: vi.fn().mockRejectedValue(p2003),
+    } as unknown as PrismaService;
+    const svcRace = new QuestionBankService(
+      prismaRace,
+      {
+        mode: "mock",
+        evaluate: vi.fn().mockResolvedValue({
+          scoreOutOf10: 7,
+          strengths: ["Good"],
+          blindSpots: ["Add metric"],
+          optimalAnswer: "Optimal answer.",
+          followUpTip: "Tip.",
+        }),
+      },
+      { transcribeAudio: vi.fn() },
+    );
+    await expect(
+      svcRace.practice("user_1", "q_1", {
+        answerText: "Valid answer with sufficient length.",
+      }),
+    ).rejects.toMatchObject({
+      code: "QUESTION_NOT_FOUND",
+      statusCode: 404,
+    });
+  });
+});
