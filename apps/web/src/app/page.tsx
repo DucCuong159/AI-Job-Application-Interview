@@ -45,6 +45,12 @@ export default function HomePage() {
           >
             Create Account
           </Link>
+          <Link
+            href="/question-bank"
+            className="inline-flex h-10 items-center justify-center rounded-lg border border-slate-300 bg-white px-5 text-sm font-medium text-slate-900 transition hover:bg-slate-100"
+          >
+            Question Bank
+          </Link>
         </div>
       </div>
 

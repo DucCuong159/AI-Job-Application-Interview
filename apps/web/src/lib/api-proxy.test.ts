@@ -227,4 +227,24 @@ describe("forwardToApi BFF proxy", () => {
     expect(res.headers.get("x-accel-buffering")).toBe("no");
     expect(await res.text()).toContain("event: status");
   });
+
+  it("allows forwarding /api/questions routes", async () => {
+    const fetchFn = vi.fn<typeof fetch>(async () => {
+      return new Response(JSON.stringify({ items: [], total: 0 }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    });
+
+    const req = new NextRequest("http://localhost:3000/api/questions?sort=popular", {
+      method: "GET",
+    });
+    const res = await forwardToApi(req, {
+      baseUrl: "http://localhost:4000",
+      fetchFn,
+    });
+
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    expect(res.status).toBe(200);
+  });
 });

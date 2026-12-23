@@ -29,6 +29,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   const decision = evaluateProxyRequest({
     pathname: request.nextUrl.pathname,
     search: request.nextUrl.search,
+    method: request.method,
     hasAccessTokenValid,
     hasRefreshCookie: Boolean(refreshToken)
   });
@@ -56,9 +57,12 @@ export const config = {
     "/interview/:path*",
     "/debrief/:path*",
     "/vault/:path*",
+    "/question-bank/:path*/practice",
     "/api/scans/:path*",
     "/api/interviews/:path*",
     "/api/debriefs/:path*",
+    "/api/questions",
+    "/api/questions/:path*",
     "/api/auth/me",
     "/login",
     "/register"
