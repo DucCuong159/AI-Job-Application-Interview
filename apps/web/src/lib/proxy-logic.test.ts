@@ -178,4 +178,39 @@ describe("evaluateProxyRequest", () => {
       location: "/login?next=%2Fvault%3FapplicationIds%3Dapp_1%26scope%3Dweak"
     });
   });
+
+  it("keeps /question-bank public and protects /question-bank/:id/practice", () => {
+    expect(
+      evaluateProxyRequest({
+        pathname: "/question-bank",
+        search: "?roles=frontend_developer",
+        hasAccessTokenValid: false,
+        hasRefreshCookie: false
+      })
+    ).toEqual({ action: "next" });
+
+    expect(
+      evaluateProxyRequest({
+        pathname: "/question-bank/q_123/practice",
+        search: "",
+        hasAccessTokenValid: false,
+        hasRefreshCookie: false
+      })
+    ).toEqual({
+      action: "redirect",
+      location: "/login?next=%2Fquestion-bank%2Fq_123%2Fpractice"
+    });
+
+    expect(
+      evaluateProxyRequest({
+        pathname: "/question-bank/q_123/practice",
+        search: "",
+        hasAccessTokenValid: false,
+        hasRefreshCookie: true
+      })
+    ).toEqual({
+      action: "redirect",
+      location: "/api/auth/refresh?next=%2Fquestion-bank%2Fq_123%2Fpractice"
+    });
+  });
 });

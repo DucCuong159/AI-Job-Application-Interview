@@ -45,6 +45,12 @@ export default function HomePage() {
           >
             Create Account
           </Link>
+          <Link
+            href="/question-bank"
+            className="inline-flex h-10 items-center justify-center rounded-lg border border-blue-200 bg-blue-50 px-5 text-sm font-medium text-blue-700 transition hover:bg-blue-100"
+          >
+            Ngân hàng câu hỏi
+          </Link>
         </div>
       </div>
 

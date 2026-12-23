@@ -83,7 +83,10 @@ export function evaluateProxyRequest(input: ProxyEvaluationInput): ProxyDecision
     return { action: "json_401" };
   }
 
-  if (matchesPrefix(pathname, PROTECTED_SSR_PREFIXES)) {
+  const isProtectedQuestionPractice =
+    pathname.startsWith("/question-bank/") && pathname.endsWith("/practice");
+
+  if (matchesPrefix(pathname, PROTECTED_SSR_PREFIXES) || isProtectedQuestionPractice) {
     if (hasAccessTokenValid) {
       return { action: "next" };
     }

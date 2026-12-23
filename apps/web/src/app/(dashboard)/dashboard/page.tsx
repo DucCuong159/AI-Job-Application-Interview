@@ -4,7 +4,7 @@ import type {
   ApplicationListItem,
   InterviewSessionSummaryDto,
 } from "@career-os/shared";
-import { Layers, ShieldCheck } from "lucide-react";
+import { BookOpen, Layers, ShieldCheck } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -96,6 +96,13 @@ export default async function DashboardPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            href="/question-bank"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition hover:bg-slate-50 hover:text-slate-900"
+          >
+            <BookOpen className="h-3.5 w-3.5" />
+            Ngân hàng câu hỏi
+          </Link>
           <Link
             href="/vault"
             className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition hover:bg-slate-50 hover:text-slate-900"
