@@ -137,6 +137,27 @@ const styles = StyleSheet.create({
     fontSize: 8,
     color: "#881337",
   },
+  answerBox: {
+    backgroundColor: "#f8fafc",
+    paddingLeft: 6,
+    paddingTop: 4,
+    paddingBottom: 4,
+    paddingRight: 6,
+    borderRadius: 3,
+    marginTop: 2,
+    marginBottom: 4,
+  },
+  answerTitle: {
+    fontSize: 7.5,
+    fontWeight: 700,
+    color: "#334155",
+    marginBottom: 1,
+  },
+  answerText: {
+    fontSize: 8,
+    color: "#1e293b",
+    lineHeight: 1.4,
+  },
   critiqueText: {
     fontSize: 8,
     color: "#334155",
@@ -248,6 +269,13 @@ function VaultPdfDocument({ payload }: { payload: VaultPdfPayload }) {
               </Text>
               <Text style={styles.questionText}>{item.question}</Text>
             </View>
+
+            {item.candidateAnswer.trim().length > 0 ? (
+              <View style={styles.answerBox}>
+                <Text style={styles.answerTitle}>{labels.candidateAnswerLabel}</Text>
+                <Text style={styles.answerText}>{item.candidateAnswer}</Text>
+              </View>
+            ) : null}
 
             {item.redFlags.length > 0 ? (
               <View style={styles.redFlagBox}>

@@ -101,6 +101,17 @@ export function VaultQuestionCard({
       </CardHeader>
 
       <CardContent className="space-y-3 pl-10 text-xs">
+        {item.candidateAnswer.trim().length > 0 ? (
+          <div className="rounded-lg border border-slate-200 bg-slate-50/80 p-2.5">
+            <p className="mb-0.5 font-semibold text-slate-700">
+              {labels.candidateAnswerLabel}
+            </p>
+            <p className="whitespace-pre-line leading-relaxed text-slate-700">
+              {item.candidateAnswer}
+            </p>
+          </div>
+        ) : null}
+
         {item.redFlags.length > 0 ? (
           <div className="rounded-lg border border-rose-100 bg-rose-50/60 p-2.5">
             <p className="mb-1 font-semibold text-rose-800">{labels.redFlagsLabel}</p>
