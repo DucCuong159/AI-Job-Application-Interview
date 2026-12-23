@@ -269,22 +269,3 @@ model DebriefItem {
   @@index([debriefId, score])
   @@map("debrief_items")
 }
-
-model GuideTopic {
-  id             String      @id @default(cuid())
-  slug           String      @unique
-  industry       Industry
-  language       JobLanguage @default(VI)
-  title          String
-  summary        String      @db.Text
-  seoTitle       String
-  seoDescription String
-  readingTimeMin Int         @default(8)
-  contentJson    Json
-  sortOrder      Int         @default(0)
-  createdAt      DateTime    @default(now())
-  updatedAt      DateTime    @updatedAt
-
-  @@index([industry, sortOrder])
-  @@map("guide_topics")
-}

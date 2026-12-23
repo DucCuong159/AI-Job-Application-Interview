@@ -2,7 +2,6 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import bcrypt from "bcryptjs";
 import { ApplicationStatus, Industry, JobLanguage, PrismaClient } from "@prisma/client";
-import { seedGuides } from "./seed-guides";
 
 const rootEnvPath = path.resolve(import.meta.dirname, "../../../.env");
 const appEnvPath = path.resolve(import.meta.dirname, "../.env");
@@ -114,8 +113,6 @@ async function main(): Promise<void> {
       }
     });
   }
-
-  await seedGuides(prisma);
 }
 
 main()
