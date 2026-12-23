@@ -7,7 +7,7 @@ import {
   type VaultAssessment,
   type VaultQuestionItemDto,
 } from "@career-os/shared";
-import { Check, Copy } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Copy } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -25,14 +25,18 @@ interface VaultQuestionCardProps {
   item: VaultQuestionItemDto;
   labelLanguage: InterviewLanguage;
   selected: boolean;
+  expanded: boolean;
   onToggleSelect: (id: string) => void;
+  onToggleExpand: (id: string) => void;
 }
 
 export function VaultQuestionCard({
   item,
   labelLanguage,
   selected,
+  expanded,
   onToggleSelect,
+  onToggleExpand,
 }: VaultQuestionCardProps) {
   const [copied, setCopied] = React.useState(false);
   const copyTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -67,7 +71,7 @@ export function VaultQuestionCard({
         selected ? "border-slate-300 bg-white" : "border-slate-200 bg-slate-50/70 opacity-75"
       }`}
     >
-      <CardHeader className="pb-3">
+      <CardHeader className={expanded ? "pb-3" : "py-3.5"}>
         <div className="flex items-start gap-3">
           <input
             type="checkbox"
@@ -76,7 +80,12 @@ export function VaultQuestionCard({
             aria-label={`${labels.questionLabel}: ${item.question}`}
             className="mt-1 h-4 w-4 shrink-0 rounded border-slate-300 text-slate-900 focus:ring-slate-400"
           />
-          <div className="min-w-0 flex-1 space-y-2">
+          <button
+            type="button"
+            onClick={() => onToggleExpand(item.id)}
+            aria-expanded={expanded}
+            className="min-w-0 flex-1 space-y-2 text-left"
+          >
             <div className="flex flex-wrap items-center gap-1.5">
               <Badge variant="outline" className={ASSESSMENT_BADGE_STYLES[item.assessment]}>
                 {item.assessment}
@@ -96,11 +105,33 @@ export function VaultQuestionCard({
             <h3 className="text-sm font-semibold leading-snug text-slate-900">
               {item.question}
             </h3>
-          </div>
+          </button>
+          <button
+            type="button"
+            onClick={() => onToggleExpand(item.id)}
+            aria-label={
+              expanded
+                ? labelLanguage === "VI"
+                  ? "Thu gọn câu hỏi"
+                  : "Collapse question"
+                : labelLanguage === "VI"
+                  ? "Mở rộng câu hỏi"
+                  : "Expand question"
+            }
+            aria-expanded={expanded}
+            className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+          >
+            {expanded ? (
+              <ChevronUp className="h-4 w-4" />
+            ) : (
+              <ChevronDown className="h-4 w-4" />
+            )}
+          </button>
         </div>
       </CardHeader>
 
-      <CardContent className="space-y-3 pl-10 text-xs">
+      {expanded ? (
+        <CardContent className="space-y-3 pl-10 text-xs">
         {item.candidateAnswer.trim().length > 0 ? (
           <div className="rounded-lg border border-slate-200 bg-slate-50/80 p-2.5">
             <p className="mb-0.5 font-semibold text-slate-700">
@@ -170,7 +201,8 @@ export function VaultQuestionCard({
             </p>
           </div>
         ) : null}
-      </CardContent>
+        </CardContent>
+      ) : null}
     </Card>
   );
 }

@@ -2,8 +2,10 @@ import type {
   IndustryType,
   InterviewRoundType,
   VaultApplicationOptionDto,
+  VaultAssessment,
   VaultQuestionItemDto,
   VaultScope,
+  VaultSource,
 } from "@career-os/shared";
 
 export type VaultSourceFilter = "ALL" | "DEBRIEF" | "MOCK";
@@ -14,11 +16,56 @@ export interface VaultClientFilters {
   round: VaultRoundFilter;
 }
 
+const ROUND_ORDER: Record<InterviewRoundType, number> = {
+  HR_SCREENING: 0,
+  SPECIALIST_TECHNICAL: 1,
+  CEO_EXECUTIVE: 2,
+  OFFER_NEGOTIATION: 3,
+};
+
+const ASSESSMENT_ORDER: Record<VaultAssessment, number> = {
+  CRITICAL: 0,
+  WEAK: 1,
+  ADEQUATE: 2,
+  STRONG: 3,
+};
+
+const SOURCE_ORDER: Record<VaultSource, number> = {
+  DEBRIEF: 0,
+  MOCK_COACH: 1,
+  MOCK_SCORECARD: 2,
+};
+
+/**
+ * Sorts Vault items by Interview Round (R1 -> R4), then score ascending (null last),
+ * breaking ties by assessment severity, source priority, and recency.
+ */
+export function sortVaultItems(
+  items: readonly VaultQuestionItemDto[],
+): VaultQuestionItemDto[] {
+  return [...items].sort((a, b) => {
+    const roundDiff = ROUND_ORDER[a.roundType] - ROUND_ORDER[b.roundType];
+    if (roundDiff !== 0) return roundDiff;
+
+    const scoreA = a.score ?? Number.POSITIVE_INFINITY;
+    const scoreB = b.score ?? Number.POSITIVE_INFINITY;
+    if (scoreA !== scoreB) return scoreA - scoreB;
+
+    const assessmentDiff = ASSESSMENT_ORDER[a.assessment] - ASSESSMENT_ORDER[b.assessment];
+    if (assessmentDiff !== 0) return assessmentDiff;
+
+    const sourceDiff = SOURCE_ORDER[a.source] - SOURCE_ORDER[b.source];
+    if (sourceDiff !== 0) return sourceDiff;
+
+    return b.createdAt.localeCompare(a.createdAt);
+  });
+}
+
 export function filterVaultItems(
   items: readonly VaultQuestionItemDto[],
   filters: VaultClientFilters,
 ): VaultQuestionItemDto[] {
-  return items.filter((item) => {
+  const filtered = items.filter((item) => {
     if (filters.source === "DEBRIEF" && item.source !== "DEBRIEF") {
       return false;
     }
@@ -34,6 +81,8 @@ export function filterVaultItems(
     }
     return true;
   });
+
+  return sortVaultItems(filtered);
 }
 
 export function toggleSelection(

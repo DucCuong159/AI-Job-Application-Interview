@@ -8,7 +8,14 @@ import {
   type InterviewVaultDto,
   type VaultScope,
 } from "@career-os/shared";
-import { ArrowLeft, BookOpen, CheckSquare, Square } from "lucide-react";
+import {
+  ArrowLeft,
+  BookOpen,
+  CheckSquare,
+  ChevronsDownUp,
+  ChevronsUpDown,
+  Square,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -47,9 +54,11 @@ export function VaultWorkspace({ vault }: VaultWorkspaceProps) {
     [vault.items, sourceFilter, roundFilter],
   );
 
-  // Default: select all visible questions; deselected IDs are tracked cleanly without effect setState.
+  // Default: select all visible questions; deselected and collapsed IDs are tracked without effect setState.
   const [deselectedIds, setDeselectedIds] = React.useState<string[]>([]);
   const deselectedSet = React.useMemo(() => new Set(deselectedIds), [deselectedIds]);
+  const [collapsedIds, setCollapsedIds] = React.useState<string[]>([]);
+  const collapsedSet = React.useMemo(() => new Set(collapsedIds), [collapsedIds]);
 
   const selectedVisibleItems = React.useMemo(
     () => visibleItems.filter((item) => !deselectedSet.has(item.id)),
@@ -64,8 +73,28 @@ export function VaultWorkspace({ vault }: VaultWorkspaceProps) {
   const allVisibleSelected =
     visibleItems.length > 0 && selectedVisibleItems.length === visibleItems.length;
 
+  const allVisibleCollapsed =
+    visibleItems.length > 0 && visibleItems.every((item) => collapsedSet.has(item.id));
+
   const handleToggleItem = (id: string) => {
     setDeselectedIds((prev) => toggleSelection(prev, id));
+  };
+
+  const handleToggleExpandItem = (id: string) => {
+    setCollapsedIds((prev) => toggleSelection(prev, id));
+  };
+
+  const handleToggleExpandAllVisible = () => {
+    if (allVisibleCollapsed) {
+      const visibleIdSet = new Set(visibleItems.map((item) => item.id));
+      setCollapsedIds((prev) => prev.filter((id) => !visibleIdSet.has(id)));
+    } else {
+      setCollapsedIds((prev) => {
+        const merged = new Set(prev);
+        for (const item of visibleItems) merged.add(item.id);
+        return Array.from(merged);
+      });
+    }
   };
 
   const handleToggleSelectAllVisible = () => {
@@ -119,31 +148,6 @@ export function VaultWorkspace({ vault }: VaultWorkspaceProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
-            <button
-              type="button"
-              onClick={() => handleScopeChange("weak")}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium transition ${
-                vault.scope === "weak"
-                  ? "bg-slate-900 text-white"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              {isVi ? "Câu yếu (<70)" : "Weak (<70)"}
-            </button>
-            <button
-              type="button"
-              onClick={() => handleScopeChange("all")}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium transition ${
-                vault.scope === "all"
-                  ? "bg-slate-900 text-white"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              {isVi ? "Tất cả câu" : "All questions"}
-            </button>
-          </div>
-
           <VaultPdfExportButton
             payload={{
               labelLanguage: vault.labelLanguage,
@@ -179,6 +183,7 @@ export function VaultWorkspace({ vault }: VaultWorkspaceProps) {
         </Badge>
       </div>
 
+      {/* a. Target Applications */}
       <ApplicationSelector
         key={selectorKey}
         applications={vault.availableApplications}
@@ -187,17 +192,34 @@ export function VaultWorkspace({ vault }: VaultWorkspaceProps) {
         onApply={handleApplyApplications}
       />
 
-      <VaultSummaryPanel
-        labelLanguage={vault.labelLanguage}
-        jdKeywords={vault.jdKeywords}
-        missingKeywords={vault.missingKeywords}
-        cvMetricHighlights={vault.cvMetricHighlights}
-        includeSummaryInPdf={includeSummaryInPdf}
-        onToggleIncludeSummary={setIncludeSummaryInPdf}
-      />
-
+      {/* b. Weak/All  →  c. Source  →  d. Round  + Expand/Collapse & Select All */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-md border border-slate-200 bg-slate-50 p-0.5 text-xs">
+            <button
+              type="button"
+              onClick={() => handleScopeChange("weak")}
+              className={`rounded px-2.5 py-1 font-medium transition ${
+                vault.scope === "weak"
+                  ? "bg-slate-900 text-white"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              {isVi ? "Câu yếu (<70)" : "Weak (<70)"}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleScopeChange("all")}
+              className={`rounded px-2.5 py-1 font-medium transition ${
+                vault.scope === "all"
+                  ? "bg-slate-900 text-white"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              {isVi ? "Tất cả câu" : "All questions"}
+            </button>
+          </div>
+
           <div className="inline-flex rounded-md border border-slate-200 bg-slate-50 p-0.5 text-xs">
             {(["ALL", "DEBRIEF", "MOCK"] as const).map((src) => (
               <button
@@ -236,29 +258,62 @@ export function VaultWorkspace({ vault }: VaultWorkspaceProps) {
           </select>
         </div>
 
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={handleToggleSelectAllVisible}
-          disabled={visibleItems.length === 0}
-          className="h-7 gap-1.5 px-2.5 text-xs text-slate-700"
-        >
-          {allVisibleSelected ? (
-            <CheckSquare className="h-3.5 w-3.5" />
-          ) : (
-            <Square className="h-3.5 w-3.5" />
-          )}
-          {allVisibleSelected
-            ? isVi
-              ? "Bỏ chọn tất cả"
-              : "Deselect all"
-            : isVi
-              ? "Chọn tất cả"
-              : "Select all"}{" "}
-          ({selectedVisibleItems.length}/{visibleItems.length})
-        </Button>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={handleToggleExpandAllVisible}
+            disabled={visibleItems.length === 0}
+            className="h-7 gap-1.5 px-2.5 text-xs text-slate-700"
+          >
+            {allVisibleCollapsed ? (
+              <ChevronsUpDown className="h-3.5 w-3.5" />
+            ) : (
+              <ChevronsDownUp className="h-3.5 w-3.5" />
+            )}
+            {allVisibleCollapsed
+              ? isVi
+                ? "Mở tất cả"
+                : "Expand all"
+              : isVi
+                ? "Thu gọn tất cả"
+                : "Collapse all"}
+          </Button>
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={handleToggleSelectAllVisible}
+            disabled={visibleItems.length === 0}
+            className="h-7 gap-1.5 px-2.5 text-xs text-slate-700"
+          >
+            {allVisibleSelected ? (
+              <CheckSquare className="h-3.5 w-3.5" />
+            ) : (
+              <Square className="h-3.5 w-3.5" />
+            )}
+            {allVisibleSelected
+              ? isVi
+                ? "Bỏ chọn tất cả"
+                : "Deselect all"
+              : isVi
+                ? "Chọn tất cả"
+                : "Select all"}{" "}
+            ({selectedVisibleItems.length}/{visibleItems.length})
+          </Button>
+        </div>
       </div>
+
+      <VaultSummaryPanel
+        labelLanguage={vault.labelLanguage}
+        jdKeywords={vault.jdKeywords}
+        missingKeywords={vault.missingKeywords}
+        cvMetricHighlights={vault.cvMetricHighlights}
+        includeSummaryInPdf={includeSummaryInPdf}
+        onToggleIncludeSummary={setIncludeSummaryInPdf}
+      />
 
       {visibleItems.length === 0 ? (
         <Card className="border-dashed border-slate-300 bg-slate-50/60">
@@ -293,7 +348,9 @@ export function VaultWorkspace({ vault }: VaultWorkspaceProps) {
               item={item}
               labelLanguage={vault.labelLanguage}
               selected={!deselectedSet.has(item.id)}
+              expanded={!collapsedSet.has(item.id)}
               onToggleSelect={handleToggleItem}
+              onToggleExpand={handleToggleExpandItem}
             />
           ))}
         </div>

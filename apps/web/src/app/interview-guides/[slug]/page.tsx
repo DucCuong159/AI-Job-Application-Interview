@@ -1,67 +1,57 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import {
-  fetchPublicGuideBySlug,
-  fetchPublicGuideSlugs,
-  GuideDetailView,
-} from "@/features/guides";
-import { getServerEnv } from "@/lib/env";
+  GUIDE_SLUG_PATTERN,
+  type GuideTopicDetailDto,
+} from "@career-os/shared";
+import { Alert } from "@/components/ui/alert";
+import { GuideDetailView } from "@/features/guides";
+import { serverApiFetch } from "@/lib/server-api";
 
-export const revalidate = 3600;
-export const dynamicParams = true;
+export const dynamic = "force-dynamic";
 
 interface GuideDetailPageProps {
   params: Promise<{ slug: string }>;
 }
 
-export async function generateStaticParams(): Promise<Array<{ slug: string }>> {
-  const slugs = await fetchPublicGuideSlugs();
-  return slugs.map((entry) => ({ slug: entry.slug }));
-}
-
-export async function generateMetadata({
-  params,
-}: GuideDetailPageProps): Promise<Metadata> {
-  const { slug } = await params;
-  const guide = await fetchPublicGuideBySlug(slug);
-
-  if (!guide) {
-    return {
-      title: "Không tìm thấy cẩm nang | AI Career & Interview OS",
-    };
-  }
-
-  const baseUrl = getServerEnv().NEXT_PUBLIC_APP_URL.replace(/\/+$/, "");
-  const canonicalUrl = `${baseUrl}/interview-guides/${encodeURIComponent(guide.slug)}`;
-
-  return {
-    title: guide.seoTitle,
-    description: guide.seoDescription,
-    alternates: {
-      canonical: canonicalUrl,
-    },
-    openGraph: {
-      type: "article",
-      title: guide.seoTitle,
-      description: guide.seoDescription,
-      url: canonicalUrl,
-      locale: guide.language === "VI" ? "vi_VN" : "en_US",
-      modifiedTime: guide.updatedAt,
-    },
-  };
-}
+export const metadata: Metadata = {
+  title: "Cẩm nang Phỏng vấn | AI Career & Interview OS",
+  robots: { index: false, follow: false },
+};
 
 export default async function GuideDetailPage({ params }: GuideDetailPageProps) {
   const { slug } = await params;
-  const guide = await fetchPublicGuideBySlug(slug);
+  const cleanSlug = slug.trim();
 
-  if (!guide) {
+  if (!cleanSlug || cleanSlug.length > 160 || !GUIDE_SLUG_PATTERN.test(cleanSlug)) {
     notFound();
+  }
+
+  const response = await serverApiFetch<{ guide: GuideTopicDetailDto }>(
+    `/api/guides/${encodeURIComponent(cleanSlug)}`,
+  );
+
+  if (response.status === 401) {
+    redirect(`/login?next=${encodeURIComponent(`/interview-guides/${cleanSlug}`)}`);
+  }
+
+  if (response.status === 400 || response.status === 404) {
+    notFound();
+  }
+
+  if (!response.ok || !response.data?.guide) {
+    return (
+      <main className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
+        <Alert variant="destructive">
+          Không thể tải nội dung cẩm nang (HTTP {response.status}). Vui lòng thử lại sau.
+        </Alert>
+      </main>
+    );
   }
 
   return (
     <main className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
-      <GuideDetailView guide={guide} />
+      <GuideDetailView guide={response.data.guide} />
     </main>
   );
 }

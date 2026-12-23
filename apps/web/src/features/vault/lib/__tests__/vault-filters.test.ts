@@ -103,6 +103,22 @@ describe("vault-filters", () => {
     expect(filterVaultItems(sampleItems, { source: "ALL", round: "SPECIALIST_TECHNICAL" }).map((i) => i.id)).toEqual(["mc1"]);
   });
 
+  it("sorts items by round order (R1 -> R4), then score ascending with null last", () => {
+    const unsorted: VaultQuestionItemDto[] = [
+      { ...sampleItems[2]!, id: "r3_null", roundType: "CEO_EXECUTIVE", score: null, assessment: "ADEQUATE" },
+      { ...sampleItems[1]!, id: "r2_60", roundType: "SPECIALIST_TECHNICAL", score: 60 },
+      { ...sampleItems[0]!, id: "r2_40", roundType: "SPECIALIST_TECHNICAL", score: 40 },
+      { ...sampleItems[0]!, id: "r1_55", roundType: "HR_SCREENING", score: 55 },
+      { ...sampleItems[0]!, id: "r1_30", roundType: "HR_SCREENING", score: 30 },
+      { ...sampleItems[0]!, id: "r4_50", roundType: "OFFER_NEGOTIATION", score: 50 },
+      { ...sampleItems[1]!, id: "r2_null", roundType: "SPECIALIST_TECHNICAL", score: null, assessment: "WEAK" },
+    ];
+
+    expect(
+      filterVaultItems(unsorted, { source: "ALL", round: "ALL" }).map((i) => i.id),
+    ).toEqual(["r1_30", "r1_55", "r2_40", "r2_60", "r2_null", "r3_null", "r4_50"]);
+  });
+
   it("toggles selection immutably", () => {
     expect(toggleSelection(["a", "b"], "b")).toEqual(["a"]);
     expect(toggleSelection(["a"], "c")).toEqual(["a", "c"]);

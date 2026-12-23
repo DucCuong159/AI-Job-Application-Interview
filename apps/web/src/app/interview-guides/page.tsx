@@ -1,26 +1,37 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import type { GuideTopicSummaryDto } from "@career-os/shared";
-import { ArrowLeft, BookOpen } from "lucide-react";
+import { ArrowLeft, BookOpen, Layers } from "lucide-react";
+import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { fetchPublicGuides, GuideCatalog } from "@/features/guides";
+import { GuideCatalog } from "@/features/guides";
+import { serverApiFetch } from "@/lib/server-api";
 
-export const revalidate = 3600;
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Cẩm nang Phỏng vấn Đa ngành | AI Career & Interview OS",
-  description:
-    "Tổng hợp kiến thức cốt lõi, câu hỏi phỏng vấn mẫu, red flags và checklist chuẩn bị cho 7 ngành: Software Engineering, Marketing, Sales, Finance, Product, HR và Operations.",
+  robots: { index: false, follow: false },
 };
 
 export default async function InterviewGuidesPage() {
-  let guides: GuideTopicSummaryDto[] = [];
+  const response = await serverApiFetch<{ guides: GuideTopicSummaryDto[] }>(
+    "/api/guides",
+  );
 
-  try {
-    guides = await fetchPublicGuides();
-  } catch {
-    // shortcut: fallback to empty list during offline build; Stage 5 builds web after API healthcheck.
-    guides = [];
+  if (response.status === 401) {
+    redirect("/login?next=%2Finterview-guides");
+  }
+
+  if (!response.ok || !response.data?.guides) {
+    return (
+      <main className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
+        <Alert variant="destructive">
+          Không thể tải Cẩm nang Phỏng vấn (HTTP {response.status}). Vui lòng thử lại sau.
+        </Alert>
+      </main>
+    );
   }
 
   return (
@@ -28,35 +39,36 @@ export default async function InterviewGuidesPage() {
       <header className="space-y-3">
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <Link
-            href="/"
+            href="/dashboard"
             className="inline-flex items-center gap-1.5 font-medium text-slate-600 transition-colors hover:text-slate-900"
           >
             <ArrowLeft className="h-4 w-4" />
-            Trang chủ
+            Dashboard
           </Link>
           <Link
-            href="/dashboard"
-            className="text-slate-500 transition-colors hover:text-slate-900"
+            href="/vault"
+            className="inline-flex items-center gap-1 text-slate-500 transition-colors hover:text-slate-900"
           >
-            Dashboard
+            <Layers className="h-3.5 w-3.5" />
+            Interview Vault
           </Link>
         </div>
 
         <Badge variant="secondary" className="gap-1.5">
           <BookOpen className="h-3.5 w-3.5" />
-          Public Knowledge Base · 7 Ngành Nghề
+          Knowledge Base · 7 Ngành Nghề
         </Badge>
 
         <h1 className="text-3xl font-bold tracking-tight text-slate-900">
           Cẩm nang Phỏng vấn Thực chiến
         </h1>
         <p className="max-w-2xl text-sm leading-relaxed text-slate-600">
-          Tài liệu mở không cần đăng nhập: nắm chắc tiêu chí chấm điểm, câu hỏi mẫu,
-          bẫy thường gặp và checklist trước giờ phỏng vấn cho ngành nghề của bạn.
+          Tài liệu ôn tập dành riêng cho tài khoản đã đăng nhập: nắm chắc tiêu chí chấm điểm,
+          câu hỏi mẫu, bẫy thường gặp và checklist trước giờ phỏng vấn theo từng ngành nghề.
         </p>
       </header>
 
-      <GuideCatalog guides={guides} />
+      <GuideCatalog guides={response.data.guides} />
     </main>
   );
 }

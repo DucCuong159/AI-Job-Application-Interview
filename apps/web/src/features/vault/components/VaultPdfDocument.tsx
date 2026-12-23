@@ -102,82 +102,138 @@ const styles = StyleSheet.create({
   itemBlock: {
     borderTopWidth: 0.75,
     borderTopColor: "#cbd5e1",
-    paddingTop: 8,
-    marginBottom: 12,
+    paddingTop: 10,
+    marginBottom: 14,
   },
   itemHeader: {
-    marginBottom: 4,
+    marginBottom: 6,
   },
   itemMeta: {
     fontSize: 7.5,
     color: "#475569",
     fontWeight: 700,
     marginBottom: 2,
+    lineHeight: 1.35,
   },
   questionText: {
     fontSize: 9.5,
     fontWeight: 700,
     color: "#0f172a",
-    lineHeight: 1.38,
-  },
-  redFlagBox: {
-    backgroundColor: "#fff1f2",
-    padding: 5,
-    borderRadius: 3,
-    marginTop: 3,
-    marginBottom: 3,
-  },
-  redFlagTitle: {
-    fontSize: 7.5,
-    fontWeight: 700,
-    color: "#9f1239",
-    marginBottom: 1,
-  },
-  redFlagText: {
-    fontSize: 8,
-    color: "#881337",
+    lineHeight: 1.4,
   },
   answerBox: {
     backgroundColor: "#f8fafc",
-    paddingLeft: 6,
-    paddingTop: 4,
-    paddingBottom: 4,
-    paddingRight: 6,
+    borderWidth: 0.75,
+    borderColor: "#e2e8f0",
+    paddingLeft: 8,
+    paddingRight: 8,
+    paddingTop: 5,
+    paddingBottom: 5,
     borderRadius: 3,
-    marginTop: 2,
-    marginBottom: 4,
+    marginBottom: 5,
   },
   answerTitle: {
     fontSize: 7.5,
     fontWeight: 700,
     color: "#334155",
-    marginBottom: 1,
+    marginBottom: 2,
+    lineHeight: 1.3,
   },
   answerText: {
     fontSize: 8,
     color: "#1e293b",
+    lineHeight: 1.42,
+  },
+  redFlagBox: {
+    backgroundColor: "#fff1f2",
+    borderWidth: 0.75,
+    borderColor: "#fecdd3",
+    paddingLeft: 8,
+    paddingRight: 8,
+    paddingTop: 5,
+    paddingBottom: 5,
+    borderRadius: 3,
+    marginBottom: 5,
+  },
+  redFlagTitle: {
+    fontSize: 7.5,
+    fontWeight: 700,
+    color: "#9f1239",
+    marginBottom: 2,
+    lineHeight: 1.3,
+  },
+  redFlagText: {
+    fontSize: 8,
+    color: "#881337",
     lineHeight: 1.4,
+    marginBottom: 1,
+  },
+  critiqueBox: {
+    backgroundColor: "#f8fafc",
+    borderWidth: 0.75,
+    borderColor: "#e2e8f0",
+    paddingLeft: 8,
+    paddingRight: 8,
+    paddingTop: 5,
+    paddingBottom: 5,
+    borderRadius: 3,
+    marginBottom: 5,
+  },
+  critiqueTitle: {
+    fontSize: 7.5,
+    fontWeight: 700,
+    color: "#334155",
+    marginBottom: 2,
+    lineHeight: 1.3,
   },
   critiqueText: {
     fontSize: 8,
     color: "#334155",
-    marginTop: 2,
-    marginBottom: 3,
+    lineHeight: 1.42,
+  },
+  missingBox: {
+    backgroundColor: "#fffbeb",
+    borderWidth: 0.75,
+    borderColor: "#fde68a",
+    paddingLeft: 8,
+    paddingRight: 8,
+    paddingTop: 5,
+    paddingBottom: 5,
+    borderRadius: 3,
+    marginBottom: 5,
+  },
+  missingTitle: {
+    fontSize: 7.5,
+    fontWeight: 700,
+    color: "#92400e",
+    marginBottom: 2,
+    lineHeight: 1.3,
+  },
+  missingText: {
+    fontSize: 8,
+    color: "#78350f",
+    lineHeight: 1.4,
+    marginBottom: 1,
   },
   goldenBox: {
     backgroundColor: "#f0fdf4",
-    padding: 6,
+    borderWidth: 0.75,
+    borderColor: "#bbf7d0",
+    paddingLeft: 8,
+    paddingRight: 8,
+    paddingTop: 5,
+    paddingBottom: 5,
     borderRadius: 3,
-    marginTop: 3,
   },
   goldenTitle: {
     fontSize: 7.5,
     fontWeight: 700,
     color: "#166534",
     marginBottom: 2,
+    lineHeight: 1.3,
   },
   goldenText: {
-    fontSize: 8.5,
+    fontSize: 8.2,
     color: "#0f172a",
     lineHeight: 1.45,
   },
@@ -289,15 +345,21 @@ function VaultPdfDocument({ payload }: { payload: VaultPdfPayload }) {
             ) : null}
 
             {item.critique && item.critique.trim() !== item.redFlags.join(" ").trim() ? (
-              <Text style={styles.critiqueText}>
-                {labels.critiqueLabel}: {item.critique}
-              </Text>
+              <View style={styles.critiqueBox}>
+                <Text style={styles.critiqueTitle}>{labels.critiqueLabel}</Text>
+                <Text style={styles.critiqueText}>{item.critique}</Text>
+              </View>
             ) : null}
 
             {item.missingPoints.length > 0 ? (
-              <Text style={styles.critiqueText}>
-                {labels.missingPointsLabel}: {item.missingPoints.join("; ")}
-              </Text>
+              <View style={styles.missingBox}>
+                <Text style={styles.missingTitle}>{labels.missingPointsLabel}</Text>
+                {item.missingPoints.map((pt, mpIdx) => (
+                  <Text key={`${item.id}-mp-${mpIdx}`} style={styles.missingText}>
+                    • {pt}
+                  </Text>
+                ))}
+              </View>
             ) : null}
 
             {item.goldenAnswer ? (

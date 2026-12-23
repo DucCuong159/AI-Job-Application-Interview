@@ -45,12 +45,6 @@ export default function HomePage() {
           >
             Create Account
           </Link>
-          <Link
-            href="/interview-guides"
-            className="inline-flex h-10 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 px-5 text-sm font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900"
-          >
-            Interview Guides
-          </Link>
         </div>
       </div>
 
