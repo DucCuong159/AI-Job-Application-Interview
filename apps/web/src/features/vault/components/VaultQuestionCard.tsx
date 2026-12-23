@@ -71,7 +71,7 @@ export function VaultQuestionCard({
         selected ? "border-slate-300 bg-white" : "border-slate-200 bg-slate-50/70 opacity-75"
       }`}
     >
-      <CardHeader className={expanded ? "pb-3" : "py-3.5"}>
+      <CardHeader className="py-3.5">
         <div className="flex items-start gap-3">
           <input
             type="checkbox"

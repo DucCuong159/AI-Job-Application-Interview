@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import {
+  getTaxonomyLabels,
   searchTaxonomy,
   type TaxonomyIndustryGroup,
 } from "@career-os/shared";
@@ -15,11 +16,20 @@ export interface TaxonomySelection {
   roles: string[];
 }
 
+export interface SingleTaxonomyPick {
+  label: string;
+  industryGroup: string | null;
+  discipline: string | null;
+  role: string | null;
+}
+
 interface TaxonomyPickerModalProps {
   open: boolean;
   initialSelection: TaxonomySelection;
   onClose: () => void;
   onApply: (selection: TaxonomySelection) => void;
+  mode?: "multi" | "single";
+  onSelectSingle?: (picked: SingleTaxonomyPick) => void;
 }
 
 function toggleCode(list: readonly string[], code: string): string[] {
@@ -33,13 +43,17 @@ export function TaxonomyPickerModal({
   initialSelection,
   onClose,
   onApply,
+  mode = "multi",
+  onSelectSingle,
 }: TaxonomyPickerModalProps) {
+  const isSingle = mode === "single";
   const [searchQuery, setSearchQuery] = React.useState("");
   const [selection, setSelection] = React.useState<TaxonomySelection>(() => ({
     industryGroups: [...initialSelection.industryGroups],
     disciplines: [...initialSelection.disciplines],
     roles: [...initialSelection.roles],
   }));
+  const [singlePick, setSinglePick] = React.useState<SingleTaxonomyPick | null>(null);
   const [activeGroupCode, setActiveGroupCode] = React.useState<string | null>(
     () => initialSelection.industryGroups[0] ?? null,
   );
@@ -75,13 +89,35 @@ export function TaxonomyPickerModal({
 
   if (!open) return null;
 
-  const totalSelected =
-    selection.industryGroups.length +
-    selection.disciplines.length +
-    selection.roles.length;
+  const totalSelected = isSingle
+    ? singlePick
+      ? 1
+      : 0
+    : selection.industryGroups.length +
+      selection.disciplines.length +
+      selection.roles.length;
 
   const handleClearAll = () => {
     setSelection({ industryGroups: [], disciplines: [], roles: [] });
+    setSinglePick(null);
+  };
+
+  const handleConfirm = () => {
+    if (isSingle && onSelectSingle) {
+      if (singlePick) {
+        onSelectSingle(singlePick);
+      } else if (searchQuery.trim()) {
+        onSelectSingle({
+          label: searchQuery.trim(),
+          industryGroup: null,
+          discipline: null,
+          role: null,
+        });
+      }
+      onClose();
+      return;
+    }
+    onApply(selection);
   };
 
   return (
@@ -136,7 +172,11 @@ export function TaxonomyPickerModal({
               ) : (
                 filteredGroups.map((group) => {
                   const isActive = group.code === activeGroupCode;
-                  const isChecked = selection.industryGroups.includes(group.code);
+                  const isChecked = isSingle
+                    ? singlePick?.industryGroup === group.code &&
+                      singlePick.discipline === null &&
+                      singlePick.role === null
+                    : selection.industryGroups.includes(group.code);
                   return (
                     <div
                       key={group.code}
@@ -157,6 +197,19 @@ export function TaxonomyPickerModal({
                         aria-label={`Chọn nhóm ngành ${group.label}`}
                         onClick={(event) => {
                           event.stopPropagation();
+                          if (isSingle) {
+                            setSinglePick(
+                              isChecked
+                                ? null
+                                : {
+                                    label: group.label,
+                                    industryGroup: group.code,
+                                    discipline: null,
+                                    role: null,
+                                  },
+                            );
+                            return;
+                          }
                           setSelection((prev) => ({
                             ...prev,
                             industryGroups: toggleCode(prev.industryGroups, group.code),
@@ -195,7 +248,11 @@ export function TaxonomyPickerModal({
               ) : (
                 activeGroup.disciplines.map((disc) => {
                   const isActive = disc.code === activeDisciplineCode;
-                  const isChecked = selection.disciplines.includes(disc.code);
+                  const isChecked = isSingle
+                    ? singlePick?.industryGroup === activeGroup.code &&
+                      singlePick.discipline === disc.code &&
+                      singlePick.role === null
+                    : selection.disciplines.includes(disc.code);
                   return (
                     <div
                       key={disc.code}
@@ -213,6 +270,19 @@ export function TaxonomyPickerModal({
                         aria-label={`Chọn ngành ${disc.label}`}
                         onClick={(event) => {
                           event.stopPropagation();
+                          if (isSingle) {
+                            setSinglePick(
+                              isChecked
+                                ? null
+                                : {
+                                    label: disc.label,
+                                    industryGroup: activeGroup.code,
+                                    discipline: disc.code,
+                                    role: null,
+                                  },
+                            );
+                            return;
+                          }
                           setSelection((prev) => ({
                             ...prev,
                             disciplines: toggleCode(prev.disciplines, disc.code),
@@ -251,17 +321,33 @@ export function TaxonomyPickerModal({
               ) : (
                 <div className="flex flex-wrap gap-2">
                   {activeDiscipline.roles.map((role) => {
-                    const isChecked = selection.roles.includes(role.code);
+                    const isChecked = isSingle
+                      ? singlePick?.role === role.code
+                      : selection.roles.includes(role.code);
                     return (
                       <button
                         key={role.code}
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
+                          if (isSingle && activeGroup) {
+                            const labels = getTaxonomyLabels(
+                              activeGroup.code,
+                              activeDiscipline.code,
+                              role.code,
+                            );
+                            setSinglePick({
+                              label: labels.roleLabel ?? role.label,
+                              industryGroup: activeGroup.code,
+                              discipline: activeDiscipline.code,
+                              role: role.code,
+                            });
+                            return;
+                          }
                           setSelection((prev) => ({
                             ...prev,
                             roles: toggleCode(prev.roles, role.code),
-                          }))
-                        }
+                          }));
+                        }}
                         className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition ${
                           isChecked
                             ? "border-slate-900 bg-slate-900 text-white"
@@ -292,15 +378,38 @@ export function TaxonomyPickerModal({
             Bỏ chọn tất cả
           </Button>
 
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => onApply(selection)}
-            className="gap-1.5 bg-slate-900 px-5 text-xs text-white hover:bg-slate-800"
-          >
-            Áp dụng {totalSelected > 0 ? `(${totalSelected})` : ""}
-            <Check className="h-3.5 w-3.5" />
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            {isSingle && searchQuery.trim().length > 0 && !singlePick ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  onSelectSingle?.({
+                    label: searchQuery.trim(),
+                    industryGroup: null,
+                    discipline: null,
+                    role: null,
+                  });
+                  onClose();
+                }}
+                className="text-xs"
+              >
+                Dùng vị trí &ldquo;{searchQuery.trim()}&rdquo;
+              </Button>
+            ) : null}
+
+            <Button
+              type="button"
+              size="sm"
+              disabled={isSingle && !singlePick && !searchQuery.trim()}
+              onClick={handleConfirm}
+              className="gap-1.5 bg-slate-900 px-5 text-xs text-white hover:bg-slate-800"
+            >
+              Áp dụng {totalSelected > 0 ? `(${totalSelected})` : ""}
+              <Check className="h-3.5 w-3.5" />
+            </Button>
+          </div>
         </div>
       </div>
     </div>

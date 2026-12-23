@@ -3,8 +3,6 @@
 import * as React from "react";
 import {
   Check,
-  ChevronDown,
-  ChevronUp,
   Copy,
   Plus,
   RotateCcw,
@@ -13,9 +11,9 @@ import {
   X
 } from "lucide-react";
 import type { SkillComparisonRow } from "@career-os/shared";
+import { CollapsibleSectionCard } from "@/components/shared/CollapsibleSectionCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 
 type SkillFilter = "all" | "missing" | "matched" | "must_have" | "nice_to_have";
@@ -80,84 +78,71 @@ export function SkillsComparisonTable({
   }
 
   return (
-    <Card>
-      <CardHeader className={isOpen ? "pb-3" : "py-3.5"}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <CardTitle className="text-base">Skills Comparison</CardTitle>
-            <Badge className="bg-slate-800 text-[10px] font-semibold uppercase tracking-wide text-white">
-              HIGH IMPACT
-            </Badge>
-            <span className="text-xs font-medium text-slate-500">
-              ({matchedCount}/{rows.length} matched)
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {isOpen ? (
-              <>
-                {removedCount > 0 && onRestoreSkills ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={onRestoreSkills}
-                    className="text-xs"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    Restore ({removedCount})
-                  </Button>
-                ) : null}
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => copySkills("missing")}
-                  disabled={missingCount === 0}
-                >
-                  {copiedMode === "missing" ? (
-                    <Check className="h-3.5 w-3.5 text-emerald-600" />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5" />
-                  )}
-                  Copy Missing
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => copySkills("all")}
-                  disabled={rows.length === 0}
-                >
-                  {copiedMode === "all" ? (
-                    <Check className="h-3.5 w-3.5 text-emerald-600" />
-                  ) : (
-                    <Copy className="h-3.5 w-3.5" />
-                  )}
-                  Copy All
-                </Button>
-              </>
+    <CollapsibleSectionCard
+      title="Skills Comparison"
+      titleSuffix={
+        <>
+          <Badge className="bg-slate-800 text-[10px] font-semibold uppercase tracking-wide text-white">
+            HIGH IMPACT
+          </Badge>
+          <span className="text-xs font-medium text-slate-500">
+            ({matchedCount}/{rows.length} matched)
+          </span>
+        </>
+      }
+      headerActions={
+        isOpen ? (
+          <>
+            {removedCount > 0 && onRestoreSkills ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onRestoreSkills}
+                className="text-xs"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Restore ({removedCount})
+              </Button>
             ) : null}
             <Button
               type="button"
-              variant="ghost"
+              variant="outline"
               size="sm"
-              aria-expanded={isOpen}
-              aria-label="Toggle Skills Comparison"
-              onClick={() => setIsOpen((prev) => !prev)}
-              className="h-7 w-7 p-0 text-slate-500 hover:text-slate-900"
+              onClick={() => copySkills("missing")}
+              disabled={missingCount === 0}
             >
-              {isOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+              {copiedMode === "missing" ? (
+                <Check className="h-3.5 w-3.5 text-emerald-600" />
+              ) : (
+                <Copy className="h-3.5 w-3.5" />
+              )}
+              Copy Missing
             </Button>
-          </div>
-        </div>
-        {isOpen ? (
-          <>
-            <CardDescription>
-              Unified Hard &amp; Soft Skills extracted from the JD. Supports aliases like ReactJS and
-              React.js.
-            </CardDescription>
-
-            <div className="flex flex-wrap gap-1.5 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => copySkills("all")}
+              disabled={rows.length === 0}
+            >
+              {copiedMode === "all" ? (
+                <Check className="h-3.5 w-3.5 text-emerald-600" />
+              ) : (
+                <Copy className="h-3.5 w-3.5" />
+              )}
+              Copy All
+            </Button>
+          </>
+        ) : null
+      }
+      description="Unified Hard & Soft Skills extracted from the JD. Supports aliases like ReactJS and React.js."
+      open={isOpen}
+      onOpenChange={setIsOpen}
+      toggleAriaLabel="Toggle Skills Comparison"
+      contentClassName="space-y-4"
+    >
+            <div className="flex flex-wrap gap-1.5">
               <Button
                 type="button"
                 size="sm"
@@ -199,12 +184,7 @@ export function SkillsComparisonTable({
                 Nice-to-have ({niceToHaveCount})
               </Button>
             </div>
-          </>
-        ) : null}
-      </CardHeader>
 
-      {isOpen ? (
-        <CardContent className="space-y-4">
         {visibleRows.length === 0 ? (
           <p className="rounded-lg border border-dashed border-slate-200 p-4 text-center text-xs text-slate-500">
             No skills match this filter yet.
@@ -300,8 +280,6 @@ export function SkillsComparisonTable({
             Add Skill
           </Button>
         </form>
-        </CardContent>
-      ) : null}
-    </Card>
+    </CollapsibleSectionCard>
   );
 }

@@ -21,7 +21,6 @@ import {
   Loader2,
   Pencil,
   RotateCcw,
-  Scissors,
   SlidersHorizontal,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -324,14 +323,6 @@ export function MarkdownCvStudio({
     }
   }
 
-  function handleInsertPageBreak() {
-    if (disabled) return;
-    const suffix = cvText.endsWith("\n")
-      ? "\n\\pagebreak\n\n"
-      : "\n\n\\pagebreak\n\n";
-    onChangeCvText(`${cvText}${suffix}`);
-  }
-
   async function handleDownloadPdf() {
     if (isExportingPdf) return;
     setPdfError(null);
@@ -579,19 +570,6 @@ export function MarkdownCvStudio({
                 {wordCount} words • {pageCount}{" "}
                 {pageCount === 1 ? "page" : "pages"}
               </span>
-
-              {activeTab === "edit" ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  onClick={handleInsertPageBreak}
-                  disabled={disabled}
-                  className="h-7 px-2 text-xs"
-                >
-                  <Scissors className="h-3.5 w-3.5" />+ Page Break
-                </Button>
-              ) : null}
 
               {isEdited ? (
                 <Button

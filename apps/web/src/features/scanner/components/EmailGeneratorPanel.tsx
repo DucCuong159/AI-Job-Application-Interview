@@ -3,8 +3,6 @@
 import * as React from "react";
 import {
   Check,
-  ChevronDown,
-  ChevronUp,
   Copy,
   ExternalLink,
   Languages,
@@ -17,15 +15,9 @@ import type {
   GeneratedEmailEntry,
   GeneratedEmailsMap,
 } from "@career-os/shared";
+import { CollapsibleSectionCard } from "@/components/shared/CollapsibleSectionCard";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -200,81 +192,55 @@ export function EmailGeneratorPanel({
   }
 
   return (
-    <Card>
-      <CardHeader className={isOpen ? "pb-3" : "py-3.5"}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <CardTitle className="text-base">Application Email</CardTitle>
-          </div>
-          <div className="flex items-center gap-1.5">
-            {isOpen ? (
-              <div
-                role="group"
-                aria-label="Email language switch"
-                className="inline-flex items-center rounded-md border border-slate-200 bg-slate-100 p-0.5"
-              >
-                <Languages className="mx-1.5 h-3.5 w-3.5 text-slate-500" />
-                <button
-                  type="button"
-                  disabled={isGenerating}
-                  onClick={() => {
-                    setLanguage("EN");
-                    setError(null);
-                  }}
-                  className={`rounded px-2 py-0.5 text-[11px] font-medium transition-colors disabled:opacity-50 ${
-                    language === "EN"
-                      ? "bg-white text-slate-900 shadow-xs"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
-                >
-                  English
-                </button>
-                <button
-                  type="button"
-                  disabled={isGenerating}
-                  onClick={() => {
-                    setLanguage("VI");
-                    setError(null);
-                  }}
-                  className={`rounded px-2 py-0.5 text-[11px] font-medium transition-colors disabled:opacity-50 ${
-                    language === "VI"
-                      ? "bg-white text-slate-900 shadow-xs"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
-                >
-                  Tiếng Việt
-                </button>
-              </div>
-            ) : null}
-
-            <Button
+    <CollapsibleSectionCard
+      title="Application Email"
+      description="Generate an application email from your CV & JD (with your phone, LinkedIn, and GitHub signature), then copy it."
+      open={isOpen}
+      onOpenChange={setIsOpen}
+      toggleAriaLabel="Toggle Application Email"
+      contentClassName="space-y-4"
+      headerActions={
+        isOpen ? (
+          <div
+            role="group"
+            aria-label="Email language switch"
+            className="inline-flex items-center rounded-md border border-slate-200 bg-slate-100 p-0.5"
+          >
+            <Languages className="mx-1.5 h-3.5 w-3.5 text-slate-500" />
+            <button
               type="button"
-              variant="ghost"
-              size="sm"
-              aria-expanded={isOpen}
-              aria-label="Toggle Application Email"
-              onClick={() => setIsOpen((prev) => !prev)}
-              className="h-7 w-7 p-0 text-slate-500 hover:text-slate-900"
+              disabled={isGenerating}
+              onClick={() => {
+                setLanguage("EN");
+                setError(null);
+              }}
+              className={`rounded px-2 py-0.5 text-[11px] font-medium transition-colors disabled:opacity-50 ${
+                language === "EN"
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
             >
-              {isOpen ? (
-                <ChevronUp className="h-4 w-4" />
-              ) : (
-                <ChevronDown className="h-4 w-4" />
-              )}
-            </Button>
+              English
+            </button>
+            <button
+              type="button"
+              disabled={isGenerating}
+              onClick={() => {
+                setLanguage("VI");
+                setError(null);
+              }}
+              className={`rounded px-2 py-0.5 text-[11px] font-medium transition-colors disabled:opacity-50 ${
+                language === "VI"
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Tiếng Việt
+            </button>
           </div>
-        </div>
-
-        {isOpen ? (
-          <CardDescription>
-            Generate an application email from your CV &amp; JD (with your
-            phone, LinkedIn, and GitHub signature), then copy it.
-          </CardDescription>
-        ) : null}
-      </CardHeader>
-
-      {isOpen ? (
-        <CardContent className="space-y-4">
+        ) : null
+      }
+    >
           {error ? <Alert variant="destructive">{error}</Alert> : null}
 
           {!currentEmail ? (
@@ -401,8 +367,6 @@ export function EmailGeneratorPanel({
               ) : null}
             </div>
           )}
-        </CardContent>
-      ) : null}
-    </Card>
+    </CollapsibleSectionCard>
   );
 }

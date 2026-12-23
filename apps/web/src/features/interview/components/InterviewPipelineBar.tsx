@@ -4,8 +4,6 @@ import * as React from "react";
 import Link from "next/link";
 import {
   Award,
-  ChevronDown,
-  ChevronUp,
   Clock,
   Play,
   RotateCcw,
@@ -16,15 +14,9 @@ import {
   type InterviewRoundType,
   type InterviewSessionSummaryDto,
 } from "@career-os/shared";
+import { CollapsibleSectionCard } from "@/components/shared/CollapsibleSectionCard";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { StartInterviewModal } from "./StartInterviewModal";
 
 interface InterviewPipelineBarProps {
@@ -233,48 +225,19 @@ export function InterviewPipelineBar({
 
   return (
     <>
-      <Card>
-        <CardHeader className={expanded ? "pb-2.5" : "py-3.5"}>
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <CardTitle className="text-base">
-                  Mock Interview Pipeline (4 Rounds)
-                </CardTitle>
-                <Badge variant="outline" className="text-[11px]">
-                  {sessions.length} session{sessions.length === 1 ? "" : "s"}
-                </Badge>
-              </div>
-              {expanded ? (
-                <CardDescription className="mt-0.5 text-xs">
-                  Practice any round with live SSE questioning, hints, and
-                  BullMQ scoring.
-                </CardDescription>
-              ) : null}
-            </div>
-
-            {collapsible ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                aria-expanded={expanded}
-                aria-label="Toggle Mock Interview Pipeline"
-                onClick={() => setIsOpen((prev) => !prev)}
-                className="h-7 w-7 shrink-0 p-0 text-slate-500 hover:text-slate-900"
-              >
-                {expanded ? (
-                  <ChevronUp className="h-4 w-4" />
-                ) : (
-                  <ChevronDown className="h-4 w-4" />
-                )}
-              </Button>
-            ) : null}
-          </div>
-        </CardHeader>
-
-        {expanded ? (
-          <CardContent className="pt-0">
+      <CollapsibleSectionCard
+        title="Mock Interview Pipeline (4 Rounds)"
+        titleSuffix={
+          <Badge variant="outline" className="text-[11px]">
+            {sessions.length} session{sessions.length === 1 ? "" : "s"}
+          </Badge>
+        }
+        description="Practice any round with live SSE questioning, hints, and BullMQ scoring."
+        collapsible={collapsible}
+        open={expanded}
+        onOpenChange={setIsOpen}
+        toggleAriaLabel="Toggle Mock Interview Pipeline"
+      >
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {INTERVIEW_ROUND_TYPES.map((roundType) => {
                 const meta = SHORT_ROUND_META[roundType];
@@ -394,9 +357,7 @@ export function InterviewPipelineBar({
                 );
               })}
             </div>
-          </CardContent>
-        ) : null}
-      </Card>
+      </CollapsibleSectionCard>
 
       <StartInterviewModal
         isOpen={selectedRound !== null}

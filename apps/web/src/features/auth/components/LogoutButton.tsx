@@ -35,8 +35,13 @@ export function LogoutButton() {
 
   return (
     <div className="flex flex-col items-end gap-1.5">
-      <Button variant="outline" onClick={handleLogout} disabled={isPending}>
-        <LogOut className="h-4 w-4" />
+      <Button
+        variant="outline"
+        onClick={handleLogout}
+        disabled={isPending}
+        className="h-9 gap-1.5 px-3.5 text-xs"
+      >
+        <LogOut className="h-3.5 w-3.5" />
         {isPending ? "Signing out..." : "Sign out"}
       </Button>
       {errorMessage ? (

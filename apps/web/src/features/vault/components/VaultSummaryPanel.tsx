@@ -2,9 +2,9 @@
 
 import * as React from "react";
 import { VAULT_LABELS, type InterviewLanguage } from "@career-os/shared";
-import { BarChart3, ChevronDown, ChevronUp, KeyRound, TriangleAlert } from "lucide-react";
+import { BarChart3, KeyRound, TriangleAlert } from "lucide-react";
+import { CollapsibleSectionCard } from "@/components/shared/CollapsibleSectionCard";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 interface VaultSummaryPanelProps {
   labelLanguage: InterviewLanguage;
@@ -36,41 +36,32 @@ export function VaultSummaryPanel({
   }
 
   return (
-    <Card className="border-slate-200 bg-white">
-      <CardHeader className={open ? "pb-3" : "py-3.5"}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={() => setOpen((prev) => !prev)}
-            className="flex items-center gap-2 text-left text-sm font-semibold text-slate-900"
-          >
-            <KeyRound className="h-4 w-4 text-slate-600" />
-            <CardTitle className="text-sm font-semibold text-slate-900">
-              {isVi
-                ? "Tóm tắt ôn gấp: Từ khóa & Số liệu CV"
-                : "Quick Review: Keywords & CV Metrics"}
-            </CardTitle>
-            {open ? (
-              <ChevronUp className="h-4 w-4 text-slate-500" />
-            ) : (
-              <ChevronDown className="h-4 w-4 text-slate-500" />
-            )}
-          </button>
-
-          <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-600">
-            <input
-              type="checkbox"
-              checked={includeSummaryInPdf}
-              onChange={(event) => onToggleIncludeSummary(event.target.checked)}
-              className="h-3.5 w-3.5 rounded border-slate-300 text-slate-900 focus:ring-slate-400"
-            />
-            {isVi ? "Đưa vào PDF" : "Include in PDF"}
-          </label>
-        </div>
-      </CardHeader>
-
-      {open ? (
-        <CardContent className="grid gap-4 md:grid-cols-2">
+    <CollapsibleSectionCard
+      className="border-slate-200 bg-white"
+      leading={<KeyRound className="h-4 w-4 text-slate-600" />}
+      title={
+        isVi
+          ? "Tóm tắt ôn gấp: Từ khóa & Số liệu CV"
+          : "Quick Review: Keywords & CV Metrics"
+      }
+      open={open}
+      onOpenChange={setOpen}
+      toggleAriaLabel={
+        isVi ? "Thu gọn/mở rộng tóm tắt" : "Toggle quick review summary"
+      }
+      headerActions={
+        <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-600">
+          <input
+            type="checkbox"
+            checked={includeSummaryInPdf}
+            onChange={(event) => onToggleIncludeSummary(event.target.checked)}
+            className="h-3.5 w-3.5 rounded border-slate-300 text-slate-900 focus:ring-slate-400"
+          />
+          {isVi ? "Đưa vào PDF" : "Include in PDF"}
+        </label>
+      }
+      contentClassName="grid gap-4 md:grid-cols-2"
+    >
           <div className="space-y-3">
             {missingKeywords.length > 0 ? (
               <div className="space-y-1.5">
@@ -124,8 +115,6 @@ export function VaultSummaryPanel({
               </ul>
             </div>
           ) : null}
-        </CardContent>
-      ) : null}
-    </Card>
+    </CollapsibleSectionCard>
   );
 }

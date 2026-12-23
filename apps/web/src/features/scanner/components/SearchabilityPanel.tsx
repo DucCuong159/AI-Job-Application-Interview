@@ -1,11 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { CheckCircle2, ChevronDown, ChevronUp, XCircle } from "lucide-react";
+import { CheckCircle2, XCircle } from "lucide-react";
 import type { SearchabilityReport } from "@career-os/shared";
+import { CollapsibleSectionCard } from "@/components/shared/CollapsibleSectionCard";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 interface SearchabilityPanelProps {
   report: SearchabilityReport;
@@ -15,42 +14,23 @@ export function SearchabilityPanel({ report }: SearchabilityPanelProps) {
   const [isOpen, setIsOpen] = React.useState(true);
 
   return (
-    <Card>
-      <CardHeader className={isOpen ? "pb-3" : "py-3.5"}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <CardTitle className="text-base">Searchability</CardTitle>
-            <Badge className="bg-slate-800 text-[10px] font-semibold uppercase tracking-wide text-white">
-              IMPORTANT
-            </Badge>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-medium text-slate-500">
-              {report.passedCount}/{report.totalCount} checks passed
-            </span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              aria-expanded={isOpen}
-              aria-label="Toggle Searchability"
-              onClick={() => setIsOpen((prev) => !prev)}
-              className="h-7 w-7 p-0 text-slate-500 hover:text-slate-900"
-            >
-              {isOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-            </Button>
-          </div>
-        </div>
-        {isOpen ? (
-          <CardDescription>
-            How cleanly your resume structure parses in Applicant Tracking Systems and recruiter
-            keyword filters. Fix any red X items in your CV on the left.
-          </CardDescription>
-        ) : null}
-      </CardHeader>
-
-      {isOpen ? (
-        <CardContent>
+    <CollapsibleSectionCard
+      title="Searchability"
+      titleSuffix={
+        <Badge className="bg-slate-800 text-[10px] font-semibold uppercase tracking-wide text-white">
+          IMPORTANT
+        </Badge>
+      }
+      headerActions={
+        <span className="text-xs font-medium text-slate-500">
+          {report.passedCount}/{report.totalCount} checks passed
+        </span>
+      }
+      description="How cleanly your resume structure parses in Applicant Tracking Systems and recruiter keyword filters. Fix any red X items in your CV on the left."
+      open={isOpen}
+      onOpenChange={setIsOpen}
+      toggleAriaLabel="Toggle Searchability"
+    >
           <div className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
             {report.checks.map((check) => (
               <div
@@ -88,8 +68,6 @@ export function SearchabilityPanel({ report }: SearchabilityPanelProps) {
               </div>
             ))}
           </div>
-        </CardContent>
-      ) : null}
-    </Card>
+    </CollapsibleSectionCard>
   );
 }

@@ -1,15 +1,7 @@
 import Link from "next/link";
-import {
-  ArrowRight,
-  CheckCircle2,
-  FileSearch,
-  ShieldCheck,
-  Sparkles,
-} from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { ArrowRight, BookOpen, FileText, Mic } from "lucide-react";
 import {
   Card,
-  CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
@@ -18,32 +10,16 @@ import {
 export default function HomePage() {
   return (
     <main className="mx-auto flex min-h-screen max-w-5xl flex-col justify-center px-6 py-16">
-      <div className="mb-10 space-y-4">
-        <Badge variant="secondary" className="gap-1.5">
-          <Sparkles className="h-3.5 w-3.5" />
-          AI Career &amp; Interview OS · Module 1
-        </Badge>
+      <div className="mb-10 space-y-5">
         <h1 className="text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">
-          Multi-Industry CV Vault &amp; Real-Time ATS Matcher
+          AI Career &amp; Interview OS
         </h1>
-        <p className="max-w-2xl text-lg text-slate-600">
-          Benchmark your CV against any Job Description across Marketing, Sales,
-          Finance, Product, HR, Operations, and Engineering — then refine
-          bullets in real time with zero latency.
-        </p>
-        <div className="flex flex-wrap gap-3 pt-2">
+        <div className="flex flex-wrap gap-3">
           <Link
             href="/login"
             className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-slate-900 px-5 text-sm font-medium text-white transition hover:bg-slate-800"
           >
-            Sign in to Workspace
-            <ArrowRight className="h-4 w-4" />
-          </Link>
-          <Link
-            href="/register"
-            className="inline-flex h-10 items-center justify-center rounded-lg border border-slate-300 bg-white px-5 text-sm font-medium text-slate-900 transition hover:bg-slate-100"
-          >
-            Create Account
+            Sign In
           </Link>
           <Link
             href="/question-bank"
@@ -57,48 +33,39 @@ export default function HomePage() {
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader>
-            <ShieldCheck className="mb-2 h-5 w-5 text-slate-700" />
-            <CardTitle className="text-base">Rotation-Hardened Auth</CardTitle>
+            <FileText className="mb-2 h-5 w-5 text-slate-700" />
+            <CardTitle className="text-base">CV–JD ATS Studio</CardTitle>
             <CardDescription>
-              15m Access JWT + 7d Refresh token rotation stored in HttpOnly
-              cookies with reuse detection.
+              Match your CV against any JD, optimize bullets live, and export
+              A4 PDF.
             </CardDescription>
           </CardHeader>
-          <CardContent className="text-xs text-slate-500">
-            Protected at the Next.js 16 boundary via proxy.ts and jose.
-          </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <FileSearch className="mb-2 h-5 w-5 text-slate-700" />
+            <Mic className="mb-2 h-5 w-5 text-slate-700" />
             <CardTitle className="text-base">
-              CV Vault &amp; AI Gap Analysis
+              AI Mock Interview (4 Rounds)
             </CardTitle>
             <CardDescription>
-              Parse PDF or raw CV text, match JD competencies, and generate
-              Google XYZ rewrites.
+              Practice HR, Specialist, Executive, and Offer Negotiation rounds
+              with voice and AI scoring.
             </CardDescription>
           </CardHeader>
-          <CardContent className="text-xs text-slate-500">
-            Supports English and Vietnamese JDs across every domain.
-          </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CheckCircle2 className="mb-2 h-5 w-5 text-slate-700" />
+            <BookOpen className="mb-2 h-5 w-5 text-slate-700" />
             <CardTitle className="text-base">
-              0ms Power Edit Split-Screen
+              Debrief, Vault &amp; Question Bank
             </CardTitle>
             <CardDescription>
-              Live deterministic ATS scoring powered by useDeferredValue for
-              instant responsiveness.
+              Review real interviews, compile weak spots into a prep vault, and
+              drill 1,200+ bilingual questions.
             </CardDescription>
           </CardHeader>
-          <CardContent className="text-xs text-slate-500">
-            Save improved drafts as immutable new CV versions.
-          </CardContent>
         </Card>
       </div>
     </main>

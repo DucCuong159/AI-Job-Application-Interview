@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Briefcase, Trash2 } from "lucide-react";
+import { Briefcase, Trash2 } from "lucide-react";
 import {
   INDUSTRY_LABELS,
   type ApplicationListItem,
@@ -14,7 +14,7 @@ import {
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { InterviewPipelineBar } from "@/features/interview";
 import { apiFetch } from "@/lib/api-client";
 
@@ -70,11 +70,8 @@ export function ApplicationList({
 
   return (
     <Card>
-      <CardHeader>
+      <CardHeader className="py-4">
         <CardTitle className="text-base">CV–JD Match History ({applications.length})</CardTitle>
-        <CardDescription>
-          Open Power Edit Split-Screen to review the target JD and optimize your ATS score live.
-        </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         {error ? <Alert variant="destructive">{error}</Alert> : null}
@@ -95,13 +92,16 @@ export function ApplicationList({
               return (
                 <li
                   key={app.id}
-                  className="flex flex-wrap items-start justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-slate-50"
+                  className="flex flex-wrap items-start justify-between gap-4 px-4 py-4 transition-colors hover:bg-slate-50/80"
                 >
                   <div className="min-w-0 flex-1">
-                    <Link href={`/scanner/${app.id}`} className="flex items-start gap-3">
-                      <Briefcase className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
+                    <Link
+                      href={`/scanner/${app.id}`}
+                      className="group flex cursor-pointer items-start gap-3 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                    >
+                      <Briefcase className="mt-0.5 h-4 w-4 shrink-0 text-slate-500 transition-colors group-hover:text-slate-900" />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold text-slate-900">
+                        <p className="truncate text-sm font-semibold text-slate-900 transition-colors group-hover:text-slate-700">
                           {app.jobTitle} — {app.companyName}
                         </p>
                         <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
@@ -178,18 +178,11 @@ export function ApplicationList({
                           setConfirmingId(app.id);
                         }}
                         aria-label={`Delete scan ${app.jobTitle} — ${app.companyName}`}
+                        className="h-8 w-8 p-0"
                       >
                         <Trash2 className="h-4 w-4 text-red-600" />
                       </Button>
                     )}
-
-                    <Link
-                      href={`/scanner/${app.id}`}
-                      aria-label={`Open scan ${app.jobTitle}`}
-                      className="rounded p-1 text-slate-400 hover:text-slate-700"
-                    >
-                      <ArrowRight className="h-4 w-4" />
-                    </Link>
                   </div>
                 </li>
               );

@@ -2,11 +2,10 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { FileUp, Loader2, Sparkles, X } from "lucide-react";
+import { Briefcase, FileUp, Loader2, Sparkles, X } from "lucide-react";
 import {
   CV_MAX_FILE_BYTES,
   CV_MIN_TEXT_CHARS,
-  INDUSTRIES,
   INDUSTRY_LABELS,
   JD_MIN_CHARS,
   type IndustryType,
@@ -16,7 +15,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  TaxonomyPickerModal,
+  type SingleTaxonomyPick,
+} from "@/features/question-bank/components/TaxonomyPickerModal";
 import { apiFetch } from "@/lib/api-client";
+import { mapTaxonomyToScanIndustry } from "../lib/taxonomy-industry-map";
 
 export interface NewScanFormProps {
   onCancel?: () => void;
@@ -138,8 +142,18 @@ export function NewScanForm({
   const [companyName, setCompanyName] = React.useState("");
   const [jobTitle, setJobTitle] = React.useState("");
   const [industry, setIndustry] = React.useState<IndustryType | "">("");
+  const [pickerOpen, setPickerOpen] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+
+  function handleSelectSingleTaxonomy(picked: SingleTaxonomyPick) {
+    setJobTitle(picked.label);
+    if (picked.industryGroup) {
+      setIndustry(mapTaxonomyToScanIndustry(picked.industryGroup, picked.discipline));
+    } else {
+      setIndustry("");
+    }
+  }
 
   function updateSubmitting(next: boolean) {
     setIsSubmitting(next);
@@ -352,33 +366,49 @@ export function NewScanForm({
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="scan-job-title">Target Job Title (Optional)</Label>
-          <Input
-            id="scan-job-title"
-            placeholder="Auto-detect from JD if blank"
-            value={jobTitle}
-            onChange={(e) => setJobTitle(e.target.value)}
-            disabled={isSubmitting}
-          />
+          <Label htmlFor="scan-job-title">Target Role / Position (Optional)</Label>
+          <div className="flex gap-2">
+            <Input
+              id="scan-job-title"
+              placeholder="Pick or type a role (auto-detect if blank)"
+              value={jobTitle}
+              onChange={(e) => {
+                setJobTitle(e.target.value);
+                setIndustry("");
+              }}
+              disabled={isSubmitting}
+              className="flex-1"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setPickerOpen(true)}
+              disabled={isSubmitting}
+              className="h-10 shrink-0 gap-1.5 px-3 text-xs"
+            >
+              <Briefcase className="h-3.5 w-3.5" />
+              Chọn vị trí
+            </Button>
+          </div>
+          {industry ? (
+            <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] text-slate-700">
+              <span>
+                Ngành:{" "}
+                <strong className="font-semibold text-slate-900">
+                  {INDUSTRY_LABELS[industry]}
+                </strong>
+              </span>
+              <button
+                type="button"
+                aria-label="Clear selected industry"
+                onClick={() => setIndustry("")}
+                className="rounded-full p-0.5 text-slate-500 transition hover:bg-slate-200 hover:text-slate-900"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </span>
+          ) : null}
         </div>
-      </div>
-
-      <div className="space-y-1.5">
-        <Label htmlFor="scan-industry">Industry (Optional)</Label>
-        <select
-          id="scan-industry"
-          value={industry}
-          onChange={(e) => setIndustry(e.target.value as IndustryType | "")}
-          disabled={isSubmitting}
-          className="flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <option value="">Auto-detect from JD</option>
-          {INDUSTRIES.map((item) => (
-            <option key={item} value={item}>
-              {INDUSTRY_LABELS[item]}
-            </option>
-          ))}
-        </select>
       </div>
 
       <div className="space-y-2">
@@ -461,6 +491,17 @@ export function NewScanForm({
           )}
         </Button>
       </div>
+
+      {pickerOpen ? (
+        <TaxonomyPickerModal
+          open={pickerOpen}
+          mode="single"
+          initialSelection={{ industryGroups: [], disciplines: [], roles: [] }}
+          onClose={() => setPickerOpen(false)}
+          onApply={() => setPickerOpen(false)}
+          onSelectSingle={handleSelectSingleTaxonomy}
+        />
+      ) : null}
     </form>
   );
 }

@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ChevronDown, ChevronUp, Layers, RefreshCw, X } from "lucide-react";
+import { Layers, RefreshCw, X } from "lucide-react";
 import {
   CV_MIN_TEXT_CHARS,
   compareSkills,
@@ -17,9 +17,9 @@ import {
   type InterviewSessionSummaryDto,
   type XyzSuggestion
 } from "@career-os/shared";
+import { CollapsibleSectionCard } from "@/components/shared/CollapsibleSectionCard";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DebriefHistoryCard } from "@/features/debrief";
 import { InterviewPipelineBar } from "@/features/interview";
 import { apiFetch } from "@/lib/api-client";
@@ -461,33 +461,14 @@ export function PowerEditWorkspace({
           />
 
           {summary ? (
-            <Card>
-              <CardHeader className={isOverviewOpen ? "pb-2" : "py-3.5"}>
-                <div className="flex items-center justify-between gap-2">
-                  <CardTitle className="text-base">AI Overview</CardTitle>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    aria-expanded={isOverviewOpen}
-                    aria-label="Toggle AI Overview"
-                    onClick={() => setIsOverviewOpen((prev) => !prev)}
-                    className="h-7 w-7 p-0 text-slate-500 hover:text-slate-900"
-                  >
-                    {isOverviewOpen ? (
-                      <ChevronUp className="h-4 w-4" />
-                    ) : (
-                      <ChevronDown className="h-4 w-4" />
-                    )}
-                  </Button>
-                </div>
-              </CardHeader>
-              {isOverviewOpen ? (
-                <CardContent>
-                  <p className="text-sm leading-relaxed text-slate-700">{summary}</p>
-                </CardContent>
-              ) : null}
-            </Card>
+            <CollapsibleSectionCard
+              title="AI Overview"
+              open={isOverviewOpen}
+              onOpenChange={setIsOverviewOpen}
+              toggleAriaLabel="Toggle AI Overview"
+            >
+              <p className="text-sm leading-relaxed text-slate-700">{summary}</p>
+            </CollapsibleSectionCard>
           ) : null}
 
           <SearchabilityPanel report={searchabilityReport} />
