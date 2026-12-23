@@ -130,17 +130,16 @@ function shouldReplaceDuplicate(
   existing: VaultQuestionItemDto,
   candidate: VaultQuestionItemDto,
 ): boolean {
-  const existingScore = existing.score ?? Number.POSITIVE_INFINITY;
-  const candidateScore = candidate.score ?? Number.POSITIVE_INFINITY;
-
-  if (candidateScore !== existingScore) {
-    return candidateScore < existingScore;
-  }
-
   const assessmentDiff =
     ASSESSMENT_RANK[candidate.assessment] - ASSESSMENT_RANK[existing.assessment];
   if (assessmentDiff !== 0) {
     return assessmentDiff < 0;
+  }
+
+  const existingScore = existing.score ?? Number.POSITIVE_INFINITY;
+  const candidateScore = candidate.score ?? Number.POSITIVE_INFINITY;
+  if (candidateScore !== existingScore) {
+    return candidateScore < existingScore;
   }
 
   return SOURCE_RANK[candidate.source] < SOURCE_RANK[existing.source];

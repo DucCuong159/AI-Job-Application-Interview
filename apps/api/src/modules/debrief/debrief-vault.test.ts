@@ -316,4 +316,81 @@ describe("buildInterviewVault", () => {
     // Last items are STRONG sorted score ASC, null last
     expect(vault.items[vault.items.length - 1]?.question).toBe("Strong leadership story");
   });
+
+  it("prefers ADEQUATE scorecard evidence (null score) over a duplicate STRONG debrief item (score >= 70)", () => {
+    const now = new Date("2026-12-22T10:00:00.000Z");
+    const app: VaultApplicationRecord = {
+      id: "app_dup",
+      companyName: "Acme",
+      jobTitle: "Frontend Engineer",
+      language: "EN",
+      cvTextSnapshot: "",
+      scannedCvText: "",
+      scanResult: null,
+      debriefs: [
+        {
+          roundType: "SPECIALIST_TECHNICAL",
+          createdAt: now,
+          items: [
+            {
+              id: "di_strong_dup",
+              question: "How do you handle caching?",
+              candidateAnswer: "Strong debrief answer.",
+              score: 82,
+              critique: "Great depth.",
+              redFlagsJson: [],
+              missingPointsJson: [],
+              goldenAnswer: "Cache with invalidation.",
+              createdAt: now,
+            },
+          ],
+        },
+      ],
+      interviewSessions: [
+        {
+          id: "sess_adequate_dup",
+          roundType: "SPECIALIST_TECHNICAL",
+          updatedAt: now,
+          messages: [],
+          scorecard: {
+            status: "COMPLETED",
+            payload: {
+              overallScore: 68,
+              hireVerdict: "LEAN_HIRE",
+              summary: "Needs sharper caching trade-offs.",
+              dimensions: [
+                { key: "d1", label: "Tech", score: 68, summary: "Ok" },
+                { key: "d2", label: "Comm", score: 70, summary: "Ok" },
+                { key: "d3", label: "Fit", score: 65, summary: "Ok" },
+              ],
+              strengths: ["Clear"],
+              gaps: ["Caching"],
+              evidence: [
+                {
+                  questionExcerpt: "How do you handle caching?",
+                  candidateExcerpt: "I just cache everything.",
+                  assessment: "ADEQUATE",
+                  feedback: "Mention cache invalidation and TTL trade-offs.",
+                  suggestedAnswer: "Use stale-while-revalidate with bounded TTL.",
+                },
+              ],
+              actionPlan: [{ priority: "HIGH", topic: "Caching", action: "Review TTL" }],
+            },
+          },
+        },
+      ],
+    };
+
+    const vault = buildInterviewVault({
+      scope: "weak",
+      selectedApplicationIds: ["app_dup"],
+      availableApplications: [],
+      applications: [app],
+    });
+
+    expect(vault.items).toHaveLength(1);
+    expect(vault.items[0]?.id).toBe("sess_adequate_dup:0");
+    expect(vault.items[0]?.assessment).toBe("ADEQUATE");
+    expect(vault.items[0]?.score).toBeNull();
+  });
 });
