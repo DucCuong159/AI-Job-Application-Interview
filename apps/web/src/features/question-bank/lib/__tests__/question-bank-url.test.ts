@@ -14,6 +14,7 @@ describe("question-bank-url", () => {
       industryGroups: [],
       disciplines: [],
       roles: [],
+      round: "ALL",
       level: "ALL",
       language: "VI",
       includeGeneral: false,
@@ -28,6 +29,7 @@ describe("question-bank-url", () => {
       industryGroups: "it",
       disciplines: "software_engineering",
       roles: "frontend_developer,backend_developer",
+      round: "HR_SCREENING",
       level: "MID",
       lang: "EN",
       general: "1",
@@ -40,6 +42,7 @@ describe("question-bank-url", () => {
       industryGroups: ["it"],
       disciplines: ["software_engineering"],
       roles: ["frontend_developer", "backend_developer"],
+      round: "HR_SCREENING",
       level: "MID",
       language: "EN",
       includeGeneral: true,
@@ -50,6 +53,7 @@ describe("question-bank-url", () => {
     const href = buildQuestionBankHref(state);
     expect(href).toContain("q=React");
     expect(href).toContain("roles=frontend_developer%2Cbackend_developer");
+    expect(href).toContain("round=HR_SCREENING");
     expect(href).toContain("general=1");
     expect(href).toContain("lang=EN");
     expect(href).toContain("sort=newest");
@@ -59,6 +63,7 @@ describe("question-bank-url", () => {
 
     const apiQs = toQuestionBankApiQueryString(state);
     expect(apiQs).toContain("includeGeneral=true");
+    expect(apiQs).toContain("roundType=HR_SCREENING");
     expect(apiQs).not.toContain("language=");
     expect(apiQs).toContain("limit=20");
   });
@@ -66,6 +71,7 @@ describe("question-bank-url", () => {
   it("caps oversized q at 120 chars and falls back cleanly on invalid enums/page (including ALL)", () => {
     const parsed = parseQuestionBankSearchParams({
       q: "x".repeat(200),
+      round: "INVALID_ROUND",
       level: "INVALID",
       lang: "ALL",
       sort: "random",
@@ -73,6 +79,7 @@ describe("question-bank-url", () => {
     });
 
     expect(parsed.q).toHaveLength(120);
+    expect(parsed.round).toBe("ALL");
     expect(parsed.level).toBe("ALL");
     expect(parsed.language).toBe("VI");
     expect(parsed.sort).toBe("popular");
@@ -85,6 +92,7 @@ describe("question-bank-url", () => {
       industryGroups: "it",
       disciplines: "software_engineering",
       roles: "frontend_developer",
+      round: "CEO_EXECUTIVE",
       level: "FRESHER",
       lang: "EN",
       general: "1",
@@ -95,12 +103,17 @@ describe("question-bank-url", () => {
     const chips = buildActiveFilterChips(state);
     expect(chips.map((c) => `${c.prefix}: ${c.value}`)).toEqual([
       "Từ khóa: React",
+      "Vòng phỏng vấn: Vòng 3: CEO / Lãnh đạo",
       "Ngành nghề: CÔNG NGHỆ THÔNG TIN",
       "Ngành nghề: Software Engineering",
       "Ngành nghề: Frontend Developer",
       "Cấp độ kinh nghiệm: Mới tốt nghiệp",
       "Câu hỏi chung: Hiển thị",
     ]);
+
+    const roundChip = chips.find((c) => c.prefix === "Vòng phỏng vấn");
+    expect(roundChip?.nextState.round).toBe("ALL");
+    expect(roundChip?.nextState.page).toBe(1);
 
     // Removing a single chip resets page to 1 and only removes that filter
     const roleChip = chips.find((c) => c.value === "Frontend Developer");
@@ -118,6 +131,7 @@ describe("question-bank-url", () => {
       industryGroups: [],
       disciplines: [],
       roles: [],
+      round: "ALL",
       level: "ALL",
       language: "EN",
       includeGeneral: false,

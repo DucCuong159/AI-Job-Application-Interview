@@ -6,6 +6,7 @@ import {
   getTaxonomyLabels,
   QUESTION_DIFFICULTY_LABELS,
   QUESTION_LEVEL_LABELS,
+  QUESTION_ROUND_SHORT_LABELS,
   type ApplicationListItem,
   type InterviewLanguage,
   type QuestionBankItemDto,
@@ -316,6 +317,12 @@ export function QuestionPracticeWorkspace({
               </Badge>
               <Badge variant="secondary" className="text-[11px]">
                 {QUESTION_LEVEL_LABELS[question.level]}
+              </Badge>
+              <Badge
+                variant="outline"
+                className="border-slate-200 bg-white text-[11px] font-medium text-slate-700"
+              >
+                {QUESTION_ROUND_SHORT_LABELS[question.roundType]}
               </Badge>
               {question.isGeneral ? (
                 <Badge variant="outline" className="border-slate-300 bg-slate-100 text-[11px] text-slate-700">

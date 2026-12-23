@@ -71,6 +71,7 @@ describe("question-bank schemas", () => {
       disciplines: "software_engineering",
       roles: "frontend_developer,backend_developer",
       level: "MID",
+      roundType: "SPECIALIST_TECHNICAL",
       includeGeneral: "1",
       sort: "newest",
       page: "2",
@@ -81,6 +82,7 @@ describe("question-bank schemas", () => {
     expect(parsed.industryGroups).toEqual(["it", "marketing"]);
     expect(parsed.disciplines).toEqual(["software_engineering"]);
     expect(parsed.roles).toEqual(["frontend_developer", "backend_developer"]);
+    expect(parsed.roundType).toBe("SPECIALIST_TECHNICAL");
     expect(parsed.includeGeneral).toBe(true);
     expect(parsed.page).toBe(2);
     expect(parsed.limit).toBe(50);
@@ -102,6 +104,7 @@ describe("question-bank schemas", () => {
     });
     expect(viOnlyParsed.questionTextVi).toBe("Hãy giới thiệu bản thân trong 90 giây?");
     expect(viOnlyParsed.questionTextEn).toBeUndefined();
+    expect(viOnlyParsed.roundType).toBe("SPECIALIST_TECHNICAL");
     expect(viOnlyParsed.industryGroup).toBeNull();
     expect(viOnlyParsed.discipline).toBeNull();
     expect(viOnlyParsed.role).toBeNull();
@@ -119,10 +122,12 @@ describe("question-bank schemas", () => {
     const bothProvided = createQuestionSchema.parse({
       questionTextVi: "React Fiber hoạt động như thế nào?",
       questionTextEn: "How does React Fiber reconciliation work?",
+      roundType: "HR_SCREENING",
       level: "MID",
       difficulty: "MEDIUM",
       isGeneral: true,
     });
+    expect(bothProvided.roundType).toBe("HR_SCREENING");
     expect(bothProvided.questionTextVi).toBe("React Fiber hoạt động như thế nào?");
     expect(bothProvided.questionTextEn).toBe("How does React Fiber reconciliation work?");
 

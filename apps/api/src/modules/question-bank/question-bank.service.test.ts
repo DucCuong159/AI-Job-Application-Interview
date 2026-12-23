@@ -12,6 +12,7 @@ function makeRow(overrides: Record<string, unknown> = {}) {
     slug: "q-react-1",
     questionTextVi: "Cơ chế reconciliation trong React hoạt động như thế nào?",
     questionTextEn: "How does React reconciliation work?",
+    roundType: "SPECIALIST_TECHNICAL" as const,
     level: "MID" as const,
     difficulty: "MEDIUM" as const,
     isGeneral: false,
@@ -85,6 +86,7 @@ describe("QuestionBankService", () => {
     // 1. VI-only -> auto-translates EN
     await service.create("user_1", {
       questionTextVi: "Bạn tối ưu React như thế nào?",
+      roundType: "SPECIALIST_TECHNICAL",
       level: "MID",
       difficulty: "MEDIUM",
       isGeneral: true,
@@ -111,6 +113,7 @@ describe("QuestionBankService", () => {
     // 2. EN-only -> auto-translates VI
     await service.create("user_1", {
       questionTextEn: "How do you optimize React rendering?",
+      roundType: "HR_SCREENING",
       level: "MID",
       difficulty: "MEDIUM",
       isGeneral: true,
@@ -131,6 +134,7 @@ describe("QuestionBankService", () => {
     await service.create("user_1", {
       questionTextVi: "Câu hỏi tiếng Việt đầy đủ?",
       questionTextEn: "Full English question text?",
+      roundType: "CEO_EXECUTIVE",
       level: "MID",
       difficulty: "MEDIUM",
       isGeneral: true,
@@ -146,6 +150,7 @@ describe("QuestionBankService", () => {
     translateMock.mockRejectedValueOnce(new Error("Gemini timeout"));
     await service.create("user_1", {
       questionTextVi: "Câu hỏi dự phòng khi AI lỗi?",
+      roundType: "OFFER_NEGOTIATION",
       level: "MID",
       difficulty: "MEDIUM",
       isGeneral: true,

@@ -48,6 +48,7 @@ describe("buildQuestionBankWhere", () => {
       industryGroups: ["it"],
       disciplines: ["software_engineering"],
       roles: ["frontend_developer"],
+      roundType: "SPECIALIST_TECHNICAL",
       level: "MID",
       q: "React",
       includeGeneral: true,
@@ -57,6 +58,7 @@ describe("buildQuestionBankWhere", () => {
     });
 
     expect(where).toEqual({
+      roundType: "SPECIALIST_TECHNICAL",
       level: "MID",
       AND: [
         {

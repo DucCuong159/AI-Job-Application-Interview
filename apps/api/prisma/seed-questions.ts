@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
+  InterviewRoundType,
   QuestionDifficulty,
   QuestionLevel,
   type PrismaClient,
@@ -10,6 +11,7 @@ interface QuestionSeedInput {
   slug: string;
   questionTextVi: string;
   questionTextEn: string;
+  roundType: InterviewRoundType;
   level: QuestionLevel;
   difficulty: QuestionDifficulty;
   isGeneral: boolean;
@@ -17,6 +19,17 @@ interface QuestionSeedInput {
   discipline?: string;
   role?: string;
   companyName?: string;
+  tags: string[];
+  practiceCount: number;
+}
+
+interface GeneralRoundSeedJsonRecord {
+  slug: string;
+  roundType: InterviewRoundType;
+  questionTextVi: string;
+  questionTextEn: string;
+  level: QuestionLevel;
+  difficulty: QuestionDifficulty;
   tags: string[];
   practiceCount: number;
 }
@@ -37,6 +50,7 @@ interface IndustrySeedJsonRecord {
 const GENERAL_QUESTION_SEEDS: readonly QuestionSeedInput[] = [
   {
     slug: "gen-vi-intro-90s",
+    roundType: InterviewRoundType.HR_SCREENING,
     questionTextVi:
       "Hãy giới thiệu ngắn gọn về bản thân bạn trong 90 giây và lý do ứng tuyển vào vị trí này?",
     questionTextEn:
@@ -49,6 +63,7 @@ const GENERAL_QUESTION_SEEDS: readonly QuestionSeedInput[] = [
   },
   {
     slug: "gen-vi-no-exp-contribution",
+    roundType: InterviewRoundType.HR_SCREENING,
     questionTextVi:
       "Bạn chưa có nhiều kinh nghiệm thực tế thì có thể đóng góp giá trị gì cho team?",
     questionTextEn:
@@ -61,6 +76,7 @@ const GENERAL_QUESTION_SEEDS: readonly QuestionSeedInput[] = [
   },
   {
     slug: "gen-vi-conflict-resolution",
+    roundType: InterviewRoundType.CEO_EXECUTIVE,
     questionTextVi:
       "Kể về một lần bạn bất đồng quan điểm với sếp hoặc đồng nghiệp và cách bạn giải quyết.",
     questionTextEn:
@@ -73,6 +89,7 @@ const GENERAL_QUESTION_SEEDS: readonly QuestionSeedInput[] = [
   },
   {
     slug: "gen-vi-biggest-failure",
+    roundType: InterviewRoundType.CEO_EXECUTIVE,
     questionTextVi:
       "Thất bại lớn nhất trong công việc của bạn là gì và bạn đã thay đổi quy trình làm việc ra sao sau đó?",
     questionTextEn:
@@ -85,6 +102,7 @@ const GENERAL_QUESTION_SEEDS: readonly QuestionSeedInput[] = [
   },
   {
     slug: "gen-vi-salary-expectation",
+    roundType: InterviewRoundType.OFFER_NEGOTIATION,
     questionTextVi:
       "Mức lương kỳ vọng (Gross/Net) của bạn là bao nhiêu và thời gian sớm nhất bạn có thể nhận việc?",
     questionTextEn:
@@ -97,6 +115,7 @@ const GENERAL_QUESTION_SEEDS: readonly QuestionSeedInput[] = [
   },
   {
     slug: "gen-vi-career-3-years",
+    roundType: InterviewRoundType.HR_SCREENING,
     questionTextVi:
       "Bạn định vị mục tiêu phát triển sự nghiệp của mình trong 2 đến 3 năm tới như thế nào?",
     questionTextEn:
@@ -109,6 +128,7 @@ const GENERAL_QUESTION_SEEDS: readonly QuestionSeedInput[] = [
   },
   {
     slug: "gen-en-tell-me-about-yourself",
+    roundType: InterviewRoundType.HR_SCREENING,
     questionTextVi:
       "Hãy giới thiệu về bản thân bạn và nêu bật một thành tựu mà bạn tự hào nhất.",
     questionTextEn:
@@ -121,6 +141,7 @@ const GENERAL_QUESTION_SEEDS: readonly QuestionSeedInput[] = [
   },
   {
     slug: "gen-en-prioritize-tight-deadline",
+    roundType: InterviewRoundType.HR_SCREENING,
     questionTextVi:
       "Bạn sắp xếp thứ tự ưu tiên công việc như thế nào khi nhiều deadline gấp trùng vào cùng một tuần?",
     questionTextEn:
@@ -133,6 +154,7 @@ const GENERAL_QUESTION_SEEDS: readonly QuestionSeedInput[] = [
   },
   {
     slug: "gen-en-influence-without-authority",
+    roundType: InterviewRoundType.CEO_EXECUTIVE,
     questionTextVi:
       "Kể về một tình huống bạn thuyết phục được các bên liên quan thống nhất một quyết định khó dù không có quyền hạn trực tiếp.",
     questionTextEn:
@@ -145,6 +167,7 @@ const GENERAL_QUESTION_SEEDS: readonly QuestionSeedInput[] = [
   },
   {
     slug: "gen-en-why-leaving",
+    roundType: InterviewRoundType.HR_SCREENING,
     questionTextVi:
       "Điều gì thúc đẩy bạn tìm kiếm một cơ hội công việc mới ở thời điểm hiện tại?",
     questionTextEn:
@@ -157,18 +180,35 @@ const GENERAL_QUESTION_SEEDS: readonly QuestionSeedInput[] = [
   },
 ];
 
-const INDUSTRY_SEED_PATH = path.resolve(
-  import.meta.dirname,
-  "./data/question-bank-seed.json",
-);
+const DATA_DIR = path.resolve(import.meta.dirname, "./data");
+const ROUND_GENERAL_SEED_PATH = path.join(DATA_DIR, "question-bank-round-general-seed.json");
+const INDUSTRY_SEED_PATH = path.join(DATA_DIR, "question-bank-seed.json");
+const ROLE_SEED_PATH = path.join(DATA_DIR, "question-bank-role-seed.json");
 
-const UPSERT_CHUNK_SIZE = 20;
+const UPSERT_CHUNK_SIZE = 30;
 
-function loadIndustrySeeds(): QuestionSeedInput[] {
-  const raw = readFileSync(INDUSTRY_SEED_PATH, "utf8");
+function loadRoundGeneralSeeds(): QuestionSeedInput[] {
+  const raw = readFileSync(ROUND_GENERAL_SEED_PATH, "utf8");
+  const parsed = JSON.parse(raw) as GeneralRoundSeedJsonRecord[];
+  return parsed.map((item) => ({
+    slug: item.slug,
+    roundType: item.roundType,
+    questionTextVi: item.questionTextVi,
+    questionTextEn: item.questionTextEn,
+    level: item.level,
+    difficulty: item.difficulty,
+    isGeneral: true,
+    tags: item.tags,
+    practiceCount: item.practiceCount,
+  }));
+}
+
+function loadSpecialistSeeds(filePath: string): QuestionSeedInput[] {
+  const raw = readFileSync(filePath, "utf8");
   const parsed = JSON.parse(raw) as IndustrySeedJsonRecord[];
   return parsed.map((item) => ({
     slug: item.slug,
+    roundType: InterviewRoundType.SPECIALIST_TECHNICAL,
     questionTextVi: item.questionTextVi,
     questionTextEn: item.questionTextEn,
     level: item.level,
@@ -185,7 +225,9 @@ function loadIndustrySeeds(): QuestionSeedInput[] {
 export async function seedQuestions(prisma: PrismaClient): Promise<number> {
   const allSeeds: QuestionSeedInput[] = [
     ...GENERAL_QUESTION_SEEDS,
-    ...loadIndustrySeeds(),
+    ...loadRoundGeneralSeeds(),
+    ...loadSpecialistSeeds(INDUSTRY_SEED_PATH),
+    ...loadSpecialistSeeds(ROLE_SEED_PATH),
   ];
 
   for (let i = 0; i < allSeeds.length; i += UPSERT_CHUNK_SIZE) {
@@ -197,6 +239,7 @@ export async function seedQuestions(prisma: PrismaClient): Promise<number> {
           update: {
             questionTextVi: item.questionTextVi,
             questionTextEn: item.questionTextEn,
+            roundType: item.roundType,
             level: item.level,
             difficulty: item.difficulty,
             isGeneral: item.isGeneral,
@@ -210,6 +253,7 @@ export async function seedQuestions(prisma: PrismaClient): Promise<number> {
             slug: item.slug,
             questionTextVi: item.questionTextVi,
             questionTextEn: item.questionTextEn,
+            roundType: item.roundType,
             level: item.level,
             difficulty: item.difficulty,
             isGeneral: item.isGeneral,

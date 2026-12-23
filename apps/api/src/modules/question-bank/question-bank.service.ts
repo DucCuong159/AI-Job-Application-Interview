@@ -39,6 +39,7 @@ const QUESTION_SELECT = {
   slug: true,
   questionTextVi: true,
   questionTextEn: true,
+  roundType: true,
   level: true,
   difficulty: true,
   isGeneral: true,
@@ -89,6 +90,7 @@ function mapQuestion(
     slug: row.slug,
     questionTextVi: row.questionTextVi,
     questionTextEn: row.questionTextEn,
+    roundType: row.roundType,
     level: row.level,
     difficulty: row.difficulty,
     isGeneral: row.isGeneral,
@@ -248,6 +250,7 @@ export class QuestionBankService {
         slug: buildQuestionSlug(finalEn || finalVi),
         questionTextVi: finalVi,
         questionTextEn: finalEn,
+        roundType: dto.roundType,
         level: dto.level,
         difficulty: dto.difficulty,
         isGeneral: dto.isGeneral,
@@ -316,6 +319,7 @@ export class QuestionBankService {
     const data: Prisma.InterviewQuestionUpdateInput = {};
     if (dto.questionTextVi !== undefined) data.questionTextVi = dto.questionTextVi;
     if (dto.questionTextEn !== undefined) data.questionTextEn = dto.questionTextEn;
+    if (dto.roundType !== undefined) data.roundType = dto.roundType;
     if (dto.level !== undefined) data.level = dto.level;
     if (dto.difficulty !== undefined) data.difficulty = dto.difficulty;
     if (dto.companyName !== undefined) data.companyName = dto.companyName;

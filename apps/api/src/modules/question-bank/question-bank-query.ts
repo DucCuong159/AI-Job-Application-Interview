@@ -13,6 +13,10 @@ export function buildQuestionBankWhere(
 ): Prisma.InterviewQuestionWhereInput {
   const where: Prisma.InterviewQuestionWhereInput = {};
 
+  if (query.roundType) {
+    where.roundType = query.roundType;
+  }
+
   if (query.level) {
     where.level = query.level;
   }

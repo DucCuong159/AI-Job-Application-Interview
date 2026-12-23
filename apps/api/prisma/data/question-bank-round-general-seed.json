@@ -1,0 +1,1013 @@
+[
+  {
+    "slug": "round-hr-fresher-01",
+    "roundType": "HR_SCREENING",
+    "questionTextVi": "Bạn có thể chia sẻ lý do vì sao bạn lại chọn ứng tuyển vào vị trí này không?",
+    "questionTextEn": "Could you share the main reason why you decided to apply for this particular position?",
+    "level": "FRESHER",
+    "difficulty": "EASY",
+    "tags": [
+      "career motivation",
+      "jd fit"
+    ],
+    "practiceCount": 59
+  },
+  {
+    "slug": "round-hr-fresher-02",
+    "roundType": "HR_SCREENING",
+    "questionTextVi": "Hãy tóm tắt ngắn gọn về bản thân và những định hướng nghề nghiệp ban đầu của bạn.",
+    "questionTextEn": "Please provide a brief summary of yourself and your initial career aspirations.",
+    "level": "FRESHER",
+    "difficulty": "EASY",
+    "tags": [
+      "background summary",
+      "career goals"
+    ],
+    "practiceCount": 76
+  },
+  {
+    "slug": "round-hr-fresher-03",
+    "roundType": "HR_SCREENING",
+    "questionTextVi": "Theo bạn, thế nào là một thái độ làm việc chuyên nghiệp đối với một người mới ra trường?",
+    "questionTextEn": "In your view, what constitutes a professional work ethic for a recent graduate?",
+    "level": "FRESHER",
+    "difficulty": "MEDIUM",
+    "tags": [
+      "work ethic",
+      "culture fit"
+    ],
+    "practiceCount": 93
+  },
+  {
+    "slug": "round-hr-fresher-04",
+    "roundType": "HR_SCREENING",
+    "questionTextVi": "Khi gặp một khối lượng công việc lớn cùng lúc, bạn thường sắp xếp thời gian thế nào?",
+    "questionTextEn": "When faced with a heavy workload simultaneously, how do you typically manage your time?",
+    "level": "FRESHER",
+    "difficulty": "MEDIUM",
+    "tags": [
+      "communication clarity",
+      "work ethic"
+    ],
+    "practiceCount": 110
+  },
+  {
+    "slug": "round-hr-fresher-05",
+    "roundType": "HR_SCREENING",
+    "questionTextVi": "Thời gian thông báo nghỉ việc hoặc thời điểm sớm nhất bạn có thể bắt đầu làm việc là khi nào?",
+    "questionTextEn": "What is your notice period or the earliest date you would be available to start working?",
+    "level": "FRESHER",
+    "difficulty": "EASY",
+    "tags": [
+      "notice period",
+      "jd fit"
+    ],
+    "practiceCount": 127
+  },
+  {
+    "slug": "round-hr-junior-01",
+    "roundType": "HR_SCREENING",
+    "questionTextVi": "Điều gì đã thúc đẩy bạn chuyển sang bước tiếp theo trong sự nghiệp kể từ công việc gần nhất?",
+    "questionTextEn": "What motivated you to take the next step in your career since your last employment?",
+    "level": "JUNIOR",
+    "difficulty": "EASY",
+    "tags": [
+      "career motivation",
+      "background summary"
+    ],
+    "practiceCount": 88
+  },
+  {
+    "slug": "round-hr-junior-02",
+    "roundType": "HR_SCREENING",
+    "questionTextVi": "Hãy kể về một lần bạn phối hợp hiệu quả với đồng nghiệp để hoàn thành nhiệm vụ chung.",
+    "questionTextEn": "Could you describe a time when you collaborated effectively with a colleague to complete a shared task?",
+    "level": "JUNIOR",
+    "difficulty": "MEDIUM",
+    "tags": [
+      "teamwork",
+      "communication clarity"
+    ],
+    "practiceCount": 105
+  },
+  {
+    "slug": "round-hr-junior-03",
+    "roundType": "HR_SCREENING",
+    "questionTextVi": "Làm thế nào bạn đảm bảo sự chính xác và cam kết tiến độ khi đối mặt với các áp lực công việc?",
+    "questionTextEn": "How do you ensure accuracy and commitment to deadlines when dealing with professional pressure?",
+    "level": "JUNIOR",
+    "difficulty": "MEDIUM",
+    "tags": [
+      "work ethic",
+      "jd fit"
+    ],
+    "practiceCount": 122
+  },
+  {
+    "slug": "round-hr-junior-04",
+    "roundType": "HR_SCREENING",
+    "questionTextVi": "Mục tiêu phát triển nghề nghiệp trong 2 đến 3 năm tới của bạn tại tổ chức này là gì?",
+    "questionTextEn": "What are your career development goals within this organization for the next two to three years?",
+    "level": "JUNIOR",
+    "difficulty": "MEDIUM",
+    "tags": [
+      "career goals",
+      "culture fit"
+    ],
+    "practiceCount": 139
+  },
+  {
+    "slug": "round-hr-junior-05",
+    "roundType": "HR_SCREENING",
+    "questionTextVi": "Nếu nhận được offer, bạn cần thời gian bao lâu để bàn giao công việc cũ và nhận việc mới?",
+    "questionTextEn": "If offered the role, how much time do you require to hand over your current tasks and join?",
+    "level": "JUNIOR",
+    "difficulty": "EASY",
+    "tags": [
+      "notice period",
+      "jd fit"
+    ],
+    "practiceCount": 156
+  },
+  {
+    "slug": "round-hr-mid-01",
+    "roundType": "HR_SCREENING",
+    "questionTextVi": "Hành trình sự nghiệp của bạn đến nay đã trang bị cho bạn những giá trị cốt lõi nào cho vai trò này?",
+    "questionTextEn": "How has your career journey so far equipped you with core values suitable for this specific role?",
+    "level": "MID",
+    "difficulty": "MEDIUM",
+    "tags": [
+      "background summary",
+      "jd fit"
+    ],
+    "practiceCount": 117
+  },
+  {
+    "slug": "round-hr-mid-02",
+    "roundType": "HR_SCREENING",
+    "questionTextVi": "Bạn xử lý như thế nào khi có sự bất đồng quan điểm nghiêm trọng với thành viên trong nhóm?",
+    "questionTextEn": "How do you handle situations where there is a serious difference of opinion with a team member?",
+    "level": "MID",
+    "difficulty": "HARD",
+    "tags": [
+      "teamwork",
+      "communication clarity"
+    ],
+    "practiceCount": 134
+  },
+  {
+    "slug": "round-hr-mid-03",
+    "roundType": "HR_SCREENING",
+    "questionTextVi": "Đâu là yếu tố văn hóa doanh nghiệp quan trọng nhất giúp bạn gắn bó lâu dài và phát huy tối đa năng lực?",
+    "questionTextEn": "What is the most crucial company culture factor that helps you stay long-term and perform best?",
+    "level": "MID",
+    "difficulty": "MEDIUM",
+    "tags": [
+      "culture fit",
+      "career motivation"
+    ],
+    "practiceCount": 151
+  },
+  {
+    "slug": "round-hr-mid-04",
+    "roundType": "HR_SCREENING",
+    "questionTextVi": "Bạn định hình tầm nhìn và các mốc phát triển sự nghiệp của mình trong trung và dài hạn ra sao?",
+    "questionTextEn": "How do you shape your vision and career progression milestones over the medium to long term?",
+    "level": "MID",
+    "difficulty": "HARD",
+    "tags": [
+      "career goals",
+      "background summary"
+    ],
+    "practiceCount": 168
+  },
+  {
+    "slug": "round-hr-mid-05",
+    "roundType": "HR_SCREENING",
+    "questionTextVi": "Xin vui lòng chia sẻ rõ ràng về thời hạn báo trước và quy trình bàn giao theo hợp đồng hiện tại.",
+    "questionTextEn": "Please kindly share details regarding your current contractual notice period and handover protocol.",
+    "level": "MID",
+    "difficulty": "EASY",
+    "tags": [
+      "notice period",
+      "work ethic"
+    ],
+    "practiceCount": 185
+  },
+  {
+    "slug": "round-hr-senior-01",
+    "roundType": "HR_SCREENING",
+    "questionTextVi": "Bạn hãy tóm tắt những cột mốc quan trọng nhất trong hành trình sự nghiệp và lý do bạn muốn ứng tuyển vị trí này?",
+    "questionTextEn": "Could you summarize the most important milestones in your career and why you are applying for this role?",
+    "level": "SENIOR",
+    "difficulty": "MEDIUM",
+    "tags": [
+      "Career Summary",
+      "Motivation",
+      "JD Fit"
+    ],
+    "practiceCount": 146
+  },
+  {
+    "slug": "round-hr-senior-02",
+    "roundType": "HR_SCREENING",
+    "questionTextVi": "Làm thế nào bạn cân bằng giữa việc hoàn thành mục tiêu cá nhân và định hướng phát triển chung của công ty?",
+    "questionTextEn": "How do you balance achieving your personal objectives with the company's overall strategic direction?",
+    "level": "SENIOR",
+    "difficulty": "HARD",
+    "tags": [
+      "Career Goals",
+      "Culture Fit",
+      "Work Ethic"
+    ],
+    "practiceCount": 163
+  },
+  {
+    "slug": "round-hr-senior-03",
+    "roundType": "HR_SCREENING",
+    "questionTextVi": "Kể về một tình huống bạn phải phối hợp với một phòng ban khác có quan điểm trái chiều để giải quyết vấn đề gấp.",
+    "questionTextEn": "Tell me about a situation where you collaborated with another department holding conflicting views to solve an urgent issue.",
+    "level": "SENIOR",
+    "difficulty": "MEDIUM",
+    "tags": [
+      "Teamwork",
+      "Communication",
+      "Conflict Resolution"
+    ],
+    "practiceCount": 180
+  },
+  {
+    "slug": "round-hr-senior-04",
+    "roundType": "HR_SCREENING",
+    "questionTextVi": "Thời gian báo trước (notice period) hiện tại của bạn là bao lâu và bạn có sẵn sàng nhận việc đúng thời hạn không?",
+    "questionTextEn": "What is your current notice period and are you fully prepared to onboard within that timeframe?",
+    "level": "SENIOR",
+    "difficulty": "EASY",
+    "tags": [
+      "Notice Period",
+      "Availability",
+      "HR Screening"
+    ],
+    "practiceCount": 22
+  },
+  {
+    "slug": "round-hr-senior-05",
+    "roundType": "HR_SCREENING",
+    "questionTextVi": "Theo bạn, yếu tố nào trong văn hóa làm việc của chúng tôi là phù hợp nhất với phong cách cá nhân của bạn?",
+    "questionTextEn": "In your opinion, which aspect of our working culture aligns best with your professional working style?",
+    "level": "SENIOR",
+    "difficulty": "MEDIUM",
+    "tags": [
+      "Culture Fit",
+      "JD Fit",
+      "Communication"
+    ],
+    "practiceCount": 39
+  },
+  {
+    "slug": "round-hr-lead-01",
+    "roundType": "HR_SCREENING",
+    "questionTextVi": "Với tư cách là một nhà quản lý cấp cao, triết lý lãnh đạo và cách bạn truyền lửa cho đội ngũ của mình là gì?",
+    "questionTextEn": "As a senior leader, what is your leadership philosophy and how do you inspire and motivate your team?",
+    "level": "LEAD",
+    "difficulty": "HARD",
+    "tags": [
+      "Leadership",
+      "Teamwork",
+      "Career Goals"
+    ],
+    "practiceCount": 175
+  },
+  {
+    "slug": "round-hr-lead-02",
+    "roundType": "HR_SCREENING",
+    "questionTextVi": "Bạn định hình tầm nhìn sự nghiệp của mình trong 3 đến 5 năm tới như thế nào khi gia nhập tổ chức của chúng tôi?",
+    "questionTextEn": "How do you shape your career vision for the next 3 to 5 years upon joining our organization?",
+    "level": "LEAD",
+    "difficulty": "HARD",
+    "tags": [
+      "Career Goals",
+      "Motivation",
+      "Culture Fit"
+    ],
+    "practiceCount": 192
+  },
+  {
+    "slug": "round-hr-lead-03",
+    "roundType": "HR_SCREENING",
+    "questionTextVi": "Hãy chia sẻ cách bạn quản lý kỳ vọng của ban lãnh đạo cấp cao trong các dự án có mức độ rủi ro cao.",
+    "questionTextEn": "Please share how you manage expectations from senior executives during high-stakes, high-risk projects.",
+    "level": "LEAD",
+    "difficulty": "HARD",
+    "tags": [
+      "Communication",
+      "Work Ethic",
+      "Stakeholder Management"
+    ],
+    "practiceCount": 34
+  },
+  {
+    "slug": "round-hr-lead-04",
+    "roundType": "HR_SCREENING",
+    "questionTextVi": "Thời điểm hiện tại, điều kiện bàn giao công việc cũ của bạn ra sao và khi nào bạn có thể chính thức bắt đầu?",
+    "questionTextEn": "At present, what are the handoff conditions at your current job and when can you officially start with us?",
+    "level": "LEAD",
+    "difficulty": "EASY",
+    "tags": [
+      "Notice Period",
+      "Availability",
+      "HR Logistics"
+    ],
+    "practiceCount": 51
+  },
+  {
+    "slug": "round-hr-lead-05",
+    "roundType": "HR_SCREENING",
+    "questionTextVi": "Làm thế nào để bạn đảm bảo tính gắn kết và tinh thần trách nhiệm cao trong một đội ngũ làm việc đa văn hóa?",
+    "questionTextEn": "How do you ensure strong team cohesion and high accountability within a diverse or multicultural team?",
+    "level": "LEAD",
+    "difficulty": "HARD",
+    "tags": [
+      "Teamwork",
+      "Culture Fit",
+      "Communication Clarity"
+    ],
+    "practiceCount": 68
+  },
+  {
+    "slug": "round-ceo-fresher-01",
+    "roundType": "CEO_EXECUTIVE",
+    "questionTextVi": "Bạn hiểu thế nào về sứ mệnh của công ty và cách công việc hàng ngày của bạn đóng góp vào mục tiêu chung?",
+    "questionTextEn": "How do you understand our company mission and how does your daily work contribute to the broader goals?",
+    "level": "FRESHER",
+    "difficulty": "EASY",
+    "tags": [
+      "Alignment",
+      "Mission",
+      "Ownership"
+    ],
+    "practiceCount": 100
+  },
+  {
+    "slug": "round-ceo-fresher-02",
+    "roundType": "CEO_EXECUTIVE",
+    "questionTextVi": "Khi gặp một nhiệm vụ hoàn toàn mới chưa có hướng dẫn, bạn sẽ bắt đầu giải quyết từ đâu?",
+    "questionTextEn": "When assigned a completely new task without guidelines, where do you start to figure it out?",
+    "level": "FRESHER",
+    "difficulty": "EASY",
+    "tags": [
+      "Ambiguity",
+      "Initiative",
+      "Problem Solving"
+    ],
+    "practiceCount": 117
+  },
+  {
+    "slug": "round-ceo-fresher-03",
+    "roundType": "CEO_EXECUTIVE",
+    "questionTextVi": "Kể về một lần bạn nhận trách nhiệm hoàn toàn cho một lỗi sai và cách bạn khắc phục nó.",
+    "questionTextEn": "Tell me about a time you took full accountability for a mistake and how you resolved it.",
+    "level": "FRESHER",
+    "difficulty": "MEDIUM",
+    "tags": [
+      "Ownership",
+      "Integrity",
+      "Resilience"
+    ],
+    "practiceCount": 134
+  },
+  {
+    "slug": "round-ceo-fresher-04",
+    "roundType": "CEO_EXECUTIVE",
+    "questionTextVi": "Làm thế nào để bạn cân bằng giữa việc hoàn thành công việc nhanh chóng và đảm bảo chất lượng?",
+    "questionTextEn": "How do you balance the pressure to deliver work quickly with the need to maintain high quality?",
+    "level": "FRESHER",
+    "difficulty": "MEDIUM",
+    "tags": [
+      "Execution",
+      "Quality",
+      "Time Management"
+    ],
+    "practiceCount": 151
+  },
+  {
+    "slug": "round-ceo-fresher-05",
+    "roundType": "CEO_EXECUTIVE",
+    "questionTextVi": "Nếu đồng nghiệp không đồng ý với quan điểm của bạn trong một dự án nhóm, bạn sẽ xử lý thế nào?",
+    "questionTextEn": "If a colleague disagrees with your perspective during a team project, how would you handle it?",
+    "level": "FRESHER",
+    "difficulty": "MEDIUM",
+    "tags": [
+      "Collaboration",
+      "Conflict",
+      "Communication"
+    ],
+    "practiceCount": 168
+  },
+  {
+    "slug": "round-ceo-junior-01",
+    "roundType": "CEO_EXECUTIVE",
+    "questionTextVi": "Bạn làm gì khi phải đưa ra quyết định dựa trên dữ liệu không đầy đủ hoặc thông tin mơ hồ?",
+    "questionTextEn": "What do you do when forced to make a decision based on incomplete data or ambiguous information?",
+    "level": "JUNIOR",
+    "difficulty": "MEDIUM",
+    "tags": [
+      "Ambiguity",
+      "Decision Making",
+      "Risk"
+    ],
+    "practiceCount": 129
+  },
+  {
+    "slug": "round-ceo-junior-02",
+    "roundType": "CEO_EXECUTIVE",
+    "questionTextVi": "Mô tả một tình huống bạn phải thuyết phục cấp trên thay đổi kế hoạch ban đầu dựa trên thực tế.",
+    "questionTextEn": "Describe a situation where you had to persuade management to change an initial plan based on facts.",
+    "level": "JUNIOR",
+    "difficulty": "MEDIUM",
+    "tags": [
+      "Influence",
+      "Strategy",
+      "Communication"
+    ],
+    "practiceCount": 146
+  },
+  {
+    "slug": "round-ceo-junior-03",
+    "roundType": "CEO_EXECUTIVE",
+    "questionTextVi": "Bạn định nghĩa sự thành công trong công việc của mình bằng các chỉ số kinh doanh nào?",
+    "questionTextEn": "What business metrics do you use to define success in your role?",
+    "level": "JUNIOR",
+    "difficulty": "MEDIUM",
+    "tags": [
+      "Business Impact",
+      "ROI",
+      "Metrics"
+    ],
+    "practiceCount": 163
+  },
+  {
+    "slug": "round-ceo-junior-04",
+    "roundType": "CEO_EXECUTIVE",
+    "questionTextVi": "Khi đối mặt với tình trạng quá tải công việc, bạn ưu tiên các hạng mục như thế nào để tối ưu ROI?",
+    "questionTextEn": "When facing an overwhelming workload, how do you prioritize tasks to optimize ROI?",
+    "level": "JUNIOR",
+    "difficulty": "HARD",
+    "tags": [
+      "Prioritization",
+      "ROI",
+      "Pressure"
+    ],
+    "practiceCount": 180
+  },
+  {
+    "slug": "round-ceo-junior-05",
+    "roundType": "CEO_EXECUTIVE",
+    "questionTextVi": "Chia sẻ về một thất bại chuyên môn và bài học chiến lược lớn nhất bạn đúc kết được.",
+    "questionTextEn": "Share a professional failure and the biggest strategic lesson you derived from it.",
+    "level": "JUNIOR",
+    "difficulty": "HARD",
+    "tags": [
+      "Resilience",
+      "Learning",
+      "Growth"
+    ],
+    "practiceCount": 22
+  },
+  {
+    "slug": "round-ceo-mid-01",
+    "roundType": "CEO_EXECUTIVE",
+    "questionTextVi": "Bạn xử lý sự xung đột lợi ích giữa các phòng ban như thế nào để phục vụ tốt nhất cho bức tranh tổng thể?",
+    "questionTextEn": "How do you manage cross-departmental conflicts of interest to best serve the bigger picture?",
+    "level": "MID",
+    "difficulty": "MEDIUM",
+    "tags": [
+      "Cross-functional",
+      "Conflict",
+      "Strategy"
+    ],
+    "practiceCount": 158
+  },
+  {
+    "slug": "round-ceo-mid-02",
+    "roundType": "CEO_EXECUTIVE",
+    "questionTextVi": "Hãy chia sẻ một đánh đổi chiến lược khó khăn mà bạn từng thực hiện giữa lợi ích ngắn hạn và dài hạn.",
+    "questionTextEn": "Share a difficult strategic trade-off you once made between short-term gains and long-term vision.",
+    "level": "MID",
+    "difficulty": "HARD",
+    "tags": [
+      "Strategic Trade-offs",
+      "Vision",
+      "Long-term"
+    ],
+    "practiceCount": 175
+  },
+  {
+    "slug": "round-ceo-mid-03",
+    "roundType": "CEO_EXECUTIVE",
+    "questionTextVi": "Trong môi trường nhiều biến động, làm thế nào để bạn dẫn dắt đội ngũ duy trì động lực và hiệu suất?",
+    "questionTextEn": "In a volatile environment, how do you lead your team to maintain motivation and performance?",
+    "level": "MID",
+    "difficulty": "HARD",
+    "tags": [
+      "Leadership",
+      "Resilience",
+      "Ambiguity"
+    ],
+    "practiceCount": 192
+  },
+  {
+    "slug": "round-ceo-mid-04",
+    "roundType": "CEO_EXECUTIVE",
+    "questionTextVi": "Đâu là lằn ranh đạo đức trong kinh doanh mà bạn không bao giờ nhượng bộ, kể cả dưới áp lực từ cấp cao?",
+    "questionTextEn": "What is a business ethics boundary you will never compromise on, even under pressure from senior leaders?",
+    "level": "MID",
+    "difficulty": "HARD",
+    "tags": [
+      "Ethics",
+      "Integrity",
+      "Pressure"
+    ],
+    "practiceCount": 34
+  },
+  {
+    "slug": "round-ceo-mid-05",
+    "roundType": "CEO_EXECUTIVE",
+    "questionTextVi": "Làm thế nào để bạn thuyết phục hội đồng quản trị đầu tư vào một sáng kiến mang tính rủi ro cao nhưng tiềm năng lớn?",
+    "questionTextEn": "How would you convince the board to invest in a high-risk initiative with massive potential upside?",
+    "level": "MID",
+    "difficulty": "HARD",
+    "tags": [
+      "Executive Alignment",
+      "ROI",
+      "Risk"
+    ],
+    "practiceCount": 51
+  },
+  {
+    "slug": "round-ceo-senior-01",
+    "roundType": "CEO_EXECUTIVE",
+    "questionTextVi": "Bạn đã bao giờ phải đối mặt với một xung đột chiến lược gay gắt giữa hai khối phòng ban chưa? Hãy chia sẻ cách bạn cân bằng lợi ích ngắn hạn và dài hạn của công ty.",
+    "questionTextEn": "Have you ever faced a fierce strategic conflict between two departments? Please share how you balanced short-term and long-term company interests.",
+    "level": "SENIOR",
+    "difficulty": "MEDIUM",
+    "tags": [
+      "Cross-Functional",
+      "Strategy",
+      "Conflict"
+    ],
+    "practiceCount": 187
+  },
+  {
+    "slug": "round-ceo-senior-02",
+    "roundType": "CEO_EXECUTIVE",
+    "questionTextVi": "Khi phải đưa ra quyết định dựa trên dữ liệu không đầy đủ trong môi trường mơ hồ cao, phương pháp quản trị rủi ro của bạn là gì?",
+    "questionTextEn": "When making decisions based on incomplete data in high ambiguity environments, what is your risk management approach?",
+    "level": "SENIOR",
+    "difficulty": "HARD",
+    "tags": [
+      "Ambiguity",
+      "Risk Management",
+      "Decision Making"
+    ],
+    "practiceCount": 29
+  },
+  {
+    "slug": "round-ceo-senior-03",
+    "roundType": "CEO_EXECUTIVE",
+    "questionTextVi": "Hãy kể về một lần dự án do bạn phụ trách thất bại hoặc không đạt mục tiêu tài chính đã cam kết. Bạn đã chịu trách nhiệm và rút ra bài học gì?",
+    "questionTextEn": "Tell us about a time a project you led failed or missed committed financial targets. How did you take ownership and what did you learn?",
+    "level": "SENIOR",
+    "difficulty": "MEDIUM",
+    "tags": [
+      "Ownership",
+      "Failure",
+      "ROI"
+    ],
+    "practiceCount": 46
+  },
+  {
+    "slug": "round-ceo-senior-04",
+    "roundType": "CEO_EXECUTIVE",
+    "questionTextVi": "Làm thế nào để bạn thuyết phục ban lãnh đạo cấp cao từ bỏ một sáng kiến quen thuộc nhưng kém hiệu quả để chuyển sang hướng đi chiến lược mới?",
+    "questionTextEn": "How do you convince senior leadership to abandon a familiar but underperforming initiative to pivot toward a new strategic direction?",
+    "level": "SENIOR",
+    "difficulty": "HARD",
+    "tags": [
+      "Executive Alignment",
+      "Strategy",
+      "Influence"
+    ],
+    "practiceCount": 63
+  },
+  {
+    "slug": "round-ceo-senior-05",
+    "roundType": "CEO_EXECUTIVE",
+    "questionTextVi": "Trong bối cảnh áp lực tối ưu hóa chi phí cực lớn, bạn đưa ra những đánh đổi chiến lược nào để không làm tổn hại đến văn hóa và năng lực cốt lõi?",
+    "questionTextEn": "Under extreme cost-optimization pressures, what strategic trade-offs do you make to protect company culture and core competencies?",
+    "level": "SENIOR",
+    "difficulty": "HARD",
+    "tags": [
+      "Trade-offs",
+      "Cost Optimization",
+      "Culture"
+    ],
+    "practiceCount": 80
+  },
+  {
+    "slug": "round-ceo-lead-01",
+    "roundType": "CEO_EXECUTIVE",
+    "questionTextVi": "Với tư cách là lãnh đạo cấp cao, tầm nhìn dài hạn của bạn tác động thế nào đến việc phân bổ nguồn lực và đo lường ROI trên toàn doanh nghiệp?",
+    "questionTextEn": "As an executive leader, how does your long-term vision impact enterprise-wide resource allocation and ROI measurement?",
+    "level": "LEAD",
+    "difficulty": "HARD",
+    "tags": [
+      "Long-term Vision",
+      "ROI",
+      "Resource Allocation"
+    ],
+    "practiceCount": 41
+  },
+  {
+    "slug": "round-ceo-lead-02",
+    "roundType": "CEO_EXECUTIVE",
+    "questionTextVi": "Khi đối mặt với bài toán đạo đức kinh doanh mâu thuẫn trực tiếp với mục tiêu tăng trưởng doanh thu nhanh, bạn xử lý thế nào?",
+    "questionTextEn": "When faced with a business ethics dilemma that directly conflicts with rapid revenue growth targets, how do you handle it?",
+    "level": "LEAD",
+    "difficulty": "HARD",
+    "tags": [
+      "Ethics",
+      "Growth",
+      "Leadership"
+    ],
+    "practiceCount": 58
+  },
+  {
+    "slug": "round-ceo-lead-03",
+    "roundType": "CEO_EXECUTIVE",
+    "questionTextVi": "Bạn duy trì sự kiên cường và định hướng rõ ràng cho toàn tổ chức như thế nào trong các cuộc khủng hoảng quy mô lớn hoặc biến động thị trường?",
+    "questionTextEn": "How do you maintain resilience and clear organizational direction during large-scale crises or severe market volatility?",
+    "level": "LEAD",
+    "difficulty": "HARD",
+    "tags": [
+      "Resilience",
+      "Crisis Management",
+      "Strategy"
+    ],
+    "practiceCount": 75
+  },
+  {
+    "slug": "round-ceo-lead-04",
+    "roundType": "CEO_EXECUTIVE",
+    "questionTextVi": "Hãy chia sẻ cách bạn kiến tạo một văn hóa đổi mới sáng tạo, nơi nhân sự dám thử nghiệm, chấp nhận thất bại có kiểm soát nhưng vẫn đảm bảo trách nhiệm giải trình.",
+    "questionTextEn": "Share how you cultivate an innovation culture where teams dare to experiment, embrace controlled failure, yet maintain strict accountability.",
+    "level": "LEAD",
+    "difficulty": "MEDIUM",
+    "tags": [
+      "Innovation",
+      "Culture",
+      "Accountability"
+    ],
+    "practiceCount": 92
+  },
+  {
+    "slug": "round-ceo-lead-05",
+    "roundType": "CEO_EXECUTIVE",
+    "questionTextVi": "Làm thế nào để bạn đảm bảo sự gắn kết và đồng thuận tuyệt đối của đội ngũ lãnh đạo cấp cao đối với sứ mệnh và giá trị cốt lõi của công ty?",
+    "questionTextEn": "How do you ensure absolute alignment and buy-in from the executive leadership team regarding the company's mission and core values?",
+    "level": "LEAD",
+    "difficulty": "MEDIUM",
+    "tags": [
+      "Executive Alignment",
+      "Vision",
+      "Culture"
+    ],
+    "practiceCount": 109
+  },
+  {
+    "slug": "round-offer-fresher-01",
+    "roundType": "OFFER_NEGOTIATION",
+    "questionTextVi": "Bạn mong đợi mức lương thực nhận (net) hay lương gộp (gross) khi bắt đầu công việc này?",
+    "questionTextEn": "Are you expecting your compensation package to be discussed in terms of net or gross salary?",
+    "level": "FRESHER",
+    "difficulty": "EASY",
+    "tags": [
+      "Salary",
+      "Compensation"
+    ],
+    "practiceCount": 141
+  },
+  {
+    "slug": "round-offer-fresher-02",
+    "roundType": "OFFER_NEGOTIATION",
+    "questionTextVi": "Bạn có đang cân nhắc các cơ hội việc làm khác tại thời điểm này không?",
+    "questionTextEn": "Do you currently have any other active job applications or offers in progress?",
+    "level": "FRESHER",
+    "difficulty": "EASY",
+    "tags": [
+      "Competing Offers",
+      "Recruitment"
+    ],
+    "practiceCount": 158
+  },
+  {
+    "slug": "round-offer-fresher-03",
+    "roundType": "OFFER_NEGOTIATION",
+    "questionTextVi": "Ngoài lương cơ bản, bạn quan tâm đến những phúc lợi nào khác như bảo hiểm hay ngân sách đào tạo?",
+    "questionTextEn": "Beyond your base salary, which specific benefits like health insurance or learning stipends are most important to you?",
+    "level": "FRESHER",
+    "difficulty": "EASY",
+    "tags": [
+      "Total Rewards",
+      "Benefits"
+    ],
+    "practiceCount": 175
+  },
+  {
+    "slug": "round-offer-fresher-04",
+    "roundType": "OFFER_NEGOTIATION",
+    "questionTextVi": "Bạn có thể bắt đầu công việc với chúng tôi vào ngày nào?",
+    "questionTextEn": "What is the earliest date you would be available to start this position?",
+    "level": "FRESHER",
+    "difficulty": "EASY",
+    "tags": [
+      "Onboarding",
+      "Logistics"
+    ],
+    "practiceCount": 192
+  },
+  {
+    "slug": "round-offer-fresher-05",
+    "roundType": "OFFER_NEGOTIATION",
+    "questionTextVi": "Bạn hiểu thế nào về giai đoạn thử việc và các kỳ vọng hiệu suất của chúng tôi?",
+    "questionTextEn": "What is your understanding of the probation period and the performance expectations associated with it?",
+    "level": "FRESHER",
+    "difficulty": "EASY",
+    "tags": [
+      "Probation",
+      "Expectations"
+    ],
+    "practiceCount": 34
+  },
+  {
+    "slug": "round-offer-junior-01",
+    "roundType": "OFFER_NEGOTIATION",
+    "questionTextVi": "Dựa trên kinh nghiệm của bạn, mức lương nào là phù hợp để bạn cảm thấy được ghi nhận xứng đáng?",
+    "questionTextEn": "Based on your professional experience, what salary range would make you feel fairly compensated for this role?",
+    "level": "JUNIOR",
+    "difficulty": "MEDIUM",
+    "tags": [
+      "Salary",
+      "Negotiation"
+    ],
+    "practiceCount": 170
+  },
+  {
+    "slug": "round-offer-junior-02",
+    "roundType": "OFFER_NEGOTIATION",
+    "questionTextVi": "Nếu nhận được một lời mời làm việc khác với mức đãi ngộ cao hơn, bạn sẽ cân nhắc những yếu tố nào để chọn chúng tôi?",
+    "questionTextEn": "If you receive a competing offer with a higher salary, what other factors would influence your decision to join our team?",
+    "level": "JUNIOR",
+    "difficulty": "MEDIUM",
+    "tags": [
+      "Competing Offers",
+      "Retention"
+    ],
+    "practiceCount": 187
+  },
+  {
+    "slug": "round-offer-junior-03",
+    "roundType": "OFFER_NEGOTIATION",
+    "questionTextVi": "Bạn ưu tiên mô hình làm việc từ xa, tại văn phòng hay kết hợp hybrid?",
+    "questionTextEn": "Do you have a preference regarding remote, on-site, or hybrid work arrangements?",
+    "level": "JUNIOR",
+    "difficulty": "EASY",
+    "tags": [
+      "Work-Life Balance",
+      "Remote Work"
+    ],
+    "practiceCount": 29
+  },
+  {
+    "slug": "round-offer-junior-04",
+    "roundType": "OFFER_NEGOTIATION",
+    "questionTextVi": "Bạn mong đợi những chương trình đào tạo hoặc phát triển kỹ năng nào từ công ty trong năm đầu tiên?",
+    "questionTextEn": "What specific professional development or training opportunities are you looking for during your first year?",
+    "level": "JUNIOR",
+    "difficulty": "MEDIUM",
+    "tags": [
+      "Learning Budget",
+      "Growth"
+    ],
+    "practiceCount": 46
+  },
+  {
+    "slug": "round-offer-junior-05",
+    "roundType": "OFFER_NEGOTIATION",
+    "questionTextVi": "Bạn có thắc mắc gì về quy trình đánh giá sau thử việc để trở thành nhân viên chính thức không?",
+    "questionTextEn": "Do you have any questions regarding the performance review process required to transition from probation to permanent status?",
+    "level": "JUNIOR",
+    "difficulty": "MEDIUM",
+    "tags": [
+      "Probation",
+      "Career Path"
+    ],
+    "practiceCount": 63
+  },
+  {
+    "slug": "round-offer-mid-01",
+    "roundType": "OFFER_NEGOTIATION",
+    "questionTextVi": "Làm thế nào để chúng tôi có thể điều chỉnh gói thu nhập tổng thể để phù hợp với giá trị thị trường của bạn?",
+    "questionTextEn": "How can we structure your total rewards package to better align with your current market value?",
+    "level": "MID",
+    "difficulty": "HARD",
+    "tags": [
+      "Total Rewards",
+      "Negotiation"
+    ],
+    "practiceCount": 24
+  },
+  {
+    "slug": "round-offer-mid-02",
+    "roundType": "OFFER_NEGOTIATION",
+    "questionTextVi": "Nếu có một lời đề nghị cạnh tranh, điều gì khiến bạn ưu tiên văn hóa công ty chúng tôi hơn là mức lương?",
+    "questionTextEn": "If you were to receive a competing offer, what aspects of our company culture would outweigh a higher salary?",
+    "level": "MID",
+    "difficulty": "HARD",
+    "tags": [
+      "Competing Offers",
+      "Company Culture"
+    ],
+    "practiceCount": 41
+  },
+  {
+    "slug": "round-offer-mid-03",
+    "roundType": "OFFER_NEGOTIATION",
+    "questionTextVi": "Bạn đánh giá thế nào về tầm quan trọng của cổ phiếu (equity) so với tiền thưởng hàng năm trong gói đãi ngộ?",
+    "questionTextEn": "How do you weigh the importance of equity versus annual performance bonuses within your overall compensation?",
+    "level": "MID",
+    "difficulty": "HARD",
+    "tags": [
+      "Equity",
+      "Bonus",
+      "Compensation"
+    ],
+    "practiceCount": 58
+  },
+  {
+    "slug": "round-offer-mid-04",
+    "roundType": "OFFER_NEGOTIATION",
+    "questionTextVi": "Bạn có kỳ vọng cụ thể nào về sự linh hoạt trong thời gian làm việc để cân bằng cuộc sống không?",
+    "questionTextEn": "Do you have specific expectations regarding flexible working hours to maintain a healthy work-life balance?",
+    "level": "MID",
+    "difficulty": "MEDIUM",
+    "tags": [
+      "Work-Life Balance",
+      "Flexibility"
+    ],
+    "practiceCount": 75
+  },
+  {
+    "slug": "round-offer-mid-05",
+    "roundType": "OFFER_NEGOTIATION",
+    "questionTextVi": "Làm sao để chúng ta cùng làm việc hiệu quả để bạn đạt được các mục tiêu thử việc một cách xuất sắc?",
+    "questionTextEn": "How can we best collaborate to ensure you successfully exceed your probation goals and add immediate value?",
+    "level": "MID",
+    "difficulty": "HARD",
+    "tags": [
+      "Probation",
+      "Performance"
+    ],
+    "practiceCount": 92
+  },
+  {
+    "slug": "round-offer-senior-01",
+    "roundType": "OFFER_NEGOTIATION",
+    "questionTextVi": "Dựa trên kinh nghiệm của bạn, mức lương gross mong đợi cho vị trí này là bao nhiêu và bạn có cân nhắc các khoản thưởng hiệu suất không?",
+    "questionTextEn": "Based on your professional background, what is your expected gross salary, and are you open to performance-based bonus structures?",
+    "level": "SENIOR",
+    "difficulty": "EASY",
+    "tags": [
+      "Salary",
+      "Compensation"
+    ],
+    "practiceCount": 53
+  },
+  {
+    "slug": "round-offer-senior-02",
+    "roundType": "OFFER_NEGOTIATION",
+    "questionTextVi": "Nếu chúng tôi đưa ra một gói tổng thu nhập bao gồm cổ phiếu, bạn sẽ đánh giá giá trị của nó như thế nào so với lương cứng?",
+    "questionTextEn": "If we offer a total compensation package including equity, how would you weigh its value against a higher base salary?",
+    "level": "SENIOR",
+    "difficulty": "MEDIUM",
+    "tags": [
+      "Equity",
+      "TotalRewards"
+    ],
+    "practiceCount": 70
+  },
+  {
+    "slug": "round-offer-senior-03",
+    "roundType": "OFFER_NEGOTIATION",
+    "questionTextVi": "Bạn đang cân nhắc các lời mời làm việc khác không? Điều gì khiến vị trí của chúng tôi trở nên ưu tiên đối với bạn?",
+    "questionTextEn": "Are you currently evaluating other job offers, and what makes this role a top priority for you?",
+    "level": "SENIOR",
+    "difficulty": "MEDIUM",
+    "tags": [
+      "CompetingOffers",
+      "Motivation"
+    ],
+    "practiceCount": 87
+  },
+  {
+    "slug": "round-offer-senior-04",
+    "roundType": "OFFER_NEGOTIATION",
+    "questionTextVi": "Ngoài lương, bạn ưu tiên những phúc lợi nào khác như ngân sách đào tạo hay chính sách làm việc linh hoạt?",
+    "questionTextEn": "Beyond base pay, which benefits like professional development budgets or remote work flexibility do you value most?",
+    "level": "SENIOR",
+    "difficulty": "EASY",
+    "tags": [
+      "Benefits",
+      "WorkLifeBalance"
+    ],
+    "practiceCount": 104
+  },
+  {
+    "slug": "round-offer-senior-05",
+    "roundType": "OFFER_NEGOTIATION",
+    "questionTextVi": "Bạn có thể chia sẻ kỳ vọng về thời gian bắt đầu công việc và các cam kết cần hoàn thành trong giai đoạn thử việc không?",
+    "questionTextEn": "What is your expected start date, and what specific milestones would you like to achieve during your probation period?",
+    "level": "SENIOR",
+    "difficulty": "MEDIUM",
+    "tags": [
+      "Probation",
+      "Onboarding"
+    ],
+    "practiceCount": 121
+  },
+  {
+    "slug": "round-offer-lead-01",
+    "roundType": "OFFER_NEGOTIATION",
+    "questionTextVi": "Với vai trò lãnh đạo, bạn kỳ vọng cấu trúc lương thưởng như thế nào để phản ánh đúng trách nhiệm quản lý và tác động kinh doanh?",
+    "questionTextEn": "In this leadership role, what compensation structure do you believe best reflects the management responsibilities and business impact?",
+    "level": "LEAD",
+    "difficulty": "HARD",
+    "tags": [
+      "Leadership",
+      "Compensation"
+    ],
+    "practiceCount": 82
+  },
+  {
+    "slug": "round-offer-lead-02",
+    "roundType": "OFFER_NEGOTIATION",
+    "questionTextVi": "Làm thế nào để chúng tôi có thể hỗ trợ bạn trở thành người dẫn dắt chiến lược thông qua các gói thưởng dài hạn hoặc quyền chọn cổ phiếu?",
+    "questionTextEn": "How can we structure long-term incentives or stock options to align your strategic leadership with our company's growth?",
+    "level": "LEAD",
+    "difficulty": "HARD",
+    "tags": [
+      "Equity",
+      "Incentives"
+    ],
+    "practiceCount": 99
+  },
+  {
+    "slug": "round-offer-lead-03",
+    "roundType": "OFFER_NEGOTIATION",
+    "questionTextVi": "Nếu có sự khác biệt giữa kỳ vọng của bạn và ngân sách của chúng tôi, bạn sẽ ưu tiên yếu tố nào để đạt được thỏa thuận?",
+    "questionTextEn": "If there is a gap between your expectations and our budget, which components would you prioritize to reach an agreement?",
+    "level": "LEAD",
+    "difficulty": "HARD",
+    "tags": [
+      "Negotiation",
+      "Strategy"
+    ],
+    "practiceCount": 116
+  },
+  {
+    "slug": "round-offer-lead-04",
+    "roundType": "OFFER_NEGOTIATION",
+    "questionTextVi": "Bạn thường làm gì để xây dựng mối quan hệ hợp tác với bộ phận nhân sự trong quá trình đàm phán hợp đồng?",
+    "questionTextEn": "How do you approach building a collaborative relationship with HR during the contract negotiation process?",
+    "level": "LEAD",
+    "difficulty": "MEDIUM",
+    "tags": [
+      "RelationshipBuilding",
+      "HRAdvocacy"
+    ],
+    "practiceCount": 133
+  },
+  {
+    "slug": "round-offer-lead-05",
+    "roundType": "OFFER_NEGOTIATION",
+    "questionTextVi": "Bạn có những yêu cầu đặc biệt nào về môi trường làm việc hoặc ngân sách vận hành để đảm bảo thành công cho nhóm của mình?",
+    "questionTextEn": "Do you have any specific requirements regarding work environment or operational budgets to ensure your team's success?",
+    "level": "LEAD",
+    "difficulty": "MEDIUM",
+    "tags": [
+      "Operations",
+      "Leadership"
+    ],
+    "practiceCount": 150
+  }
+]

@@ -1,10 +1,13 @@
 import {
+  INTERVIEW_ROUND_TYPES,
   QUESTION_BANK_DEFAULT_LIMIT,
   QUESTION_LEVEL_LABELS,
   QUESTION_LEVELS,
+  QUESTION_ROUND_SHORT_LABELS,
   QUESTION_SORT_MODES,
   QUESTION_TAXONOMY,
   type InterviewLanguage,
+  type InterviewRoundType,
   type QuestionLevel,
   type QuestionSortMode,
 } from "@career-os/shared";
@@ -21,6 +24,7 @@ export interface QuestionBankFilterState {
   industryGroups: string[];
   disciplines: string[];
   roles: string[];
+  round: "ALL" | InterviewRoundType;
   level: "ALL" | QuestionLevel;
   language: InterviewLanguage;
   includeGeneral: boolean;
@@ -50,6 +54,13 @@ export function parseQuestionBankSearchParams(
   params: RawSearchParams,
 ): QuestionBankFilterState {
   const rawQ = (firstValue(params.q)?.trim() ?? "").slice(0, 120);
+  const rawRound = firstValue(params.round)?.trim().toUpperCase();
+  const round: "ALL" | InterviewRoundType = INTERVIEW_ROUND_TYPES.includes(
+    rawRound as InterviewRoundType,
+  )
+    ? (rawRound as InterviewRoundType)
+    : "ALL";
+
   const rawLevel = firstValue(params.level)?.trim().toUpperCase();
   const level: "ALL" | QuestionLevel = QUESTION_LEVELS.includes(
     rawLevel as QuestionLevel,
@@ -78,6 +89,7 @@ export function parseQuestionBankSearchParams(
     industryGroups: parseCsvList(firstValue(params.industryGroups)),
     disciplines: parseCsvList(firstValue(params.disciplines)),
     roles: parseCsvList(firstValue(params.roles)),
+    round,
     level,
     language,
     includeGeneral,
@@ -100,6 +112,7 @@ export function buildQuestionBankHref(
   if (state.roles.length > 0) {
     params.set("roles", state.roles.join(","));
   }
+  if (state.round !== "ALL") params.set("round", state.round);
   if (state.level !== "ALL") params.set("level", state.level);
   if (state.language === "EN") params.set("lang", "EN");
   if (state.includeGeneral) params.set("general", "1");
@@ -125,6 +138,7 @@ export function toQuestionBankApiQueryString(
   if (state.roles.length > 0) {
     params.set("roles", state.roles.join(","));
   }
+  if (state.round !== "ALL") params.set("roundType", state.round);
   if (state.level !== "ALL") params.set("level", state.level);
   params.set("includeGeneral", state.includeGeneral ? "true" : "false");
   params.set("sort", state.sort);
@@ -154,6 +168,7 @@ export function clearAllQuestionBankFilters(
     industryGroups: [],
     disciplines: [],
     roles: [],
+    round: "ALL",
     level: "ALL",
     includeGeneral: false,
     page: 1,
@@ -171,6 +186,15 @@ export function buildActiveFilterChips(
       prefix: "Từ khóa",
       value: state.q.trim(),
       nextState: { ...state, q: "", page: 1 },
+    });
+  }
+
+  if (state.round !== "ALL") {
+    chips.push({
+      key: `round:${state.round}`,
+      prefix: "Vòng phỏng vấn",
+      value: QUESTION_ROUND_SHORT_LABELS[state.round],
+      nextState: { ...state, round: "ALL", page: 1 },
     });
   }
 

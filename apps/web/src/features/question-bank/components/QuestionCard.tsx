@@ -6,6 +6,7 @@ import {
   getTaxonomyLabels,
   QUESTION_DIFFICULTY_LABELS,
   QUESTION_LEVEL_LABELS,
+  QUESTION_ROUND_SHORT_LABELS,
   type InterviewLanguage,
   type QuestionBankItemDto,
   type QuestionDifficulty,
@@ -56,6 +57,12 @@ export function QuestionCard({
             </Badge>
             <Badge variant="secondary" className="rounded-md px-2 py-0.5 text-[10px]">
               {QUESTION_LEVEL_LABELS[question.level]}
+            </Badge>
+            <Badge
+              variant="outline"
+              className="rounded-md border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-700"
+            >
+              {QUESTION_ROUND_SHORT_LABELS[question.roundType]}
             </Badge>
             {question.isGeneral ? (
               <Badge

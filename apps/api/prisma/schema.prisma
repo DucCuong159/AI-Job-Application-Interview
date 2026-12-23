@@ -292,6 +292,7 @@ model InterviewQuestion {
   slug           String                    @unique
   questionTextVi String                    @db.Text
   questionTextEn String                    @db.Text
+  roundType      InterviewRoundType        @default(SPECIALIST_TECHNICAL)
   level          QuestionLevel
   difficulty     QuestionDifficulty        @default(MEDIUM)
   isGeneral      Boolean                   @default(false)
@@ -309,6 +310,8 @@ model InterviewQuestion {
 
   @@index([practiceCount(sort: Desc), createdAt(sort: Desc)])
   @@index([createdAt(sort: Desc)])
+  @@index([roundType, practiceCount(sort: Desc)])
+  @@index([roundType, createdAt(sort: Desc)])
   @@index([industryGroup, discipline, role])
   @@index([level])
   @@index([isGeneral])
