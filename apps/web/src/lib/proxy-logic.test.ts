@@ -165,7 +165,7 @@ describe("evaluateProxyRequest", () => {
     ).toEqual({ action: "json_401" });
   });
 
-  it("protects /vault and /interview-guides SSR paths plus /api/guides API paths", () => {
+  it("protects /vault SSR paths", () => {
     expect(
       evaluateProxyRequest({
         pathname: "/vault",
@@ -177,38 +177,5 @@ describe("evaluateProxyRequest", () => {
       action: "redirect",
       location: "/login?next=%2Fvault%3FapplicationIds%3Dapp_1%26scope%3Dweak"
     });
-
-    expect(
-      evaluateProxyRequest({
-        pathname: "/interview-guides/software-engineering-frontend-system-design",
-        search: "",
-        hasAccessTokenValid: false,
-        hasRefreshCookie: false
-      })
-    ).toEqual({
-      action: "redirect",
-      location: "/login?next=%2Finterview-guides%2Fsoftware-engineering-frontend-system-design"
-    });
-
-    expect(
-      evaluateProxyRequest({
-        pathname: "/interview-guides",
-        search: "",
-        hasAccessTokenValid: false,
-        hasRefreshCookie: true
-      })
-    ).toEqual({
-      action: "redirect",
-      location: "/api/auth/refresh?next=%2Finterview-guides"
-    });
-
-    expect(
-      evaluateProxyRequest({
-        pathname: "/api/guides",
-        search: "",
-        hasAccessTokenValid: false,
-        hasRefreshCookie: false
-      })
-    ).toEqual({ action: "json_401" });
   });
 });

@@ -10,7 +10,6 @@ import {
 } from "@career-os/shared";
 import {
   ArrowLeft,
-  BookOpen,
   CheckSquare,
   ChevronsDownUp,
   ChevronsUpDown,
@@ -132,13 +131,6 @@ export function VaultWorkspace({ vault }: VaultWorkspaceProps) {
             >
               <ArrowLeft className="h-4 w-4" />
               Dashboard
-            </Link>
-            <Link
-              href="/interview-guides"
-              className="inline-flex items-center gap-1 text-slate-500 transition-colors hover:text-slate-900"
-            >
-              <BookOpen className="h-3.5 w-3.5" />
-              Interview Guides
             </Link>
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
@@ -330,12 +322,6 @@ export function VaultWorkspace({ vault }: VaultWorkspaceProps) {
                 className="inline-flex h-8 items-center rounded-md bg-slate-900 px-3 text-xs font-medium text-white hover:bg-slate-800"
               >
                 {isVi ? "Về Dashboard" : "Go to Dashboard"}
-              </Link>
-              <Link
-                href="/interview-guides"
-                className="inline-flex h-8 items-center rounded-md border border-slate-300 bg-white px-3 text-xs font-medium text-slate-800 hover:bg-slate-100"
-              >
-                {isVi ? "Đọc Interview Guides" : "Browse Interview Guides"}
               </Link>
             </div>
           </CardContent>

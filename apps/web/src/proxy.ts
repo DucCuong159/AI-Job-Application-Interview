@@ -56,11 +56,9 @@ export const config = {
     "/interview/:path*",
     "/debrief/:path*",
     "/vault/:path*",
-    "/interview-guides/:path*",
     "/api/scans/:path*",
     "/api/interviews/:path*",
     "/api/debriefs/:path*",
-    "/api/guides/:path*",
     "/api/auth/me",
     "/login",
     "/register"
