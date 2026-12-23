@@ -6,6 +6,7 @@ export type ProxyDecision =
 export interface ProxyEvaluationInput {
   pathname: string;
   search: string;
+  method?: string;
   hasAccessTokenValid: boolean;
   hasRefreshCookie: boolean;
 }
@@ -16,6 +17,21 @@ const AUTH_GUEST_PATHS = ["/login", "/register"] as const;
 
 function matchesPrefix(pathname: string, prefixes: readonly string[]): boolean {
   return prefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+}
+
+function isProtectedQuestionApi(pathname: string, method: string): boolean {
+  const isQuestionPath =
+    pathname === "/api/questions" || pathname.startsWith("/api/questions/");
+  if (!isQuestionPath) return false;
+  if (pathname === "/api/questions/transcribe") return true;
+  if (
+    pathname.startsWith("/api/questions/") &&
+    (pathname.endsWith("/attempts") || pathname.endsWith("/practice"))
+  ) {
+    return true;
+  }
+  const upperMethod = method.toUpperCase();
+  return upperMethod !== "GET" && upperMethod !== "HEAD" && upperMethod !== "OPTIONS";
 }
 
 export function sanitizeNextPath(
@@ -67,7 +83,13 @@ export function sanitizeNextPath(
 }
 
 export function evaluateProxyRequest(input: ProxyEvaluationInput): ProxyDecision {
-  const { pathname, search, hasAccessTokenValid, hasRefreshCookie } = input;
+  const {
+    pathname,
+    search,
+    method = "GET",
+    hasAccessTokenValid,
+    hasRefreshCookie,
+  } = input;
 
   if (AUTH_GUEST_PATHS.some((path) => pathname === path)) {
     if (hasAccessTokenValid) {
@@ -76,7 +98,10 @@ export function evaluateProxyRequest(input: ProxyEvaluationInput): ProxyDecision
     return { action: "next" };
   }
 
-  if (matchesPrefix(pathname, PROTECTED_API_PREFIXES)) {
+  if (
+    matchesPrefix(pathname, PROTECTED_API_PREFIXES) ||
+    isProtectedQuestionApi(pathname, method)
+  ) {
     if (hasAccessTokenValid) {
       return { action: "next" };
     }

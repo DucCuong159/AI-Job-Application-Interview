@@ -213,4 +213,44 @@ describe("evaluateProxyRequest", () => {
       location: "/api/auth/refresh?next=%2Fquestion-bank%2Fq_123%2Fpractice"
     });
   });
+
+  it("keeps public GET /api/questions open while protecting mutations, transcribe, attempts, and practice", () => {
+    expect(
+      evaluateProxyRequest({
+        pathname: "/api/questions",
+        search: "?sort=popular",
+        method: "GET",
+        hasAccessTokenValid: false,
+        hasRefreshCookie: false
+      })
+    ).toEqual({ action: "next" });
+
+    expect(
+      evaluateProxyRequest({
+        pathname: "/api/questions/q_1",
+        search: "",
+        method: "GET",
+        hasAccessTokenValid: false,
+        hasRefreshCookie: false
+      })
+    ).toEqual({ action: "next" });
+
+    for (const req of [
+      { pathname: "/api/questions", method: "POST" },
+      { pathname: "/api/questions/q_1", method: "PATCH" },
+      { pathname: "/api/questions/q_1", method: "DELETE" },
+      { pathname: "/api/questions/transcribe", method: "POST" },
+      { pathname: "/api/questions/q_1/attempts", method: "GET" },
+      { pathname: "/api/questions/q_1/practice", method: "POST" }
+    ]) {
+      expect(
+        evaluateProxyRequest({
+          ...req,
+          search: "",
+          hasAccessTokenValid: false,
+          hasRefreshCookie: false
+        })
+      ).toEqual({ action: "json_401" });
+    }
+  });
 });
