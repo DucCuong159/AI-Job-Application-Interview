@@ -1,5 +1,8 @@
 import { BadRequestException, HttpException } from "@nestjs/common";
+import { GUARDS_METADATA } from "@nestjs/common/constants";
 import { describe, expect, it, vi } from "vitest";
+import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
+import { RedisRateLimitGuard } from "../../common/guards/redis-rate-limit.guard";
 import { GuidesController } from "./guides.controller";
 import { GuidesServiceError, type GuidesService } from "./guides.service";
 
@@ -53,5 +56,11 @@ describe("GuidesController", () => {
     const keys = Object.getOwnPropertyNames(GuidesController.prototype);
     expect(keys.indexOf("listSlugs")).toBeGreaterThan(-1);
     expect(keys.indexOf("listSlugs")).toBeLessThan(keys.indexOf("getBySlug"));
+  });
+
+  it("requires JwtAuthGuard and RedisRateLimitGuard", () => {
+    const guards = Reflect.getMetadata(GUARDS_METADATA, GuidesController) as unknown[];
+    expect(guards).toContain(JwtAuthGuard);
+    expect(guards).toContain(RedisRateLimitGuard);
   });
 });

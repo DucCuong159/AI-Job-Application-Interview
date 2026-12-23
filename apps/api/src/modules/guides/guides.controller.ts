@@ -2,7 +2,6 @@ import {
   BadRequestException,
   Controller,
   Get,
-  Header,
   HttpException,
   Inject,
   Param,
@@ -15,12 +14,13 @@ import {
   type GuideListQueryInput,
 } from "@career-os/shared";
 import { RateLimit } from "../../common/decorators/rate-limit.decorator";
+import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { RedisRateLimitGuard } from "../../common/guards/redis-rate-limit.guard";
 import { ZodValidationPipe } from "../../common/pipes/zod-validation.pipe";
 import { GuidesService, GuidesServiceError } from "./guides.service";
 
 @Controller("guides")
-@UseGuards(RedisRateLimitGuard)
+@UseGuards(JwtAuthGuard, RedisRateLimitGuard)
 @RateLimit({ limit: 120, windowSec: 60, prefix: "guides" })
 export class GuidesController {
   constructor(
@@ -29,7 +29,6 @@ export class GuidesController {
   ) {}
 
   @Get()
-  @Header("Cache-Control", "public, s-maxage=3600, stale-while-revalidate=86400")
   async list(
     @Query(new ZodValidationPipe(guideListQuerySchema, "Invalid guide query"))
     query: GuideListQueryInput,
@@ -39,14 +38,12 @@ export class GuidesController {
   }
 
   @Get("slugs")
-  @Header("Cache-Control", "public, s-maxage=3600, stale-while-revalidate=86400")
   async listSlugs() {
     const slugs = await this.guidesService.listSlugs();
     return { slugs };
   }
 
   @Get(":slug")
-  @Header("Cache-Control", "public, s-maxage=3600, stale-while-revalidate=86400")
   async getBySlug(@Param("slug") rawSlug: string) {
     const slug = rawSlug.trim();
     if (slug.length > 160 || !GUIDE_SLUG_PATTERN.test(slug)) {
