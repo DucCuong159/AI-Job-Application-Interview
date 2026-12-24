@@ -361,16 +361,9 @@ function DebriefFormInner({
       ) : null}
 
       <Card>
-        <CardHeader className={isDetailsOpen ? "pb-4" : "py-3.5"}>
-          <div className="flex items-start justify-between gap-2">
-            <div className="space-y-1">
-              <CardTitle className="text-base">Interview Details</CardTitle>
-              {isDetailsOpen ? (
-                <CardDescription>
-                  Auto-saved locally as you type until you submit.
-                </CardDescription>
-              ) : null}
-            </div>
+        <CardHeader className="py-3.5">
+          <div className="flex min-h-8 items-center justify-between gap-2">
+            <CardTitle className="text-base">Interview Details</CardTitle>
             <Button
               type="button"
               variant="ghost"
@@ -378,7 +371,7 @@ function DebriefFormInner({
               aria-expanded={isDetailsOpen}
               aria-label="Toggle Interview Details"
               onClick={() => setIsDetailsOpen((prev) => !prev)}
-              className="h-7 w-7 p-0 text-slate-500 hover:text-slate-900"
+              className="h-7 w-7 shrink-0 p-0 text-slate-500 hover:text-slate-900"
             >
               {isDetailsOpen ? (
                 <ChevronUp className="h-4 w-4" />
@@ -387,9 +380,14 @@ function DebriefFormInner({
               )}
             </Button>
           </div>
+          {isDetailsOpen ? (
+            <CardDescription className="text-xs">
+              Auto-saved locally as you type until you submit.
+            </CardDescription>
+          ) : null}
         </CardHeader>
         {isDetailsOpen ? (
-          <CardContent className="grid gap-4 sm:grid-cols-3">
+          <CardContent className="grid gap-4 pt-0 sm:grid-cols-3">
             <div className="space-y-1.5">
               <Label htmlFor="debrief-round">Round</Label>
               <select
@@ -461,19 +459,12 @@ function DebriefFormInner({
           const isCollapsed = Boolean(collapsedItemIds[item.id]);
           return (
             <Card key={item.id}>
-              <CardHeader className={isCollapsed ? "py-3.5" : "pb-3"}>
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <CardTitle className="text-sm font-semibold text-slate-800">
-                      Question #{index + 1}
-                    </CardTitle>
-                    {isCollapsed && item.question.trim().length > 0 ? (
-                      <p className="mt-0.5 truncate text-xs text-slate-500">
-                        {item.question}
-                      </p>
-                    ) : null}
-                  </div>
-                  <div className="flex items-center gap-1">
+              <CardHeader className="py-3.5">
+                <div className="flex min-h-8 items-center justify-between gap-2">
+                  <CardTitle className="min-w-0 flex-1 text-sm font-semibold text-slate-800">
+                    Question #{index + 1}
+                  </CardTitle>
+                  <div className="flex shrink-0 items-center gap-1">
                     <Button
                       type="button"
                       variant="ghost"
@@ -524,10 +515,15 @@ function DebriefFormInner({
                     </Button>
                   </div>
                 </div>
+                {isCollapsed && item.question.trim().length > 0 ? (
+                  <p className="truncate text-xs text-slate-500">
+                    {item.question}
+                  </p>
+                ) : null}
               </CardHeader>
 
               {!isCollapsed ? (
-                <CardContent className="space-y-4">
+                <CardContent className="space-y-4 pt-0">
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <Label htmlFor={`question-${item.id}`}>Interviewer Question *</Label>

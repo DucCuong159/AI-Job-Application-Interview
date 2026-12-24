@@ -87,20 +87,18 @@ export function DebriefHistoryCard({
       open={isOpen}
       onOpenChange={setIsOpen}
       toggleAriaLabel="Toggle Post-Interview Debrief"
-      headerActions={
-        isOpen ? (
-          <Link
-            href={`/scanner/${encodeURIComponent(jobApplicationId)}/debrief/new`}
-            className={buttonVariants({ variant: "default", size: "sm" })}
-          >
-            <Plus className="h-3.5 w-3.5" />
-            New Debrief
-          </Link>
-        ) : null
-      }
       contentClassName="space-y-2.5"
     >
-          {debriefs.length === 0 ? (
+      <div className="flex justify-end">
+        <Link
+          href={`/scanner/${encodeURIComponent(jobApplicationId)}/debrief/new`}
+          className={`${buttonVariants({ variant: "default", size: "sm" })} h-7 px-2.5 text-xs`}
+        >
+          <Plus className="h-3.5 w-3.5" />
+          New Debrief
+        </Link>
+      </div>
+      {debriefs.length === 0 ? (
             <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 px-4 py-4 text-center">
               <p className="text-xs text-slate-600">
                 No post-interview debriefs yet. Record your real questions after an interview to review gaps.
