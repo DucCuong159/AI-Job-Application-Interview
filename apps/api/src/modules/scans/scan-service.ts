@@ -1,6 +1,7 @@
 import {
   CV_MIN_TEXT_CHARS,
   createAtsAnalyzer,
+  resolveDefaultTaxonomyFromIndustry,
   type ApplicationListItem,
   type EmailLanguage,
   type GeneratedCoverLetterEntry,
@@ -156,14 +157,22 @@ export function createScanService(deps: ScanServiceDeps): ScanService {
         input.companyName?.trim() || aiOutput.companyName?.trim() || "Target Company";
       const jobTitle =
         input.jobTitle?.trim() || aiOutput.jobTitle?.trim() || "Target Role";
+      const fallbackTaxonomy = input.industryGroup
+        ? {
+            industryGroup: input.industryGroup,
+            discipline: input.discipline ?? null,
+            role: input.role ?? null,
+          }
+        : resolveDefaultTaxonomyFromIndustry(aiOutput.industry);
+
       return deps.db.transaction((tx) =>
         tx.createApplicationWithScan({
           userId,
           companyName,
           jobTitle,
-          industryGroup: input.industryGroup ?? null,
-          discipline: input.discipline ?? null,
-          role: input.role ?? null,
+          industryGroup: fallbackTaxonomy.industryGroup,
+          discipline: fallbackTaxonomy.discipline,
+          role: fallbackTaxonomy.role,
           language: aiOutput.language as JobLanguageType,
           jdText: input.jdText,
           scannedCvText: snapshotText,

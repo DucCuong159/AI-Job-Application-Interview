@@ -3,6 +3,7 @@ import {
   getTaxonomyLabels,
   QUESTION_TAXONOMY,
   resolveBroadIndustryFromTaxonomy,
+  resolveDefaultTaxonomyFromIndustry,
   searchTaxonomy,
   validateTaxonomyPath,
 } from "../../constants/question-taxonomy";
@@ -66,6 +67,29 @@ describe("question-taxonomy", () => {
     expect(resolveBroadIndustryFromTaxonomy("logistics", "supply_chain")).toBe("OPERATIONS");
     expect(resolveBroadIndustryFromTaxonomy(null, null)).toBe("OTHER");
     expect(resolveBroadIndustryFromTaxonomy("design", "product_design")).toBe("OTHER");
+  });
+
+  it("maps AI-detected IndustryType back to default taxonomy columns", () => {
+    expect(resolveDefaultTaxonomyFromIndustry("SOFTWARE_ENGINEERING")).toEqual({
+      industryGroup: "it",
+      discipline: null,
+      role: null,
+    });
+    expect(resolveDefaultTaxonomyFromIndustry("PRODUCT")).toEqual({
+      industryGroup: "it",
+      discipline: "product_management",
+      role: null,
+    });
+    expect(resolveDefaultTaxonomyFromIndustry("MARKETING")).toEqual({
+      industryGroup: "marketing",
+      discipline: null,
+      role: null,
+    });
+    expect(resolveDefaultTaxonomyFromIndustry("OTHER")).toEqual({
+      industryGroup: null,
+      discipline: null,
+      role: null,
+    });
   });
 });
 

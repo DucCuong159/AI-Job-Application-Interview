@@ -447,3 +447,30 @@ export function resolveBroadIndustryFromTaxonomy(
       return "OTHER";
   }
 }
+
+/**
+ * Fallback mapping from an AI-detected broad IndustryType to default taxonomy
+ * columns when the user did not select a taxonomy path on scan creation.
+ */
+export function resolveDefaultTaxonomyFromIndustry(
+  industry: IndustryType,
+): { industryGroup: string | null; discipline: string | null; role: string | null } {
+  switch (industry) {
+    case "SOFTWARE_ENGINEERING":
+      return { industryGroup: "it", discipline: null, role: null };
+    case "PRODUCT":
+      return { industryGroup: "it", discipline: "product_management", role: null };
+    case "MARKETING":
+      return { industryGroup: "marketing", discipline: null, role: null };
+    case "SALES":
+      return { industryGroup: "sales", discipline: null, role: null };
+    case "FINANCE":
+      return { industryGroup: "finance", discipline: null, role: null };
+    case "HR":
+      return { industryGroup: "hr", discipline: null, role: null };
+    case "OPERATIONS":
+      return { industryGroup: "operations_cs", discipline: null, role: null };
+    default:
+      return { industryGroup: null, discipline: null, role: null };
+  }
+}
