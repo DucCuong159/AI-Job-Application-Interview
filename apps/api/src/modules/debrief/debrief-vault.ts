@@ -193,6 +193,7 @@ function extractSessionItems(
       candidateAnswer: msg.content,
       score: scaledScore,
       assessment: classifyVaultScore(scaledScore),
+      strengths: parsedFeedback.data.strengths,
       critique: parsedFeedback.data.blindSpots.join(" "),
       redFlags: parsedFeedback.data.blindSpots,
       missingPoints: [],
@@ -224,10 +225,11 @@ function extractSessionItems(
     source: "MOCK_SCORECARD",
     question: ev.questionExcerpt,
     candidateAnswer: ev.candidateExcerpt,
-    score: null,
+    score: typeof ev.scoreOutOf10 === "number" ? ev.scoreOutOf10 * 10 : null,
     assessment: ev.assessment,
+    strengths: ev.strengths ?? [],
     critique: ev.feedback,
-    redFlags: [],
+    redFlags: ev.blindSpots ?? [],
     missingPoints: [],
     goldenAnswer: ev.suggestedAnswer ?? null,
     createdAt: session.updatedAt.toISOString(),
@@ -332,13 +334,19 @@ export function buildInterviewVault(params: BuildInterviewVaultParams): Intervie
     else if (item.assessment === "WEAK") weakCount += 1;
   }
 
+  const missingKeywords = aggregateKeywords(missingKeywordLists, VAULT_MAX_KEYWORDS);
+  const missingKeySet = new Set(missingKeywords.map((kw) => normalizeForSearch(kw)));
+  const jdKeywords = aggregateKeywords(jdKeywordLists, VAULT_MAX_KEYWORDS * 2)
+    .filter((kw) => !missingKeySet.has(normalizeForSearch(kw)))
+    .slice(0, VAULT_MAX_KEYWORDS);
+
   return {
     scope,
     labelLanguage: resolveVaultLabelLanguage(applications.map((app) => app.language)),
     selectedApplicationIds,
     availableApplications,
-    jdKeywords: aggregateKeywords(jdKeywordLists, VAULT_MAX_KEYWORDS),
-    missingKeywords: aggregateKeywords(missingKeywordLists, VAULT_MAX_KEYWORDS),
+    jdKeywords,
+    missingKeywords,
     cvMetricHighlights: extractCvMetricHighlights(cvTexts, VAULT_MAX_CV_METRICS),
     items: sortedItems,
     stats: {

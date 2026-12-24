@@ -132,6 +132,17 @@ export function VaultQuestionCard({
           </div>
         ) : null}
 
+        {item.strengths && item.strengths.length > 0 ? (
+          <div className="rounded-lg border border-emerald-100 bg-emerald-50/50 p-2.5">
+            <p className="mb-1 font-semibold text-emerald-800">{labels.strengthsLabel}</p>
+            <ul className="list-disc space-y-0.5 pl-4 text-emerald-900/90">
+              {item.strengths.map((s, idx) => (
+                <li key={`${item.id}-str-${idx}`}>{s}</li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
         {item.redFlags.length > 0 ? (
           <div className="rounded-lg border border-rose-100 bg-rose-50/60 p-2.5">
             <p className="mb-1 font-semibold text-rose-800">{labels.redFlagsLabel}</p>

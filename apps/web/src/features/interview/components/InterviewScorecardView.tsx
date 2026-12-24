@@ -438,23 +438,57 @@ export function InterviewScorecardView({
                       <span className="font-semibold text-slate-900">
                         Q: {ev.questionExcerpt}
                       </span>
-                      <Badge
-                        variant="outline"
-                        className={
-                          ev.assessment === "STRONG"
-                            ? "border-emerald-300 bg-emerald-50 text-emerald-700"
-                            : ev.assessment === "ADEQUATE"
-                              ? "border-amber-300 bg-amber-50 text-amber-700"
-                              : "border-red-300 bg-red-50 text-red-700"
-                        }
-                      >
-                        {ev.assessment}
-                      </Badge>
+                      <div className="flex items-center gap-1.5">
+                        {typeof ev.scoreOutOf10 === "number" ? (
+                          <Badge variant="outline" className="border-slate-300 bg-white text-slate-700">
+                            {ev.scoreOutOf10}/10
+                          </Badge>
+                        ) : null}
+                        <Badge
+                          variant="outline"
+                          className={
+                            ev.assessment === "STRONG"
+                              ? "border-emerald-300 bg-emerald-50 text-emerald-700"
+                              : ev.assessment === "ADEQUATE"
+                                ? "border-amber-300 bg-amber-50 text-amber-700"
+                                : "border-red-300 bg-red-50 text-red-700"
+                          }
+                        >
+                          {ev.assessment}
+                        </Badge>
+                      </div>
                     </div>
                     <p className="mt-1.5 italic text-slate-600">
                       &ldquo;{ev.candidateExcerpt}&rdquo;
                     </p>
                     <p className="mt-1.5 text-slate-800">{ev.feedback}</p>
+                    {(ev.strengths && ev.strengths.length > 0) ||
+                    (ev.blindSpots && ev.blindSpots.length > 0) ? (
+                      <div className="mt-2.5 grid grid-cols-1 gap-2 md:grid-cols-2">
+                        {ev.strengths && ev.strengths.length > 0 ? (
+                          <div className="rounded-md border border-emerald-200 bg-emerald-50/50 p-2">
+                            <p className="mb-1 font-semibold text-emerald-900">Strengths</p>
+                            <ul className="list-disc space-y-0.5 pl-4 text-emerald-900/90">
+                              {ev.strengths.map((s, sIdx) => (
+                                <li key={sIdx}>{s}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        ) : null}
+                        {ev.blindSpots && ev.blindSpots.length > 0 ? (
+                          <div className="rounded-md border border-amber-200 bg-amber-50/50 p-2">
+                            <p className="mb-1 font-semibold text-amber-900">
+                              Blind Spots / Pushback Risks
+                            </p>
+                            <ul className="list-disc space-y-0.5 pl-4 text-amber-900/90">
+                              {ev.blindSpots.map((b, bIdx) => (
+                                <li key={bIdx}>{b}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        ) : null}
+                      </div>
+                    ) : null}
                     {ev.suggestedAnswer ? (
                       <div className="mt-2.5 rounded-md border border-indigo-200 border-l-4 border-l-indigo-500 bg-indigo-50/70 p-2.5">
                         <p className="mb-1 flex items-center gap-1.5 font-semibold text-indigo-950">

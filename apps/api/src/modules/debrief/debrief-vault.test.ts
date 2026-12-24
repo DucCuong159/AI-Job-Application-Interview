@@ -397,4 +397,94 @@ describe("buildInterviewVault", () => {
     expect(vault.items[0]?.assessment).toBe("ADEQUATE");
     expect(vault.items[0]?.score).toBeNull();
   });
+
+  it("removes missingKeywords from jdKeywords so the two lists do not overlap", () => {
+    const app: VaultApplicationRecord = {
+      id: "app_kw",
+      companyName: "Acme",
+      jobTitle: "Frontend Dev",
+      language: "EN",
+      cvTextSnapshot: "React TypeScript",
+      scannedCvText: "React TypeScript",
+      scanResult: {
+        jdKeywords: ["React", "TypeScript", "Docker", "Kubernetes"],
+        missingKeywords: ["docker", "Kubernetes"],
+      },
+      debriefs: [],
+      interviewSessions: [],
+    };
+
+    const vault = buildInterviewVault({
+      scope: "weak",
+      selectedApplicationIds: ["app_kw"],
+      availableApplications: [],
+      applications: [app],
+    });
+
+    expect(vault.missingKeywords).toEqual(["docker", "Kubernetes"]);
+    expect(vault.jdKeywords).toEqual(["React", "TypeScript"]);
+  });
+
+  it("maps MOCK_SCORECARD scoreOutOf10, strengths, and blindSpots into Vault items", () => {
+    const now = new Date("2026-12-24T00:00:00.000Z");
+    const app: VaultApplicationRecord = {
+      id: "app_sc",
+      companyName: "Acme",
+      jobTitle: "Backend Dev",
+      language: "EN",
+      cvTextSnapshot: "Node.js",
+      scannedCvText: "Node.js",
+      scanResult: null,
+      debriefs: [],
+      interviewSessions: [
+        {
+          id: "sess_sc",
+          roundType: "SPECIALIST_TECHNICAL",
+          updatedAt: now,
+          messages: [],
+          scorecard: {
+            status: "COMPLETED",
+            payload: {
+              overallScore: 60,
+              hireVerdict: "LEAN_HIRE",
+              summary: "Summary",
+              dimensions: [
+                { key: "d1", label: "Tech", score: 60, summary: "Ok" },
+                { key: "d2", label: "Comm", score: 60, summary: "Ok" },
+                { key: "d3", label: "Fit", score: 60, summary: "Ok" },
+              ],
+              strengths: ["Honest"],
+              gaps: ["Depth"],
+              evidence: [
+                {
+                  questionExcerpt: "Explain Redis eviction policies.",
+                  candidateExcerpt: "[Candidate skipped this question]",
+                  assessment: "WEAK",
+                  scoreOutOf10: 0,
+                  strengths: ["Skipped honestly"],
+                  blindSpots: ["Missed LRU vs LFU trade-offs"],
+                  feedback: "Skipped question; study the optimal answer below.",
+                  suggestedAnswer: "Use allkeys-lru for cache workloads.",
+                },
+              ],
+              actionPlan: [{ priority: "HIGH", topic: "Redis", action: "Review eviction" }],
+            },
+          },
+        },
+      ],
+    };
+
+    const vault = buildInterviewVault({
+      scope: "weak",
+      selectedApplicationIds: ["app_sc"],
+      availableApplications: [],
+      applications: [app],
+    });
+
+    expect(vault.items).toHaveLength(1);
+    expect(vault.items[0]?.score).toBe(0);
+    expect(vault.items[0]?.strengths).toEqual(["Skipped honestly"]);
+    expect(vault.items[0]?.redFlags).toEqual(["Missed LRU vs LFU trade-offs"]);
+    expect(vault.items[0]?.goldenAnswer).toBe("Use allkeys-lru for cache workloads.");
+  });
 });

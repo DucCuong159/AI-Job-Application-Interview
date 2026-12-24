@@ -237,6 +237,30 @@ const styles = StyleSheet.create({
     color: "#0f172a",
     lineHeight: 1.45,
   },
+  strengthsBox: {
+    backgroundColor: "#ecfdf5",
+    borderWidth: 0.75,
+    borderColor: "#a7f3d0",
+    paddingLeft: 8,
+    paddingRight: 8,
+    paddingTop: 5,
+    paddingBottom: 5,
+    borderRadius: 3,
+    marginBottom: 5,
+  },
+  strengthsTitle: {
+    fontSize: 7.5,
+    fontWeight: 700,
+    color: "#065f46",
+    marginBottom: 2,
+    lineHeight: 1.3,
+  },
+  strengthsText: {
+    fontSize: 8,
+    color: "#064e3b",
+    lineHeight: 1.4,
+    marginBottom: 1,
+  },
   footerLine: {
     position: "absolute",
     bottom: 18,
@@ -330,6 +354,17 @@ function VaultPdfDocument({ payload }: { payload: VaultPdfPayload }) {
               <View style={styles.answerBox}>
                 <Text style={styles.answerTitle}>{labels.candidateAnswerLabel}</Text>
                 <Text style={styles.answerText}>{item.candidateAnswer}</Text>
+              </View>
+            ) : null}
+
+            {item.strengths && item.strengths.length > 0 ? (
+              <View style={styles.strengthsBox}>
+                <Text style={styles.strengthsTitle}>{labels.strengthsLabel}</Text>
+                {item.strengths.map((str, sIdx) => (
+                  <Text key={`${item.id}-str-${sIdx}`} style={styles.strengthsText}>
+                    • {str}
+                  </Text>
+                ))}
               </View>
             ) : null}
 

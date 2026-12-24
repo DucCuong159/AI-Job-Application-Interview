@@ -4,7 +4,6 @@ import * as React from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
-  ClipboardCheck,
   Clock,
   Plus,
 } from "lucide-react";
@@ -78,7 +77,6 @@ export function DebriefHistoryCard({
 
   return (
     <CollapsibleSectionCard
-      leading={<ClipboardCheck className="h-4 w-4 text-slate-700" />}
       title="Post-Interview Debrief"
       titleSuffix={
         <Badge variant="outline" className="text-[11px]">
@@ -90,13 +88,15 @@ export function DebriefHistoryCard({
       onOpenChange={setIsOpen}
       toggleAriaLabel="Toggle Post-Interview Debrief"
       headerActions={
-        <Link
-          href={`/scanner/${encodeURIComponent(jobApplicationId)}/debrief/new`}
-          className={buttonVariants({ variant: "default", size: "sm" })}
-        >
-          <Plus className="h-3.5 w-3.5" />
-          New Debrief
-        </Link>
+        isOpen ? (
+          <Link
+            href={`/scanner/${encodeURIComponent(jobApplicationId)}/debrief/new`}
+            className={buttonVariants({ variant: "default", size: "sm" })}
+          >
+            <Plus className="h-3.5 w-3.5" />
+            New Debrief
+          </Link>
+        ) : null
       }
       contentClassName="space-y-2.5"
     >

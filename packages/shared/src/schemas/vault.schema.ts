@@ -157,6 +157,7 @@ export interface VaultLabels {
   questionsTitle: string;
   questionLabel: string;
   candidateAnswerLabel: string;
+  strengthsLabel: string;
   critiqueLabel: string;
   redFlagsLabel: string;
   missingPointsLabel: string;
@@ -173,12 +174,13 @@ export const VAULT_LABELS: Record<InterviewLanguage, VaultLabels> = {
     title: "Interview Prep Vault",
     subtitle: "Consolidated weak spots, golden answers, JD keywords, and quantified CV metrics.",
     selectedAppsLabel: "Target Applications",
-    jdKeywordsTitle: "JD Keywords",
+    jdKeywordsTitle: "Matched JD Keywords",
     missingKeywordsTitle: "Missing Keywords",
     cvMetricsTitle: "CV Metric Highlights",
     questionsTitle: "Priority Questions",
     questionLabel: "Question",
     candidateAnswerLabel: "Your Answer",
+    strengthsLabel: "Strengths",
     critiqueLabel: "Critique",
     redFlagsLabel: "Red Flags",
     missingPointsLabel: "Missing Points",
@@ -193,12 +195,13 @@ export const VAULT_LABELS: Record<InterviewLanguage, VaultLabels> = {
     title: "Kho Ôn Tập Phỏng Vấn",
     subtitle: "Tổng hợp câu hỏi yếu, câu trả lời mẫu, từ khóa JD và số liệu định lượng từ CV.",
     selectedAppsLabel: "Hồ sơ mục tiêu",
-    jdKeywordsTitle: "Từ khóa JD",
+    jdKeywordsTitle: "Từ khóa JD đã khớp",
     missingKeywordsTitle: "Từ khóa còn thiếu",
     cvMetricsTitle: "Số liệu nổi bật trong CV",
     questionsTitle: "Câu hỏi ưu tiên ôn tập",
     questionLabel: "Câu hỏi",
     candidateAnswerLabel: "Câu trả lời của bạn",
+    strengthsLabel: "Điểm mạnh",
     critiqueLabel: "Nhận xét",
     redFlagsLabel: "Điểm trừ / Rủi ro",
     missingPointsLabel: "Ý còn thiếu",
@@ -236,6 +239,7 @@ export interface VaultQuestionItemDto {
   candidateAnswer: string;
   score: number | null;
   assessment: VaultAssessment;
+  strengths?: string[];
   critique: string;
   redFlags: string[];
   missingPoints: string[];
