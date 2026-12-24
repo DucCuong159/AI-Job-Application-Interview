@@ -575,7 +575,7 @@ export function createMockInterviewAiProvider(): InterviewAiProvider {
       ];
 
       const cvEvidence = extractFirstCvSnippet(context.cvText);
-      const evidenceItems = [...nonSkippedTurns.slice(0, 2), ...skippedTurns.slice(0, 2)].map(
+      const evidenceItems = [...nonSkippedTurns.slice(0, 2), ...skippedTurns].map(
         (turn, idx) => {
           const previousQuestion = context.transcript
             .slice(0, context.transcript.indexOf(turn))
