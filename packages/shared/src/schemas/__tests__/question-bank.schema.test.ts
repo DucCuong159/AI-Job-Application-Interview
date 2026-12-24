@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   getTaxonomyLabels,
   QUESTION_TAXONOMY,
+  resolveBroadIndustryFromTaxonomy,
+  resolveDefaultTaxonomyFromIndustry,
   searchTaxonomy,
   validateTaxonomyPath,
 } from "../../constants/question-taxonomy";
@@ -53,6 +55,41 @@ describe("question-taxonomy", () => {
           ),
       ),
     ).toBe(true);
+  });
+
+  it("resolves broad IndustryType from taxonomy path", () => {
+    expect(resolveBroadIndustryFromTaxonomy("it", "product_management")).toBe("PRODUCT");
+    expect(resolveBroadIndustryFromTaxonomy("it", "software_engineering")).toBe("SOFTWARE_ENGINEERING");
+    expect(resolveBroadIndustryFromTaxonomy("marketing", "digital_growth")).toBe("MARKETING");
+    expect(resolveBroadIndustryFromTaxonomy("sales", "b2b_sales")).toBe("SALES");
+    expect(resolveBroadIndustryFromTaxonomy("finance", "fpa_corporate")).toBe("FINANCE");
+    expect(resolveBroadIndustryFromTaxonomy("hr", "talent_acquisition")).toBe("HR");
+    expect(resolveBroadIndustryFromTaxonomy("logistics", "supply_chain")).toBe("OPERATIONS");
+    expect(resolveBroadIndustryFromTaxonomy(null, null)).toBe("OTHER");
+    expect(resolveBroadIndustryFromTaxonomy("design", "product_design")).toBe("OTHER");
+  });
+
+  it("maps AI-detected IndustryType back to default taxonomy columns", () => {
+    expect(resolveDefaultTaxonomyFromIndustry("SOFTWARE_ENGINEERING")).toEqual({
+      industryGroup: "it",
+      discipline: null,
+      role: null,
+    });
+    expect(resolveDefaultTaxonomyFromIndustry("PRODUCT")).toEqual({
+      industryGroup: "it",
+      discipline: "product_management",
+      role: null,
+    });
+    expect(resolveDefaultTaxonomyFromIndustry("MARKETING")).toEqual({
+      industryGroup: "marketing",
+      discipline: null,
+      role: null,
+    });
+    expect(resolveDefaultTaxonomyFromIndustry("OTHER")).toEqual({
+      industryGroup: null,
+      discipline: null,
+      role: null,
+    });
   });
 });
 

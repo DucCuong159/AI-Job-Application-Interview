@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { type IndustryType } from "../constants/industries";
 import { type InterviewRoundType } from "../constants/interview";
 import { DEBRIEF_WEAK_SCORE_THRESHOLD } from "./debrief.schema";
 import { type InterviewLanguage } from "./interview.schema";
@@ -216,7 +215,9 @@ export interface VaultApplicationOptionDto {
   id: string;
   companyName: string;
   jobTitle: string;
-  industry: IndustryType;
+  industryGroup: string | null;
+  discipline: string | null;
+  role: string | null;
   language: InterviewLanguage;
   matchScore: number | null;
   debriefCount: number;

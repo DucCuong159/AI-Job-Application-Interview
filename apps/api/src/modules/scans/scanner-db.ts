@@ -3,7 +3,6 @@ import type {
   ApplicationStatusType,
   GeneratedCoverLetterEntry,
   GeneratedEmailEntry,
-  IndustryType,
   JobApplicationWithScan,
   JobLanguageType,
   ScanResultRecord,
@@ -34,7 +33,9 @@ export interface CreateApplicationWithScanInput {
   userId: string;
   companyName: string;
   jobTitle: string;
-  industry: IndustryType;
+  industryGroup: string | null;
+  discipline: string | null;
+  role: string | null;
   language: JobLanguageType;
   jdText: string;
   scannedCvText: string;

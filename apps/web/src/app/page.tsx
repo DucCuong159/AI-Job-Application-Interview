@@ -6,8 +6,17 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { getSessionState } from "@/features/auth/server/auth-session";
 
-export default function HomePage() {
+export default async function HomePage() {
+  let isAuthenticated = false;
+  try {
+    const session = await getSessionState();
+    isAuthenticated = session.status === "authenticated";
+  } catch {
+    isAuthenticated = false;
+  }
+
   return (
     <main className="mx-auto flex min-h-screen max-w-5xl flex-col justify-center px-6 py-16">
       <div className="mb-10 space-y-5">
@@ -16,10 +25,10 @@ export default function HomePage() {
         </h1>
         <div className="flex flex-wrap gap-3">
           <Link
-            href="/login"
+            href={isAuthenticated ? "/dashboard" : "/login"}
             className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-slate-900 px-5 text-sm font-medium text-white transition hover:bg-slate-800"
           >
-            Sign In
+            {isAuthenticated ? "Go to Dashboard" : "Sign In"}
           </Link>
           <Link
             href="/question-bank"

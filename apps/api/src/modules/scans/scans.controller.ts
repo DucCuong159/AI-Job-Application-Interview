@@ -24,7 +24,6 @@ import type { Request } from "express";
 import { z } from "zod";
 import {
   CV_MAX_FILE_BYTES,
-  INDUSTRIES,
   JD_MAX_CHARS,
   JD_MIN_CHARS,
   RATE_LIMIT_MAX_SCANS_PER_HOUR,
@@ -34,6 +33,7 @@ import {
   updateCoverLetterDraftSchema,
   updateEmailDraftSchema,
   updateScanDraftSchema,
+  validateTaxonomyPath,
   type GenerateCoverLetterInput,
   type GenerateEmailInput,
   type UpdateCoverLetterDraftInput,
@@ -68,15 +68,37 @@ const jdTextSchema = z
     `Job description must not exceed ${JD_MAX_CHARS} characters`,
   );
 
-const multipartScanMetaSchema = z.object({
-  companyName: z
-    .string()
-    .trim()
-    .max(120, "Company name is too long")
-    .optional(),
-  jobTitle: z.string().trim().max(120, "Job title is too long").optional(),
-  industry: z.enum(INDUSTRIES).optional(),
-});
+const multipartScanMetaSchema = z
+  .object({
+    companyName: z
+      .string()
+      .trim()
+      .max(120, "Company name is too long")
+      .optional(),
+    jobTitle: z.string().trim().max(120, "Job title is too long").optional(),
+    industryGroup: z.string().trim().max(80).optional(),
+    discipline: z.string().trim().max(80).optional(),
+    role: z.string().trim().max(80).optional(),
+  })
+  .superRefine((data, ctx) => {
+    const hasAny = Boolean(data.industryGroup || data.discipline || data.role);
+    if (!hasAny) return;
+    if (!data.industryGroup) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["industryGroup"],
+        message: "industryGroup is required when discipline or role is specified",
+      });
+      return;
+    }
+    if (!validateTaxonomyPath(data.industryGroup, data.discipline, data.role)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["role"],
+        message: "Invalid taxonomy path (industryGroup / discipline / role)",
+      });
+    }
+  });
 
 interface UploadedScanFiles {
   file?: Express.Multer.File[];
@@ -151,7 +173,9 @@ async function parseMultipartScanInput(
   const meta = multipartScanMetaSchema.safeParse({
     companyName: optionalFormString(rawBody.companyName),
     jobTitle: optionalFormString(rawBody.jobTitle),
-    industry: optionalFormString(rawBody.industry),
+    industryGroup: optionalFormString(rawBody.industryGroup),
+    discipline: optionalFormString(rawBody.discipline),
+    role: optionalFormString(rawBody.role),
   });
   if (!meta.success) {
     throw new BadRequestException({
@@ -229,7 +253,9 @@ async function parseMultipartScanInput(
     jdText: jdValidation.data,
     companyName: meta.data.companyName,
     jobTitle: meta.data.jobTitle,
-    industry: meta.data.industry,
+    industryGroup: meta.data.industryGroup ?? null,
+    discipline: meta.data.discipline ?? null,
+    role: meta.data.role ?? null,
   };
 }
 
@@ -252,7 +278,9 @@ async function parseJsonScanInput(
     jdText: validated.data.jdText,
     companyName: validated.data.companyName || undefined,
     jobTitle: validated.data.jobTitle || undefined,
-    industry: validated.data.industry,
+    industryGroup: validated.data.industryGroup ?? null,
+    discipline: validated.data.discipline ?? null,
+    role: validated.data.role ?? null,
   };
 }
 

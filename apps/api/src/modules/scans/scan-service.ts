@@ -1,13 +1,13 @@
 import {
   CV_MIN_TEXT_CHARS,
   createAtsAnalyzer,
+  resolveDefaultTaxonomyFromIndustry,
   type ApplicationListItem,
   type EmailLanguage,
   type GeneratedCoverLetterEntry,
   type GeneratedCoverLettersMap,
   type GeneratedEmailEntry,
   type GeneratedEmailsMap,
-  type IndustryType,
   type JobApplicationWithScan,
   type JobLanguageType,
   type UpdateCoverLetterDraftInput,
@@ -27,7 +27,9 @@ export interface CreateScanServiceInput {
   jdText: string;
   companyName?: string;
   jobTitle?: string;
-  industry?: IndustryType;
+  industryGroup?: string | null;
+  discipline?: string | null;
+  role?: string | null;
 }
 
 export interface SaveDraftServiceInput {
@@ -155,14 +157,22 @@ export function createScanService(deps: ScanServiceDeps): ScanService {
         input.companyName?.trim() || aiOutput.companyName?.trim() || "Target Company";
       const jobTitle =
         input.jobTitle?.trim() || aiOutput.jobTitle?.trim() || "Target Role";
-      const industry = (input.industry ?? aiOutput.industry) as IndustryType;
+      const fallbackTaxonomy = input.industryGroup
+        ? {
+            industryGroup: input.industryGroup,
+            discipline: input.discipline ?? null,
+            role: input.role ?? null,
+          }
+        : resolveDefaultTaxonomyFromIndustry(aiOutput.industry);
 
       return deps.db.transaction((tx) =>
         tx.createApplicationWithScan({
           userId,
           companyName,
           jobTitle,
-          industry,
+          industryGroup: fallbackTaxonomy.industryGroup,
+          discipline: fallbackTaxonomy.discipline,
+          role: fallbackTaxonomy.role,
           language: aiOutput.language as JobLanguageType,
           jdText: input.jdText,
           scannedCvText: snapshotText,

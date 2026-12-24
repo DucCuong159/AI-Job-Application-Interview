@@ -1,3 +1,4 @@
+import type { IndustryType } from "./industries";
 import { normalizeForSearch } from "../engine/text";
 
 export interface TaxonomyRole {
@@ -413,4 +414,63 @@ export function searchTaxonomy(query: string): TaxonomyIndustryGroup[] {
   }
 
   return results;
+}
+
+/**
+ * Maps a 3-level taxonomy path onto a broad internal IndustryType for
+ * AI interview adapters and skill normalization rules.
+ */
+export function resolveBroadIndustryFromTaxonomy(
+  industryGroup?: string | null,
+  discipline?: string | null,
+): IndustryType {
+  if (!industryGroup) {
+    return "OTHER";
+  }
+  if (industryGroup === "it") {
+    return discipline === "product_management" ? "PRODUCT" : "SOFTWARE_ENGINEERING";
+  }
+  switch (industryGroup) {
+    case "marketing":
+      return "MARKETING";
+    case "sales":
+      return "SALES";
+    case "finance":
+      return "FINANCE";
+    case "hr":
+      return "HR";
+    case "operations_cs":
+    case "logistics":
+    case "manufacturing":
+      return "OPERATIONS";
+    default:
+      return "OTHER";
+  }
+}
+
+/**
+ * Fallback mapping from an AI-detected broad IndustryType to default taxonomy
+ * columns when the user did not select a taxonomy path on scan creation.
+ */
+export function resolveDefaultTaxonomyFromIndustry(
+  industry: IndustryType,
+): { industryGroup: string | null; discipline: string | null; role: string | null } {
+  switch (industry) {
+    case "SOFTWARE_ENGINEERING":
+      return { industryGroup: "it", discipline: null, role: null };
+    case "PRODUCT":
+      return { industryGroup: "it", discipline: "product_management", role: null };
+    case "MARKETING":
+      return { industryGroup: "marketing", discipline: null, role: null };
+    case "SALES":
+      return { industryGroup: "sales", discipline: null, role: null };
+    case "FINANCE":
+      return { industryGroup: "finance", discipline: null, role: null };
+    case "HR":
+      return { industryGroup: "hr", discipline: null, role: null };
+    case "OPERATIONS":
+      return { industryGroup: "operations_cs", discipline: null, role: null };
+    default:
+      return { industryGroup: null, discipline: null, role: null };
+  }
 }
