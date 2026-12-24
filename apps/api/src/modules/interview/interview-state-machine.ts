@@ -9,7 +9,7 @@ import {
   type InterviewRoundType,
   type InterviewStageInfoDto,
   type InterviewTurnKind,
-  type StageTurnLimitOverrides
+  type StageTurnLimitsMap
 } from "@career-os/shared";
 
 export interface StateMachineMessage {
@@ -68,7 +68,7 @@ export function buildStageInfoDto(input: {
   language: InterviewLanguage;
   currentStage: number;
   messages: readonly StateMachineMessage[];
-  customLimits?: StageTurnLimitOverrides;
+  stageLimits?: StageTurnLimitsMap | null;
 }): InterviewStageInfoDto {
   const blueprints = ROUND_STAGE_BLUEPRINTS[input.roundType];
   const clampedStage = Math.min(Math.max(1, input.currentStage), blueprints.length);
@@ -77,7 +77,7 @@ export function buildStageInfoDto(input: {
   const { maxMainQuestions, maxFollowUps } = getStageTurnLimits(
     input.roundType,
     clampedStage,
-    input.customLimits
+    input.stageLimits
   );
 
   return {
@@ -113,7 +113,7 @@ export function computeNextTurnDecision(input: {
   currentStage: number;
   action: InterviewAction;
   messages: readonly StateMachineMessage[];
-  customLimits?: StageTurnLimitOverrides;
+  stageLimits?: StageTurnLimitsMap | null;
   preferredNextTurnKind?: InterviewPreferredNextTurnKind;
 }): StageTransitionDecision {
   const totalStages = ROUND_STAGE_BLUEPRINTS[input.roundType].length;
@@ -131,7 +131,7 @@ export function computeNextTurnDecision(input: {
   const { maxMainQuestions, maxFollowUps } = getStageTurnLimits(
     input.roundType,
     clampedStage,
-    input.customLimits
+    input.stageLimits
   );
 
   if (input.action === "next_stage") {

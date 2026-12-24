@@ -151,24 +151,47 @@ describe("interview-state-machine", () => {
     });
   });
 
-  it("supports custom maxMainQuestions and maxFollowUps overrides", () => {
-    const customLimits = { maxMainQuestions: 4, maxFollowUps: 1 };
-    const info = buildStageInfoDto({
+  it("supports per-stage maxMainQuestions and maxFollowUps overrides", () => {
+    const stageLimits = {
+      "1": { maxMainQuestions: 4, maxFollowUps: 1 },
+      "2": { maxMainQuestions: 2, maxFollowUps: 0 }
+    };
+    const infoStage1 = buildStageInfoDto({
       roundType: "HR_SCREENING",
       language: "EN",
       currentStage: 1,
       messages: [{ role: "INTERVIEWER", turnKind: "MAIN", stageOrder: 1 }],
-      customLimits
+      stageLimits
     });
-    expect(info.maxMainQuestions).toBe(4);
-    expect(info.maxFollowUps).toBe(1);
+    expect(infoStage1.maxMainQuestions).toBe(4);
+    expect(infoStage1.maxFollowUps).toBe(1);
+
+    const infoStage2 = buildStageInfoDto({
+      roundType: "HR_SCREENING",
+      language: "EN",
+      currentStage: 2,
+      messages: [{ role: "INTERVIEWER", turnKind: "MAIN", stageOrder: 2 }],
+      stageLimits
+    });
+    expect(infoStage2.maxMainQuestions).toBe(2);
+    expect(infoStage2.maxFollowUps).toBe(0);
+
+    const infoStage3Default = buildStageInfoDto({
+      roundType: "HR_SCREENING",
+      language: "EN",
+      currentStage: 3,
+      messages: [{ role: "INTERVIEWER", turnKind: "MAIN", stageOrder: 3 }],
+      stageLimits
+    });
+    expect(infoStage3Default.maxMainQuestions).toBe(1);
+    expect(infoStage3Default.maxFollowUps).toBe(2);
 
     const skipStaysInStage = computeNextTurnDecision({
       roundType: "HR_SCREENING",
       currentStage: 1,
       action: "skip",
       messages: [{ role: "INTERVIEWER", turnKind: "MAIN", stageOrder: 1 }],
-      customLimits
+      stageLimits
     });
     expect(skipStaysInStage).toEqual({
       nextStageOrder: 1,
@@ -211,7 +234,7 @@ describe("interview-state-machine", () => {
       currentStage: 2,
       action: "answer",
       preferredNextTurnKind: "FOLLOW_UP",
-      customLimits: { maxMainQuestions: 2, maxFollowUps: 1 },
+      stageLimits: { "2": { maxMainQuestions: 2, maxFollowUps: 1 } },
       messages: [
         { role: "INTERVIEWER", turnKind: "MAIN", stageOrder: 2 },
         { role: "INTERVIEWER", turnKind: "FOLLOW_UP", stageOrder: 2 }
@@ -237,7 +260,7 @@ describe("interview-state-machine", () => {
       currentStage: 1,
       action: "answer",
       preferredNextTurnKind: "FOLLOW_UP",
-      customLimits: { maxMainQuestions: 1, maxFollowUps: 0 },
+      stageLimits: { "1": { maxMainQuestions: 1, maxFollowUps: 0 } },
       messages: [{ role: "INTERVIEWER", turnKind: "MAIN", stageOrder: 1 }]
     });
     expect(zeroFollowUps.nextStageOrder).toBe(2);

@@ -88,15 +88,17 @@ export const INTERVIEW_CUSTOM_FOLLOW_UP_MIN = 0;
 export const INTERVIEW_CUSTOM_FOLLOW_UP_MAX = 6;
 export const INTERVIEW_ANSWER_MAX_CHARS = 8000;
 
-export interface StageTurnLimitOverrides {
+export interface StageTurnLimitOverride {
   maxMainQuestions?: number | null;
   maxFollowUps?: number | null;
 }
 
+export type StageTurnLimitsMap = Record<string, StageTurnLimitOverride>;
+
 export function getStageTurnLimits(
   roundType: InterviewRoundType,
   stageOrder?: number,
-  customLimits?: StageTurnLimitOverrides
+  stageLimits?: StageTurnLimitsMap | null
 ): {
   maxMainQuestions: number;
   maxFollowUps: number;
@@ -118,8 +120,9 @@ export function getStageTurnLimits(
     defaultFollowUps = 2;
   }
 
-  const customMain = customLimits?.maxMainQuestions;
-  const customFollowUps = customLimits?.maxFollowUps;
+  const override = stageOrder !== undefined ? stageLimits?.[String(stageOrder)] : undefined;
+  const customMain = override?.maxMainQuestions;
+  const customFollowUps = override?.maxFollowUps;
 
   return {
     maxMainQuestions:
@@ -201,8 +204,8 @@ export const ROUND_STAGE_BLUEPRINTS: Record<
     {
       stageOrder: 1,
       key: "tech_intro_positioning",
-      titleEn: "Panel Intro & Candidate Positioning (1-1.5m)",
-      titleVi: "Mở đầu & Định vị bản thân (1-1.5 phút)",
+      titleEn: "Panel Intro & Candidate Positioning",
+      titleVi: "Mở đầu & Định vị bản thân",
       focusEn: "Deliver a sharp 60-90s positioning pitch highlighting domain identity, scale, and readiness for the team's mission.",
       focusVi: "Trình bày phần giới thiệu 60-90 giây sắc nét: nền tảng, thành tích nổi bật và giá trị cốt lõi mang lại cho team.",
       targetDurationLabel: "3-5 min"

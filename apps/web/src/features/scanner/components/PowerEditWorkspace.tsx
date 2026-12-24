@@ -292,7 +292,7 @@ export function PowerEditWorkspace({
       const matchIdx = nextText.indexOf(rewritten);
       lineNumber = matchIdx >= 0 ? nextText.slice(0, matchIdx).split("\n").length : 1;
       setNotice(
-        "Applied Google XYZ rewrite into the Markdown editor. Replace [metric]/[số liệu] with your real numbers."
+        "Applied to CV editor. Replace [metric] with your real numbers."
       );
     } else {
       nextText = `${cvText.trimEnd()}\n- ${rewritten}`;
@@ -407,7 +407,7 @@ export function PowerEditWorkspace({
           role="status"
           aria-live="polite"
           data-testid="workspace-toast"
-          className="fixed top-5 right-5 z-50 flex max-w-md items-start gap-3 rounded-lg border border-slate-700 bg-slate-900 px-4 py-3 text-xs font-medium text-white shadow-xl"
+          className="fixed top-4 right-4 left-4 z-50 flex items-start justify-between gap-2.5 rounded-lg border border-slate-700 bg-slate-900 px-3.5 py-2.5 text-xs font-medium text-white shadow-xl sm:top-5 sm:right-5 sm:left-auto sm:max-w-sm"
         >
           <span className="flex-1 leading-relaxed">{notice}</span>
           <button

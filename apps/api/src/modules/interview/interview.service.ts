@@ -10,7 +10,8 @@ import {
   type InterviewTurnFeedback,
   type RespondInterviewInput,
   type ScorecardStatus,
-  type TranscribeInterviewResponse
+  type TranscribeInterviewResponse,
+  type UpdateInterviewStageLimitsInput
 } from "@career-os/shared";
 import type { RedisService } from "../redis/redis.service";
 import type { SpeechServicePort } from "../speech/speech.service";
@@ -80,6 +81,11 @@ export interface InterviewService {
     forceRescore?: boolean
   ): Promise<InterviewSessionDetailDto>;
   abortSession(userId: string, sessionId: string): Promise<InterviewSessionDetailDto>;
+  updateStageLimits(
+    userId: string,
+    sessionId: string,
+    input: UpdateInterviewStageLimitsInput
+  ): Promise<InterviewSessionDetailDto>;
   subscribeScoreEvents(params: SubscribeScoreParams): Promise<void>;
 }
 
@@ -144,6 +150,15 @@ export function createInterviewService(deps: {
         signal
       );
 
+      const normalizedStageLimits = (() => {
+        if (!input.stageTurnLimits) return null;
+        const entries = Object.entries(input.stageTurnLimits).filter(
+          ([, value]) =>
+            value.maxMainQuestions !== undefined || value.maxFollowUps !== undefined
+        );
+        return entries.length > 0 ? Object.fromEntries(entries) : null;
+      })();
+
       const created = await db.createSessionWithOpeningMessage({
         userId,
         jobApplicationId: app.id,
@@ -151,8 +166,7 @@ export function createInterviewService(deps: {
         language,
         feedbackMode,
         totalStages: blueprints.length,
-        customMaxMain: input.maxMainQuestions ?? null,
-        customMaxFollowUps: input.maxFollowUps ?? null,
+        stageTurnLimits: normalizedStageLimits,
         salaryContext,
         openingContent
       });
@@ -170,6 +184,17 @@ export function createInterviewService(deps: {
         throw new InterviewServiceError("INTERVIEW_NOT_FOUND", "Interview session not found", 404);
       }
       return toSessionDetailDto(session);
+    },
+
+    async updateStageLimits(userId, sessionId, input) {
+      const updated = await db.updateStageTurnLimits({
+        userId,
+        sessionId,
+        stageOrder: input.stageOrder,
+        maxMainQuestions: input.maxMainQuestions,
+        maxFollowUps: input.maxFollowUps
+      });
+      return toSessionDetailDto(updated);
     },
 
     async streamTurn({ userId, sessionId, input, signal, onEvent }) {
@@ -211,10 +236,7 @@ export function createInterviewService(deps: {
           currentStage: session.currentStage,
           action: input.action,
           messages: session.messages,
-          customLimits: {
-            maxMainQuestions: session.customMaxMain,
-            maxFollowUps: session.customMaxFollowUps
-          },
+          stageLimits: session.stageTurnLimits,
           preferredNextTurnKind: input.preferredNextTurnKind
         });
 

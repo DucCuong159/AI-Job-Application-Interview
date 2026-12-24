@@ -15,7 +15,8 @@ import type {
   InterviewTurnFeedback,
   InterviewTurnKind,
   SalaryContext,
-  ScorecardStatus
+  ScorecardStatus,
+  StageTurnLimitsMap
 } from "@career-os/shared";
 import { buildStageInfoDto } from "./interview-state-machine";
 
@@ -56,8 +57,7 @@ export interface InterviewSessionWithContext {
   status: InterviewSessionStatus;
   currentStage: number;
   totalStages: number;
-  customMaxMain?: number | null;
-  customMaxFollowUps?: number | null;
+  stageTurnLimits?: StageTurnLimitsMap | null;
   salaryContext: SalaryContext | null;
   startedAt: Date;
   endedAt: Date | null;
@@ -104,8 +104,7 @@ export interface InterviewDb {
     language: InterviewLanguage;
     feedbackMode: InterviewFeedbackMode;
     totalStages: number;
-    customMaxMain?: number | null;
-    customMaxFollowUps?: number | null;
+    stageTurnLimits?: StageTurnLimitsMap | null;
     salaryContext: SalaryContext | null;
     openingContent: string;
   }): Promise<InterviewSessionWithContext>;
@@ -153,6 +152,14 @@ export interface InterviewDb {
     userId: string,
     sessionId: string
   ): Promise<InterviewSessionWithContext>;
+
+  updateStageTurnLimits(input: {
+    userId: string;
+    sessionId: string;
+    stageOrder: number;
+    maxMainQuestions: number;
+    maxFollowUps: number;
+  }): Promise<InterviewSessionWithContext>;
 }
 
 export function toSessionSummaryDto(input: {
@@ -226,10 +233,7 @@ export function toSessionDetailDto(
       language: record.language,
       currentStage: record.currentStage,
       messages: record.messages,
-      customLimits: {
-        maxMainQuestions: record.customMaxMain,
-        maxFollowUps: record.customMaxFollowUps
-      }
+      stageLimits: record.stageTurnLimits
     }),
     messages: record.messages,
     scorecard: record.scorecard

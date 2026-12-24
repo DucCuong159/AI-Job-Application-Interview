@@ -15,6 +15,7 @@ import {
   INTERVIEW_ROUND_TYPES,
   INTERVIEW_SESSION_STATUSES,
   INTERVIEW_TURN_KINDS,
+  ROUND_STAGE_BLUEPRINTS,
   SALARY_BASES,
   SALARY_CURRENCIES,
   SCORECARD_STATUSES
@@ -46,12 +47,7 @@ export const salaryContextSchema = z.object({
 
 export type SalaryContext = z.infer<typeof salaryContextSchema>;
 
-export const createInterviewSchema = z.object({
-  jobApplicationId: z.string().trim().min(1, "Job application ID is required"),
-  roundType: interviewRoundTypeSchema,
-  language: interviewLanguageSchema.optional(),
-  feedbackMode: interviewFeedbackModeSchema.default("END_OF_SESSION").optional(),
-  salaryContext: salaryContextSchema.optional(),
+export const stageTurnLimitOverrideSchema = z.object({
   maxMainQuestions: z
     .number()
     .int()
@@ -65,6 +61,53 @@ export const createInterviewSchema = z.object({
     .max(INTERVIEW_CUSTOM_FOLLOW_UP_MAX)
     .optional()
 });
+
+export const stageTurnLimitsMapSchema = z.record(
+  z.string().regex(/^[1-9]\d*$/, "Stage order must be a positive integer"),
+  stageTurnLimitOverrideSchema
+);
+
+export const updateInterviewStageLimitsSchema = z.object({
+  stageOrder: z.number().int().min(1).max(10),
+  maxMainQuestions: z
+    .number()
+    .int()
+    .min(INTERVIEW_CUSTOM_MAIN_MIN)
+    .max(INTERVIEW_CUSTOM_MAIN_MAX),
+  maxFollowUps: z
+    .number()
+    .int()
+    .min(INTERVIEW_CUSTOM_FOLLOW_UP_MIN)
+    .max(INTERVIEW_CUSTOM_FOLLOW_UP_MAX)
+});
+
+export type UpdateInterviewStageLimitsInput = z.infer<
+  typeof updateInterviewStageLimitsSchema
+>;
+
+export const createInterviewSchema = z
+  .object({
+    jobApplicationId: z.string().trim().min(1, "Job application ID is required"),
+    roundType: interviewRoundTypeSchema,
+    language: interviewLanguageSchema.optional(),
+    feedbackMode: interviewFeedbackModeSchema.default("END_OF_SESSION").optional(),
+    salaryContext: salaryContextSchema.optional(),
+    stageTurnLimits: stageTurnLimitsMapSchema.optional()
+  })
+  .superRefine((value, ctx) => {
+    if (!value.stageTurnLimits) return;
+    const totalStages = ROUND_STAGE_BLUEPRINTS[value.roundType].length;
+    for (const key of Object.keys(value.stageTurnLimits)) {
+      const stageOrder = Number(key);
+      if (stageOrder > totalStages) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["stageTurnLimits", key],
+          message: `Stage ${key} does not exist for round ${value.roundType} (max ${totalStages})`
+        });
+      }
+    }
+  });
 
 export type CreateInterviewInput = z.infer<typeof createInterviewSchema>;
 

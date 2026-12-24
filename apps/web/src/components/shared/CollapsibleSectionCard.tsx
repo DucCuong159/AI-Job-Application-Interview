@@ -57,9 +57,9 @@ export function CollapsibleSectionCard({
 
   return (
     <Card className={cn("min-w-0 max-w-full overflow-hidden", className)}>
-      {/* Fixed py-3.5 padding in both states so the title never jumps vertically */}
+      {/* Fixed py-3.5 padding and min-h-8 row so the title never jumps when actions toggle */}
       <CardHeader className="py-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-h-8 flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             {leading}
             <CardTitle className="text-base">{title}</CardTitle>

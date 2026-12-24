@@ -5,11 +5,13 @@ import {
   interviewTurnFeedbackSchema,
   resolveBroadIndustryFromTaxonomy,
   salaryContextSchema,
+  stageTurnLimitsMapSchema,
   type InterviewHint,
   type InterviewMessageDto,
   type InterviewScorecardDto,
   type InterviewTurnFeedback,
-  type SalaryContext
+  type SalaryContext,
+  type StageTurnLimitsMap
 } from "@career-os/shared";
 import {
   InterviewServiceError,
@@ -19,6 +21,7 @@ import {
   type InterviewSessionWithContext,
   type JobApplicationInterviewContext
 } from "./interview-db";
+import { countStageTurns } from "./interview-state-machine";
 
 const SESSION_DETAIL_SELECT = {
   id: true,
@@ -30,8 +33,7 @@ const SESSION_DETAIL_SELECT = {
   status: true,
   currentStage: true,
   totalStages: true,
-  customMaxMain: true,
-  customMaxFollowUps: true,
+  stageTurnLimitsJson: true,
   salaryContext: true,
   startedAt: true,
   endedAt: true,
@@ -87,6 +89,14 @@ function parseSalaryContextJson(raw: Prisma.JsonValue | null): SalaryContext | n
     return null;
   }
   const parsed = salaryContextSchema.safeParse(raw);
+  return parsed.success ? parsed.data : null;
+}
+
+function parseStageTurnLimitsJson(raw: Prisma.JsonValue | null): StageTurnLimitsMap | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return null;
+  }
+  const parsed = stageTurnLimitsMapSchema.safeParse(raw);
   return parsed.success ? parsed.data : null;
 }
 
@@ -161,8 +171,7 @@ function mapSessionDetailRow(row: SelectedSessionRow): InterviewSessionWithConte
     status: row.status,
     currentStage: row.currentStage,
     totalStages: row.totalStages,
-    customMaxMain: row.customMaxMain,
-    customMaxFollowUps: row.customMaxFollowUps,
+    stageTurnLimits: parseStageTurnLimitsJson(row.stageTurnLimitsJson),
     salaryContext: parseSalaryContextJson(row.salaryContext),
     startedAt: row.startedAt,
     endedAt: row.endedAt,
@@ -235,8 +244,9 @@ export function createPrismaInterviewDb(prisma: PrismaClient): InterviewDb {
             status: "IN_PROGRESS",
             currentStage: 1,
             totalStages: input.totalStages,
-            customMaxMain: input.customMaxMain ?? null,
-            customMaxFollowUps: input.customMaxFollowUps ?? null,
+            stageTurnLimitsJson: input.stageTurnLimits
+              ? (input.stageTurnLimits as Prisma.InputJsonValue)
+              : Prisma.JsonNull,
             salaryContext: input.salaryContext ?? Prisma.JsonNull,
             messages: {
               create: {
@@ -662,6 +672,85 @@ export function createPrismaInterviewDb(prisma: PrismaClient): InterviewDb {
           data: {
             status: "ABORTED",
             endedAt: existing.endedAt ?? new Date()
+          },
+          select: SESSION_DETAIL_SELECT
+        });
+      });
+
+      return mapSessionDetailRow(updated);
+    },
+
+    async updateStageTurnLimits(input) {
+      const updated = await prisma.$transaction(async (tx) => {
+        await lockSessionRowForUpdate(tx, input.sessionId, input.userId);
+        const existing = await tx.interviewSession.findFirst({
+          where: { id: input.sessionId, userId: input.userId },
+          select: {
+            id: true,
+            status: true,
+            currentStage: true,
+            totalStages: true,
+            stageTurnLimitsJson: true,
+            messages: {
+              where: { stageOrder: input.stageOrder },
+              select: {
+                role: true,
+                turnKind: true,
+                stageOrder: true
+              }
+            }
+          }
+        });
+
+        if (!existing) {
+          throw new InterviewServiceError(
+            "INTERVIEW_NOT_FOUND",
+            "Interview session not found",
+            404
+          );
+        }
+        if (existing.status !== "IN_PROGRESS") {
+          throw new InterviewServiceError(
+            "INTERVIEW_NOT_IN_PROGRESS",
+            `Cannot adjust stage limits while session is ${existing.status}`,
+            409
+          );
+        }
+        if (input.stageOrder < existing.currentStage || input.stageOrder > existing.totalStages) {
+          throw new InterviewServiceError(
+            "INVALID_STAGE_ORDER",
+            `Stage ${input.stageOrder} cannot be updated (current: ${existing.currentStage}, total: ${existing.totalStages})`,
+            400
+          );
+        }
+        if (input.stageOrder === existing.currentStage) {
+          const counters = countStageTurns(existing.messages, existing.currentStage);
+          if (
+            input.maxMainQuestions < counters.mainQuestionsAsked ||
+            input.maxFollowUps < counters.followUpsAsked
+          ) {
+            throw new InterviewServiceError(
+              "STAGE_LIMIT_BELOW_ASKED",
+              `Limits cannot be below questions already asked (Main >= ${counters.mainQuestionsAsked}, Follow-up >= ${counters.followUpsAsked})`,
+              400
+            );
+          }
+        }
+
+        const currentLimits = parseStageTurnLimitsJson(existing.stageTurnLimitsJson) ?? {};
+        const nextStageLimits: StageTurnLimitsMap = {
+          ...currentLimits,
+          [String(input.stageOrder)]: {
+            maxMainQuestions: input.maxMainQuestions,
+            maxFollowUps: input.maxFollowUps
+          }
+        };
+
+        return tx.interviewSession.update({
+          relationLoadStrategy: "join",
+          where: { id: existing.id },
+          data: {
+            stageTurnLimitsJson: nextStageLimits as Prisma.InputJsonValue
           },
           select: SESSION_DETAIL_SELECT
         });
