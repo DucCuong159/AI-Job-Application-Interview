@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Briefcase, Coins, MessageSquare, Sparkles, X } from "lucide-react";
+import { Coins, MessageSquare, Sparkles } from "lucide-react";
 import {
   INTERVIEW_ROUND_LABELS,
   ROUND_STAGE_BLUEPRINTS,
@@ -13,8 +13,8 @@ import {
   type SalaryBasis,
   type SalaryCurrency
 } from "@career-os/shared";
+import { AppModal } from "@/components/shared/AppModal";
 import { Alert } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -46,12 +46,11 @@ export function StartInterviewModal(props: StartInterviewModalProps) {
 function StartInterviewModalContent({
   onClose,
   jobApplicationId,
-  companyName,
-  jobTitle,
   roundType,
   defaultLanguage = "EN"
 }: StartInterviewModalProps) {
   const router = useRouter();
+  const formId = React.useId();
   const [language, setLanguage] = React.useState<InterviewLanguage>(defaultLanguage);
   const [feedbackMode, setFeedbackMode] = React.useState<InterviewFeedbackMode>("END_OF_SESSION");
   const [currency, setCurrency] = React.useState<SalaryCurrency>("VND");
@@ -59,27 +58,13 @@ function StartInterviewModalContent({
   const [currentSalary, setCurrentSalary] = React.useState("");
   const [expectedSalary, setExpectedSalary] = React.useState("");
   const [initialOffer, setInitialOffer] = React.useState("");
-  const [noticePeriod, setNoticePeriod] = React.useState("");
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-
-  React.useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" && !isSubmitting) {
-        onClose();
-      }
-    }
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isSubmitting, onClose]);
 
   const showSalarySection =
     roundType === "HR_SCREENING" || roundType === "OFFER_NEGOTIATION";
   const blueprints = ROUND_STAGE_BLUEPRINTS[roundType];
-  const roundLabel =
-    language === "VI"
-      ? INTERVIEW_ROUND_LABELS[roundType].vi
-      : INTERVIEW_ROUND_LABELS[roundType].en;
+  const roundLabel = INTERVIEW_ROUND_LABELS[roundType].en;
 
   async function handleStart(event: React.FormEvent) {
     event.preventDefault();
@@ -92,8 +77,7 @@ function StartInterviewModalContent({
       showSalaryInputHasValues({
         currentSalary,
         expectedSalary,
-        initialOffer,
-        noticePeriod
+        initialOffer
       }) || roundType === "OFFER_NEGOTIATION";
 
     try {
@@ -117,8 +101,7 @@ function StartInterviewModalContent({
                   ...(expectedSalary.trim() ? { expectedSalary: expectedSalary.trim() } : {}),
                   ...(roundType === "OFFER_NEGOTIATION" && initialOffer.trim()
                     ? { initialOffer: initialOffer.trim() }
-                    : {}),
-                  ...(noticePeriod.trim() ? { noticePeriod: noticePeriod.trim() } : {})
+                    : {})
                 }
               }
             : {})
@@ -147,45 +130,35 @@ function StartInterviewModalContent({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 p-4 backdrop-blur-[1px]"
-      onClick={() => {
-        if (!isSubmitting) onClose();
-      }}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="start-interview-modal-title"
-        className="my-8 w-full max-w-xl rounded-xl border border-slate-200 bg-white shadow-2xl"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-6 py-4">
-          <div>
-            <Badge variant="secondary" className="mb-1.5 gap-1">
-              <Briefcase className="h-3 w-3" />
-              {jobTitle} — {companyName}
-            </Badge>
-            <h2
-              id="start-interview-modal-title"
-              className="flex items-center gap-2 text-lg font-semibold text-slate-900"
-            >
-              <Sparkles className="h-5 w-5 text-slate-800" />
-              {roundLabel}
-            </h2>
-          </div>
-          <button
+    <AppModal
+      open
+      onClose={onClose}
+      size="xl"
+      disableClose={isSubmitting}
+      closeOnBackdropClick={false}
+      title={
+        <span className="flex items-center gap-2">
+          <Sparkles className="h-5 w-5 shrink-0 text-slate-800" />
+          <span className="truncate">{roundLabel}</span>
+        </span>
+      }
+      footer={
+        <>
+          <Button
             type="button"
-            aria-label="Close modal"
-            disabled={isSubmitting}
+            variant="outline"
             onClick={onClose}
-            className="rounded-lg bg-slate-100 p-1.5 text-slate-500 transition-colors hover:bg-slate-200 hover:text-slate-900 disabled:opacity-50"
+            disabled={isSubmitting}
           >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        <form onSubmit={handleStart} className="space-y-5 p-6">
+            Cancel
+          </Button>
+          <Button type="submit" form={formId} disabled={isSubmitting}>
+            {isSubmitting ? "Preparing Room..." : "Start Interview"}
+          </Button>
+        </>
+      }
+    >
+      <form id={formId} onSubmit={handleStart} className="space-y-5">
           {error ? <Alert variant="destructive">{error}</Alert> : null}
 
           <div className="space-y-2">
@@ -258,7 +231,7 @@ function StartInterviewModalContent({
                 <li key={stage.key} className="flex items-start justify-between gap-2">
                   <span>
                     <strong className="font-semibold">{stage.stageOrder}.</strong>{" "}
-                    {language === "VI" ? stage.titleVi : stage.titleEn}
+                    {stage.titleEn}
                   </span>
                   <span className="shrink-0 text-slate-500">
                     {stage.targetDurationLabel}
@@ -333,50 +306,22 @@ function StartInterviewModalContent({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {roundType === "OFFER_NEGOTIATION" ? (
-                  <div className="space-y-1">
-                    <Label htmlFor="initial-offer">Company Initial Offer</Label>
-                    <Input
-                      id="initial-offer"
-                      placeholder={currency === "VND" ? "e.g. 38M VND" : "e.g. $2,500"}
-                      value={initialOffer}
-                      onChange={(event) => setInitialOffer(event.target.value)}
-                      disabled={isSubmitting}
-                    />
-                  </div>
-                ) : null}
-
+              {roundType === "OFFER_NEGOTIATION" ? (
                 <div className="space-y-1">
-                  <Label htmlFor="notice-period">Notice Period</Label>
+                  <Label htmlFor="initial-offer">Company Initial Offer</Label>
                   <Input
-                    id="notice-period"
-                    placeholder="e.g. 30 days / Immediate"
-                    value={noticePeriod}
-                    onChange={(event) => setNoticePeriod(event.target.value)}
+                    id="initial-offer"
+                    placeholder={currency === "VND" ? "e.g. 38M VND" : "e.g. $2,500"}
+                    value={initialOffer}
+                    onChange={(event) => setInitialOffer(event.target.value)}
                     disabled={isSubmitting}
                   />
                 </div>
-              </div>
+              ) : null}
             </div>
           ) : null}
-
-          <div className="flex items-center justify-end gap-2 border-t border-slate-200 pt-4">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={onClose}
-              disabled={isSubmitting}
-            >
-              Cancel
-            </Button>
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? "Preparing Room..." : "Start Interview"}
-            </Button>
-          </div>
-        </form>
-      </div>
-    </div>
+      </form>
+    </AppModal>
   );
 }
 
@@ -384,12 +329,10 @@ function showSalaryInputHasValues(values: {
   currentSalary: string;
   expectedSalary: string;
   initialOffer: string;
-  noticePeriod: string;
 }): boolean {
   return Boolean(
     values.currentSalary.trim() ||
       values.expectedSalary.trim() ||
-      values.initialOffer.trim() ||
-      values.noticePeriod.trim()
+      values.initialOffer.trim()
   );
 }

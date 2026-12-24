@@ -115,8 +115,11 @@ export const scorecardEvidenceSchema = z.object({
   questionExcerpt: z.string().trim().min(1),
   candidateExcerpt: z.string().trim().min(1),
   assessment: scorecardEvidenceAssessmentSchema,
+  scoreOutOf10: z.number().int().min(0).max(10).optional(),
+  strengths: z.array(z.string().trim().min(1)).max(4).optional(),
+  blindSpots: z.array(z.string().trim().min(1)).max(4).optional(),
   feedback: z.string().trim().min(1),
-  suggestedAnswer: z.string().trim().min(1).max(2000).optional()
+  suggestedAnswer: z.string().trim().min(1).max(3000).optional()
 });
 
 export type ScorecardEvidence = z.infer<typeof scorecardEvidenceSchema>;

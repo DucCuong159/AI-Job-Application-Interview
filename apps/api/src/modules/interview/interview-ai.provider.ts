@@ -464,27 +464,50 @@ export function createMockInterviewAiProvider(): InterviewAiProvider {
       }
       const isVi = context.language === "VI";
       const cvEvidence = extractFirstCvSnippet(context.cvText);
-      const length = context.candidateAnswer.trim().length;
-      const scoreOutOf10 = length >= 140 ? 8 : length >= 60 ? 7 : 5;
+      const trimmedAnswer = context.candidateAnswer.trim();
+      const lowerAnswer = trimmedAnswer.toLowerCase();
+      const isSkipped =
+        lowerAnswer.includes("bỏ qua câu hỏi") ||
+        lowerAnswer.includes("skipped this question") ||
+        trimmedAnswer.length === 0;
+      const scoreOutOf10 = isSkipped
+        ? 0
+        : trimmedAnswer.length >= 140
+          ? 8
+          : trimmedAnswer.length >= 60
+            ? 7
+            : 5;
 
       return {
         scoreOutOf10,
-        strengths: [
-          isVi
-            ? "Trả lời đi đúng trọng tâm câu hỏi và giữ thái độ chủ động."
-            : "Addressed the interviewer's question directly with structured clarity.",
-          isVi
-            ? `Liên kết được bối cảnh thực tế cho vị trí ${context.jobTitle}.`
-            : `Connected practical experience to the ${context.jobTitle} scope.`
-        ],
-        blindSpots: [
-          isVi
-            ? "Chưa nêu rõ số liệu đo lường trước/sau và phần đóng góp trực tiếp của cá nhân."
-            : "Missing explicit before/after metrics and clear delineation of personal ownership vs team.",
-          isVi
-            ? "Nên bổ sung ngắn gọn 1 rủi ro hoặc bài học rút ra để tăng độ tin cậy."
-            : "Could tighten STAR outcome framing with one concrete trade-off or lesson learned."
-        ],
+        strengths: isSkipped
+          ? [
+              isVi
+                ? "Trung thực bỏ qua khi chưa sẵn sàng, tránh trả lời lan man sai trọng tâm."
+                : "Skipped transparently rather than guessing or rambling off-topic."
+            ]
+          : [
+              isVi
+                ? "Trả lời đi đúng trọng tâm câu hỏi và giữ thái độ chủ động."
+                : "Addressed the interviewer's question directly with structured clarity.",
+              isVi
+                ? `Liên kết được bối cảnh thực tế cho vị trí ${context.jobTitle}.`
+                : `Connected practical experience to the ${context.jobTitle} scope.`
+            ],
+        blindSpots: isSkipped
+          ? [
+              isVi
+                ? "Ứng viên đã bỏ qua câu hỏi này — hãy tham khảo câu trả lời mẫu bên dưới để chuẩn bị sẵn cho buổi phỏng vấn thật."
+                : "Question was skipped — review the optimal sample answer below to prepare for the real interview."
+            ]
+          : [
+              isVi
+                ? "Chưa nêu rõ số liệu đo lường trước/sau và phần đóng góp trực tiếp của cá nhân."
+                : "Missing explicit before/after metrics and clear delineation of personal ownership vs team.",
+              isVi
+                ? "Nên bổ sung ngắn gọn 1 rủi ro hoặc bài học rút ra để tăng độ tin cậy."
+                : "Could tighten STAR outcome framing with one concrete trade-off or lesson learned."
+            ],
         optimalAnswer: isVi
           ? `Trong dự án "${cvEvidence}", em trực tiếp chịu trách nhiệm phân tích bài toán và triển khai giải pháp tối ưu cho ${context.companyName}. Thay vì xử lý cảm tính, em đo lường baseline trước-sau rõ ràng, giúp cải thiện hiệu quả vận hành thực tế và giảm rủi ro khi mở rộng.`
           : `In my work on "${cvEvidence}", I personally owned scoping the trade-offs, executing the core solution, and tracking before/after metrics. That structured approach delivered measurable improvements while keeping edge-case risks low.`
@@ -496,9 +519,15 @@ export function createMockInterviewAiProvider(): InterviewAiProvider {
       }
       const isVi = context.language === "VI";
       const candidateTurns = context.transcript.filter((item) => item.role === "CANDIDATE");
-      const nonSkippedTurns = candidateTurns.filter(
-        (item) => !item.content.toLowerCase().includes("skip")
-      );
+      const isSkippedTurn = (content: string) => {
+        const lower = content.toLowerCase();
+        return (
+          lower.includes("skipped this question") ||
+          lower.includes("bỏ qua câu hỏi")
+        );
+      };
+      const nonSkippedTurns = candidateTurns.filter((item) => !isSkippedTurn(item.content));
+      const skippedTurns = candidateTurns.filter((item) => isSkippedTurn(item.content));
       const answeredCount = nonSkippedTurns.length;
       const avgLength =
         answeredCount > 0
@@ -546,30 +575,59 @@ export function createMockInterviewAiProvider(): InterviewAiProvider {
       ];
 
       const cvEvidence = extractFirstCvSnippet(context.cvText);
-      const evidenceItems = nonSkippedTurns.slice(0, 2).map((turn, idx) => {
-        const previousQuestion = context.transcript
-          .slice(0, context.transcript.indexOf(turn))
-          .reverse()
-          .find((item) => item.role === "INTERVIEWER");
-        const assessment = (turn.content.length >= 60 ? "STRONG" : "ADEQUATE") as
-          | "STRONG"
-          | "ADEQUATE";
-        return {
-          questionExcerpt: (previousQuestion?.content ?? "Interview prompt").slice(0, 140),
-          candidateExcerpt: turn.content.slice(0, 160),
-          assessment,
-          feedback: isVi
-            ? `Lượt trả lời #${idx + 1} bám sát câu hỏi; nên bổ sung thêm 1 con số định lượng cụ thể.`
-            : `Response #${idx + 1} stays on-topic; strengthen further with one concrete before/after metric.`,
-          ...(assessment !== "STRONG"
-            ? {
-                suggestedAnswer: isVi
-                  ? `Trong dự án "${cvEvidence}", em trực tiếp chịu trách nhiệm triển khai giải pháp, kiểm soát rủi ro và đo lường kết quả trước-sau rõ ràng phù hợp yêu cầu ${context.jobTitle} tại ${context.companyName}.`
-                  : `In "${cvEvidence}", I personally owned execution trade-offs and tracked before/after metrics directly aligned with ${context.jobTitle} at ${context.companyName}.`
-              }
-            : {})
-        };
-      });
+      const evidenceItems = [...nonSkippedTurns.slice(0, 2), ...skippedTurns.slice(0, 2)].map(
+        (turn, idx) => {
+          const previousQuestion = context.transcript
+            .slice(0, context.transcript.indexOf(turn))
+            .reverse()
+            .find((item) => item.role === "INTERVIEWER");
+          const skipped = isSkippedTurn(turn.content);
+          const assessment: "STRONG" | "ADEQUATE" | "WEAK" = skipped
+            ? "WEAK"
+            : turn.content.length >= 60
+              ? "STRONG"
+              : "ADEQUATE";
+          const scoreOutOf10 = skipped ? 0 : assessment === "STRONG" ? 8 : 6;
+          return {
+            questionExcerpt: (previousQuestion?.content ?? "Interview prompt").slice(0, 140),
+            candidateExcerpt: turn.content.slice(0, 160),
+            assessment,
+            scoreOutOf10,
+            strengths: skipped
+              ? []
+              : [
+                  isVi
+                    ? "Bám sát trọng tâm câu hỏi và dẫn chứng được kinh nghiệm thực tế."
+                    : "Stayed focused on the prompt with relevant experience."
+                ],
+            blindSpots: skipped
+              ? [
+                  isVi
+                    ? "Ứng viên bỏ qua câu hỏi này — cần chuẩn bị sẵn câu trả lời mẫu bên dưới."
+                    : "Candidate skipped this question — review the optimal sample answer below."
+                ]
+              : [
+                  isVi
+                    ? "Nên bổ sung thêm số liệu đo lường trước/sau và đánh đổi kỹ thuật."
+                    : "Add explicit before/after metrics and concrete trade-offs."
+                ],
+            feedback: skipped
+              ? isVi
+                ? "Câu hỏi bị bỏ qua; xem câu trả lời mẫu tối ưu bên dưới để học cách trả lời."
+                : "Question was skipped; study the optimal sample answer below."
+              : isVi
+                ? `Lượt trả lời #${idx + 1} bám sát câu hỏi; nên bổ sung thêm 1 con số định lượng cụ thể.`
+                : `Response #${idx + 1} stays on-topic; strengthen further with one concrete before/after metric.`,
+            ...(assessment !== "STRONG" || skipped
+              ? {
+                  suggestedAnswer: isVi
+                    ? `Trong dự án "${cvEvidence}", em trực tiếp chịu trách nhiệm triển khai giải pháp, kiểm soát rủi ro và đo lường kết quả trước-sau rõ ràng phù hợp yêu cầu ${context.jobTitle} tại ${context.companyName}.`
+                    : `In "${cvEvidence}", I personally owned execution trade-offs and tracked before/after metrics directly aligned with ${context.jobTitle} at ${context.companyName}.`
+                }
+              : {})
+          };
+        }
+      );
 
       return {
         overallScore: baseScore,

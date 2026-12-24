@@ -6,7 +6,8 @@ import {
   searchTaxonomy,
   type TaxonomyIndustryGroup,
 } from "@career-os/shared";
-import { ArrowLeft, Check, ChevronRight, RotateCcw, Search, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronRight, RotateCcw, Search } from "lucide-react";
+import { AppModal } from "@/components/shared/AppModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -61,15 +62,6 @@ export function TaxonomyPickerModal({
     () => initialSelection.disciplines[0] ?? null,
   );
 
-  React.useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
-
   const filteredGroups: TaxonomyIndustryGroup[] = React.useMemo(
     () => searchTaxonomy(searchQuery),
     [searchQuery],
@@ -121,28 +113,64 @@ export function TaxonomyPickerModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Select industry and role"
-      onClick={onClose}
-    >
-      <div
-        className="flex h-[min(86vh,680px)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
-          <h2 className="text-base font-bold text-slate-900">Select Industry &amp; Role</h2>
-          <button
+    <AppModal
+      open={open}
+      onClose={onClose}
+      size="5xl"
+      closeOnBackdropClick
+      title="Select Industry & Role"
+      ariaLabel="Select industry and role"
+      className="h-[min(86vh,680px)]"
+      bodyClassName="flex min-h-0 flex-1 flex-col overflow-hidden p-0"
+      footer={
+        <div className="flex w-full items-center justify-between gap-2">
+          <Button
             type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+            variant="outline"
+            size="sm"
+            onClick={handleClearAll}
+            disabled={totalSelected === 0}
+            className="gap-1.5 text-xs"
           >
-            <X className="h-4 w-4" />
-          </button>
+            <RotateCcw className="h-3.5 w-3.5" />
+            Clear all
+          </Button>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {isSingle && searchQuery.trim().length > 0 && !singlePick ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  onSelectSingle?.({
+                    label: searchQuery.trim(),
+                    industryGroup: null,
+                    discipline: null,
+                    role: null,
+                  });
+                  onClose();
+                }}
+                className="text-xs"
+              >
+                Use &ldquo;{searchQuery.trim()}&rdquo;
+              </Button>
+            ) : null}
+
+            <Button
+              type="button"
+              size="sm"
+              disabled={isSingle && !singlePick && !searchQuery.trim()}
+              onClick={handleConfirm}
+              className="gap-1.5 bg-slate-900 px-5 text-xs text-white hover:bg-slate-800"
+            >
+              Apply {totalSelected > 0 ? `(${totalSelected})` : ""}
+              <Check className="h-3.5 w-3.5" />
+            </Button>
+          </div>
         </div>
+      }
+    >
 
         <div className="border-b border-slate-200 px-5 py-3">
           <div className="relative">
@@ -364,54 +392,6 @@ export function TaxonomyPickerModal({
             </div>
           </div>
         </div>
-
-        <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-5 py-3">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleClearAll}
-            disabled={totalSelected === 0}
-            className="gap-1.5 text-xs"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            Clear all
-          </Button>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {isSingle && searchQuery.trim().length > 0 && !singlePick ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  onSelectSingle?.({
-                    label: searchQuery.trim(),
-                    industryGroup: null,
-                    discipline: null,
-                    role: null,
-                  });
-                  onClose();
-                }}
-                className="text-xs"
-              >
-                Use &ldquo;{searchQuery.trim()}&rdquo;
-              </Button>
-            ) : null}
-
-            <Button
-              type="button"
-              size="sm"
-              disabled={isSingle && !singlePick && !searchQuery.trim()}
-              onClick={handleConfirm}
-              className="gap-1.5 bg-slate-900 px-5 text-xs text-white hover:bg-slate-800"
-            >
-              Apply {totalSelected > 0 ? `(${totalSelected})` : ""}
-              <Check className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-        </div>
-      </div>
-    </div>
+    </AppModal>
   );
 }

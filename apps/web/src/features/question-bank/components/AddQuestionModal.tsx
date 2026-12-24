@@ -12,8 +12,9 @@ import {
   type QuestionBankItemDto,
   type QuestionLevel,
 } from "@career-os/shared";
-import { Loader2, X } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { AppModal } from "@/components/shared/AppModal";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -169,31 +170,36 @@ export function AddQuestionModal({
   const disableVi = !isEdit && questionTextEn.trim().length > 0;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]"
-      role="dialog"
-      aria-modal="true"
-      aria-label={isEdit ? "Edit question" : "Add new question"}
-    >
-      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
-        <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-5 py-3.5">
-          <h2 className="text-base font-bold text-slate-900">
-            {isEdit ? "Edit Question" : "Add New Question"}
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 text-slate-500 hover:bg-slate-100"
+    <AppModal
+      open={open}
+      onClose={onClose}
+      size="2xl"
+      closeOnBackdropClick={false}
+      disableClose={submitting}
+      title={isEdit ? "Edit Question" : "Add New Question"}
+      ariaLabel={isEdit ? "Edit question" : "Add new question"}
+      footer={
+        <>
+          <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={submitting}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            form="qb-add-question-form"
+            size="sm"
+            disabled={submitting}
+            className="gap-1.5 bg-slate-900 text-white hover:bg-slate-800"
           >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        <form
-          id="qb-add-question-form"
-          onSubmit={handleSubmit}
-          className="flex-1 space-y-4 overflow-y-auto p-5"
+            {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+            {isEdit ? "Save Changes" : "Add Question"}
+          </Button>
+        </>
+      }
+    >
+      <form
+        id="qb-add-question-form"
+        onSubmit={handleSubmit}
+        className="space-y-4"
         >
           {error ? <Alert variant="destructive">{error}</Alert> : null}
 
@@ -355,23 +361,6 @@ export function AddQuestionModal({
             />
           </div>
         </form>
-
-        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-slate-200 bg-white px-5 py-3.5">
-          <Button type="button" variant="outline" size="sm" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            form="qb-add-question-form"
-            size="sm"
-            disabled={submitting}
-            className="gap-1.5 bg-slate-900 text-white hover:bg-slate-800"
-          >
-            {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-            {isEdit ? "Save Changes" : "Add Question"}
-          </Button>
-        </div>
-      </div>
-    </div>
+    </AppModal>
   );
 }

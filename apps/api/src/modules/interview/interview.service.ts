@@ -262,7 +262,7 @@ export function createInterviewService(deps: {
 
         const shouldEvaluateTurn =
           session.feedbackMode === "AFTER_EACH_TURN" &&
-          input.action === "answer" &&
+          (input.action === "answer" || input.action === "skip") &&
           Boolean(candidateTurn);
 
         const feedbackPromise: Promise<InterviewTurnFeedback | null> = shouldEvaluateTurn
