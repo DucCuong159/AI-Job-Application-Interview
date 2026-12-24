@@ -192,6 +192,9 @@ export class InterviewController {
 
     const sanitizedInput: RespondInterviewInput = {
       action: body.action,
+      ...(body.preferredNextTurnKind
+        ? { preferredNextTurnKind: body.preferredNextTurnKind }
+        : {}),
       ...(typeof body.content === "string"
         ? { content: stripNullBytes(body.content).trim() }
         : {})

@@ -56,6 +56,8 @@ export interface InterviewSessionWithContext {
   status: InterviewSessionStatus;
   currentStage: number;
   totalStages: number;
+  customMaxMain?: number | null;
+  customMaxFollowUps?: number | null;
   salaryContext: SalaryContext | null;
   startedAt: Date;
   endedAt: Date | null;
@@ -102,6 +104,8 @@ export interface InterviewDb {
     language: InterviewLanguage;
     feedbackMode: InterviewFeedbackMode;
     totalStages: number;
+    customMaxMain?: number | null;
+    customMaxFollowUps?: number | null;
     salaryContext: SalaryContext | null;
     openingContent: string;
   }): Promise<InterviewSessionWithContext>;
@@ -221,7 +225,11 @@ export function toSessionDetailDto(
       roundType: record.roundType,
       language: record.language,
       currentStage: record.currentStage,
-      messages: record.messages
+      messages: record.messages,
+      customLimits: {
+        maxMainQuestions: record.customMaxMain,
+        maxFollowUps: record.customMaxFollowUps
+      }
     }),
     messages: record.messages,
     scorecard: record.scorecard

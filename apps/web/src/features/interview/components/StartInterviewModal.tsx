@@ -4,6 +4,10 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Coins, MessageSquare, Sparkles } from "lucide-react";
 import {
+  INTERVIEW_CUSTOM_FOLLOW_UP_MAX,
+  INTERVIEW_CUSTOM_FOLLOW_UP_MIN,
+  INTERVIEW_CUSTOM_MAIN_MAX,
+  INTERVIEW_CUSTOM_MAIN_MIN,
   INTERVIEW_ROUND_LABELS,
   ROUND_STAGE_BLUEPRINTS,
   type InterviewFeedbackMode,
@@ -58,6 +62,8 @@ function StartInterviewModalContent({
   const [currentSalary, setCurrentSalary] = React.useState("");
   const [expectedSalary, setExpectedSalary] = React.useState("");
   const [initialOffer, setInitialOffer] = React.useState("");
+  const [customMain, setCustomMain] = React.useState("");
+  const [customFollowUps, setCustomFollowUps] = React.useState("");
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -65,6 +71,10 @@ function StartInterviewModalContent({
     roundType === "HR_SCREENING" || roundType === "OFFER_NEGOTIATION";
   const blueprints = ROUND_STAGE_BLUEPRINTS[roundType];
   const roundLabel = INTERVIEW_ROUND_LABELS[roundType].en;
+  const mainPlaceholder =
+    roundType === "SPECIALIST_TECHNICAL" ? "Default: 3 (Stage 1: 1)" : "Default: 1";
+  const followUpPlaceholder =
+    roundType === "SPECIALIST_TECHNICAL" ? "Default: 3 (Stage 1: 2)" : "Default: 2";
 
   async function handleStart(event: React.FormEvent) {
     event.preventDefault();
@@ -72,6 +82,36 @@ function StartInterviewModalContent({
 
     setIsSubmitting(true);
     setError(null);
+
+    const parsedMain = customMain.trim() ? Number(customMain.trim()) : undefined;
+    const parsedFollowUps = customFollowUps.trim()
+      ? Number(customFollowUps.trim())
+      : undefined;
+
+    if (
+      parsedMain !== undefined &&
+      (!Number.isInteger(parsedMain) ||
+        parsedMain < INTERVIEW_CUSTOM_MAIN_MIN ||
+        parsedMain > INTERVIEW_CUSTOM_MAIN_MAX)
+    ) {
+      setError(
+        `Main questions per stage must be between ${INTERVIEW_CUSTOM_MAIN_MIN} and ${INTERVIEW_CUSTOM_MAIN_MAX}.`
+      );
+      setIsSubmitting(false);
+      return;
+    }
+    if (
+      parsedFollowUps !== undefined &&
+      (!Number.isInteger(parsedFollowUps) ||
+        parsedFollowUps < INTERVIEW_CUSTOM_FOLLOW_UP_MIN ||
+        parsedFollowUps > INTERVIEW_CUSTOM_FOLLOW_UP_MAX)
+    ) {
+      setError(
+        `Follow-up questions per stage must be between ${INTERVIEW_CUSTOM_FOLLOW_UP_MIN} and ${INTERVIEW_CUSTOM_FOLLOW_UP_MAX}.`
+      );
+      setIsSubmitting(false);
+      return;
+    }
 
     const hasSalaryInput =
       showSalaryInputHasValues({
@@ -92,6 +132,8 @@ function StartInterviewModalContent({
           roundType,
           language,
           feedbackMode,
+          ...(parsedMain !== undefined ? { maxMainQuestions: parsedMain } : {}),
+          ...(parsedFollowUps !== undefined ? { maxFollowUps: parsedFollowUps } : {}),
           ...(showSalarySection && hasSalaryInput
             ? {
                 salaryContext: {
@@ -239,6 +281,51 @@ function StartInterviewModalContent({
                 </li>
               ))}
             </ol>
+          </div>
+
+          <div className="space-y-2.5 rounded-lg border border-slate-200 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-semibold text-slate-900">
+                Questions per Stage (Optional)
+              </p>
+              <span className="text-[11px] text-slate-500">
+                Leave blank for default limits
+              </span>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label htmlFor="custom-max-main">
+                  Main Questions ({INTERVIEW_CUSTOM_MAIN_MIN}–{INTERVIEW_CUSTOM_MAIN_MAX})
+                </Label>
+                <Input
+                  id="custom-max-main"
+                  type="number"
+                  inputMode="numeric"
+                  min={INTERVIEW_CUSTOM_MAIN_MIN}
+                  max={INTERVIEW_CUSTOM_MAIN_MAX}
+                  placeholder={mainPlaceholder}
+                  value={customMain}
+                  onChange={(event) => setCustomMain(event.target.value)}
+                  disabled={isSubmitting}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="custom-max-follow-ups">
+                  Follow-up Questions ({INTERVIEW_CUSTOM_FOLLOW_UP_MIN}–{INTERVIEW_CUSTOM_FOLLOW_UP_MAX})
+                </Label>
+                <Input
+                  id="custom-max-follow-ups"
+                  type="number"
+                  inputMode="numeric"
+                  min={INTERVIEW_CUSTOM_FOLLOW_UP_MIN}
+                  max={INTERVIEW_CUSTOM_FOLLOW_UP_MAX}
+                  placeholder={followUpPlaceholder}
+                  value={customFollowUps}
+                  onChange={(event) => setCustomFollowUps(event.target.value)}
+                  disabled={isSubmitting}
+                />
+              </div>
+            </div>
           </div>
 
           {showSalarySection ? (

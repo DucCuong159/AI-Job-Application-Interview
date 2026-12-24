@@ -4,9 +4,14 @@ import {
   HIRE_VERDICTS,
   INTERVIEW_ACTIONS,
   INTERVIEW_ANSWER_MAX_CHARS,
+  INTERVIEW_CUSTOM_FOLLOW_UP_MAX,
+  INTERVIEW_CUSTOM_FOLLOW_UP_MIN,
+  INTERVIEW_CUSTOM_MAIN_MAX,
+  INTERVIEW_CUSTOM_MAIN_MIN,
   INTERVIEW_FEEDBACK_MODES,
   type InterviewFeedbackMode,
   INTERVIEW_MESSAGE_ROLES,
+  INTERVIEW_PREFERRED_NEXT_TURN_KINDS,
   INTERVIEW_ROUND_TYPES,
   INTERVIEW_SESSION_STATUSES,
   INTERVIEW_TURN_KINDS,
@@ -46,7 +51,19 @@ export const createInterviewSchema = z.object({
   roundType: interviewRoundTypeSchema,
   language: interviewLanguageSchema.optional(),
   feedbackMode: interviewFeedbackModeSchema.default("END_OF_SESSION").optional(),
-  salaryContext: salaryContextSchema.optional()
+  salaryContext: salaryContextSchema.optional(),
+  maxMainQuestions: z
+    .number()
+    .int()
+    .min(INTERVIEW_CUSTOM_MAIN_MIN)
+    .max(INTERVIEW_CUSTOM_MAIN_MAX)
+    .optional(),
+  maxFollowUps: z
+    .number()
+    .int()
+    .min(INTERVIEW_CUSTOM_FOLLOW_UP_MIN)
+    .max(INTERVIEW_CUSTOM_FOLLOW_UP_MAX)
+    .optional()
 });
 
 export type CreateInterviewInput = z.infer<typeof createInterviewSchema>;
@@ -54,6 +71,7 @@ export type CreateInterviewInput = z.infer<typeof createInterviewSchema>;
 export const respondInterviewSchema = z
   .object({
     action: interviewActionSchema,
+    preferredNextTurnKind: z.enum(INTERVIEW_PREFERRED_NEXT_TURN_KINDS).optional(),
     content: z
       .string()
       .transform((value) => value.replaceAll("\u0000", "").trim())

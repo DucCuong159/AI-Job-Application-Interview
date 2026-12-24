@@ -151,6 +151,8 @@ export function createInterviewService(deps: {
         language,
         feedbackMode,
         totalStages: blueprints.length,
+        customMaxMain: input.maxMainQuestions ?? null,
+        customMaxFollowUps: input.maxFollowUps ?? null,
         salaryContext,
         openingContent
       });
@@ -208,7 +210,12 @@ export function createInterviewService(deps: {
           roundType: session.roundType,
           currentStage: session.currentStage,
           action: input.action,
-          messages: session.messages
+          messages: session.messages,
+          customLimits: {
+            maxMainQuestions: session.customMaxMain,
+            maxFollowUps: session.customMaxFollowUps
+          },
+          preferredNextTurnKind: input.preferredNextTurnKind
         });
 
         const lastInterviewerTurn = [...session.messages]

@@ -158,7 +158,9 @@ model InterviewSession {
   status           InterviewSessionStatus @default(IN_PROGRESS)
   currentStage     Int                    @default(1)
   totalStages      Int
-  salaryContext    Json?
+  customMaxMain      Int?
+  customMaxFollowUps Int?
+  salaryContext      Json?
   startedAt        DateTime               @default(now())
   endedAt          DateTime?
   createdAt        DateTime               @default(now())

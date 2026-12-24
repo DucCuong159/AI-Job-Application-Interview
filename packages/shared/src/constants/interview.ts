@@ -75,32 +75,67 @@ export const INTERVIEW_FEEDBACK_MODES = ["END_OF_SESSION", "AFTER_EACH_TURN"] as
 
 export type InterviewFeedbackMode = (typeof INTERVIEW_FEEDBACK_MODES)[number];
 
+export const INTERVIEW_PREFERRED_NEXT_TURN_KINDS = ["MAIN", "FOLLOW_UP"] as const;
+
+export type InterviewPreferredNextTurnKind =
+  (typeof INTERVIEW_PREFERRED_NEXT_TURN_KINDS)[number];
+
 export const MAX_MAIN_QUESTIONS_PER_STAGE = 3;
 export const MAX_FOLLOW_UPS_PER_STAGE = 3;
+export const INTERVIEW_CUSTOM_MAIN_MIN = 1;
+export const INTERVIEW_CUSTOM_MAIN_MAX = 6;
+export const INTERVIEW_CUSTOM_FOLLOW_UP_MIN = 0;
+export const INTERVIEW_CUSTOM_FOLLOW_UP_MAX = 6;
 export const INTERVIEW_ANSWER_MAX_CHARS = 8000;
+
+export interface StageTurnLimitOverrides {
+  maxMainQuestions?: number | null;
+  maxFollowUps?: number | null;
+}
 
 export function getStageTurnLimits(
   roundType: InterviewRoundType,
-  stageOrder?: number
+  stageOrder?: number,
+  customLimits?: StageTurnLimitOverrides
 ): {
   maxMainQuestions: number;
   maxFollowUps: number;
 } {
+  let defaultMain: number;
+  let defaultFollowUps: number;
+
   if (roundType === "SPECIALIST_TECHNICAL") {
     if (stageOrder === 1) {
-      return {
-        maxMainQuestions: 1,
-        maxFollowUps: 2
-      };
+      defaultMain = 1;
+      defaultFollowUps = 2;
+    } else {
+      defaultMain = MAX_MAIN_QUESTIONS_PER_STAGE;
+      defaultFollowUps = MAX_FOLLOW_UPS_PER_STAGE;
     }
-    return {
-      maxMainQuestions: MAX_MAIN_QUESTIONS_PER_STAGE,
-      maxFollowUps: MAX_FOLLOW_UPS_PER_STAGE
-    };
+  } else {
+    // Rounds 1 (HR), 3 (CEO), 4 (Offer): default 1 main + 2 follow-ups per stage
+    defaultMain = 1;
+    defaultFollowUps = 2;
   }
+
+  const customMain = customLimits?.maxMainQuestions;
+  const customFollowUps = customLimits?.maxFollowUps;
+
   return {
-    maxMainQuestions: 2,
-    maxFollowUps: 2
+    maxMainQuestions:
+      typeof customMain === "number" &&
+      Number.isInteger(customMain) &&
+      customMain >= INTERVIEW_CUSTOM_MAIN_MIN &&
+      customMain <= INTERVIEW_CUSTOM_MAIN_MAX
+        ? customMain
+        : defaultMain,
+    maxFollowUps:
+      typeof customFollowUps === "number" &&
+      Number.isInteger(customFollowUps) &&
+      customFollowUps >= INTERVIEW_CUSTOM_FOLLOW_UP_MIN &&
+      customFollowUps <= INTERVIEW_CUSTOM_FOLLOW_UP_MAX
+        ? customFollowUps
+        : defaultFollowUps
   };
 }
 

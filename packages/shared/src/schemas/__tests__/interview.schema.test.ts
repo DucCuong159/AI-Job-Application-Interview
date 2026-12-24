@@ -46,6 +46,27 @@ describe("Module 2 interview blueprints & schemas", () => {
       maxMainQuestions: 3,
       maxFollowUps: 3
     });
+    expect(getStageTurnLimits("HR_SCREENING", 1)).toEqual({
+      maxMainQuestions: 1,
+      maxFollowUps: 2
+    });
+    expect(getStageTurnLimits("CEO_EXECUTIVE", 1)).toEqual({
+      maxMainQuestions: 1,
+      maxFollowUps: 2
+    });
+    expect(getStageTurnLimits("OFFER_NEGOTIATION", 1)).toEqual({
+      maxMainQuestions: 1,
+      maxFollowUps: 2
+    });
+    expect(
+      getStageTurnLimits("HR_SCREENING", 1, {
+        maxMainQuestions: 4,
+        maxFollowUps: 0
+      })
+    ).toEqual({
+      maxMainQuestions: 4,
+      maxFollowUps: 0
+    });
   });
 
   it("provides domain interview adapters for every supported industry", () => {

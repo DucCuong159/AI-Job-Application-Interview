@@ -94,6 +94,9 @@ export function formatSalaryContextBadge(salaryContext: SalaryContext): string {
 export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspaceProps) {
   const [session, setSession] = React.useState<InterviewSessionDetailDto>(initialSession);
   const [answerDraft, setAnswerDraft] = React.useState("");
+  const [preferredNextTurnKind, setPreferredNextTurnKind] = React.useState<
+    "AUTO" | "MAIN" | "FOLLOW_UP"
+  >("AUTO");
   const [pendingCandidateText, setPendingCandidateText] = React.useState<string | null>(null);
   const [pendingTurnFeedback, setPendingTurnFeedback] =
     React.useState<InterviewTurnFeedback | null>(null);
@@ -262,12 +265,19 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
     }
 
     const savedDraft = trimmed;
+    const requestedNextKind =
+      preferredNextTurnKind === "AUTO" ? undefined : preferredNextTurnKind;
     setAnswerDraft("");
+    setPreferredNextTurnKind("AUTO");
     setPendingCandidateText(savedDraft);
     setPendingTurnFeedback(null);
 
     const ok = await sendTurn(
-      { action: "answer", content: savedDraft },
+      {
+        action: "answer",
+        content: savedDraft,
+        ...(requestedNextKind ? { preferredNextTurnKind: requestedNextKind } : {})
+      },
       {
         onTurnFeedback: (feedback) => {
           setPendingTurnFeedback(feedback);
@@ -283,6 +293,7 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
           setPendingTurnFeedback(null);
           toast.error(message);
           setAnswerDraft(savedDraft);
+          setPreferredNextTurnKind(requestedNextKind ?? "AUTO");
         }
       }
     );
@@ -299,6 +310,7 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
     if (voice.isListening) {
       voice.cancel();
     }
+    setPreferredNextTurnKind("AUTO");
 
     await sendTurn(
       { action },
@@ -929,6 +941,55 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
                     onRetry={() => voice.retry(answerDraft)}
                     onDiscardRetry={voice.discardRetry}
                   />
+
+                  {!effectiveReadyToFinish ? (() => {
+                    const mainExhausted =
+                      session.stageInfo.mainQuestionsAsked >=
+                      session.stageInfo.maxMainQuestions;
+                    const followUpExhausted =
+                      session.stageInfo.followUpsAsked >=
+                      session.stageInfo.maxFollowUps;
+                    return (
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-slate-600">
+                      <span className="font-medium">Next question:</span>
+                      <div
+                        role="group"
+                        aria-label="Next question type"
+                        className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5"
+                      >
+                        {(["AUTO", "MAIN", "FOLLOW_UP"] as const).map((mode) => {
+                          const modeDisabled =
+                            isStreaming ||
+                            (mode === "MAIN" && mainExhausted) ||
+                            (mode === "FOLLOW_UP" && followUpExhausted);
+                          const isSelected = preferredNextTurnKind === mode;
+                          const label =
+                            mode === "AUTO"
+                              ? "Auto"
+                              : mode === "MAIN"
+                                ? "Main"
+                                : "Follow-up";
+                          return (
+                            <button
+                              key={mode}
+                              type="button"
+                              aria-pressed={isSelected}
+                              disabled={modeDisabled}
+                              onClick={() => setPreferredNextTurnKind(mode)}
+                              className={`rounded-md px-2.5 py-0.5 text-[11px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                                isSelected
+                                  ? "bg-slate-900 text-white"
+                                  : "text-slate-600 hover:bg-white hover:text-slate-900"
+                              }`}
+                            >
+                              {label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    );
+                  })() : null}
 
                   <div
                     className={`flex items-end gap-1.5 rounded-2xl border px-2 py-1.5 transition-colors ${

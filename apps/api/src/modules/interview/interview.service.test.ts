@@ -168,6 +168,46 @@ describe("InterviewService", () => {
     expect(result.latestMessage?.turnKind).toBe("FOLLOW_UP");
   });
 
+  it("persists custom turn limits on createSession and honors preferredNextTurnKind in streamTurn", async () => {
+    const { db, aiProvider, scoringQueue, redisService, session } = makeDeps();
+    const service = createInterviewService({ db, aiProvider, scoringQueue, redisService });
+
+    await service.createSession("user_1", {
+      jobApplicationId: "app_1",
+      roundType: "HR_SCREENING",
+      maxMainQuestions: 4,
+      maxFollowUps: 1
+    });
+
+    expect(db.createSessionWithOpeningMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        customMaxMain: 4,
+        customMaxFollowUps: 1
+      })
+    );
+
+    vi.mocked(db.findSessionForUser).mockResolvedValue({
+      ...session,
+      customMaxMain: 4,
+      customMaxFollowUps: 1
+    });
+
+    const events: InterviewStreamEvent[] = [];
+    await service.streamTurn({
+      userId: "user_1",
+      sessionId: "sess_1",
+      input: {
+        action: "answer",
+        preferredNextTurnKind: "MAIN",
+        content: "I led frontend architecture across enterprise modules."
+      },
+      signal: new AbortController().signal,
+      onEvent: (event) => events.push(event)
+    });
+
+    expect(events[0]).toMatchObject({ type: "meta", turnKind: "MAIN", stageOrder: 1 });
+  });
+
   it("caches hints in DB on first request and returns cached hint without calling AI again", async () => {
     const { db, aiProvider, scoringQueue, redisService, session } = makeDeps();
     const spyHint = vi.spyOn(aiProvider, "generateHint");

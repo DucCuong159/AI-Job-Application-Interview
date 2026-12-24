@@ -171,6 +171,38 @@ describe("InterviewController", () => {
     expect(res.end).toHaveBeenCalledTimes(1);
   });
 
+  it("forwards preferredNextTurnKind from POST respond body to streamTurn", async () => {
+    const sessionDto = makeSessionDto();
+    const streamTurn = vi.fn().mockResolvedValue({
+      session: sessionDto,
+      latestMessage: null,
+      readyToFinish: false
+    });
+    const controller = new InterviewController({ streamTurn } as unknown as InterviewService);
+    const { res } = makeMockSseResponse();
+
+    await controller.respond(
+      { userId: "user_1", email: "demo@careeros.dev", name: "Cuong Pham" },
+      "sess_1",
+      {
+        action: "answer",
+        preferredNextTurnKind: "MAIN",
+        content: "My architecture experience includes Next.js and NestJS."
+      },
+      res
+    );
+
+    expect(streamTurn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        input: {
+          action: "answer",
+          preferredNextTurnKind: "MAIN",
+          content: "My architecture experience includes Next.js and NestJS."
+        }
+      })
+    );
+  });
+
   it("rethrows InterviewServiceError before SSE headers flush when session is missing", async () => {
     const service = {
       streamTurn: vi

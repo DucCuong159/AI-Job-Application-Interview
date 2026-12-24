@@ -5,9 +5,11 @@ import {
   type InterviewAction,
   type InterviewLanguage,
   type InterviewMessageRole,
+  type InterviewPreferredNextTurnKind,
   type InterviewRoundType,
   type InterviewStageInfoDto,
-  type InterviewTurnKind
+  type InterviewTurnKind,
+  type StageTurnLimitOverrides
 } from "@career-os/shared";
 
 export interface StateMachineMessage {
@@ -66,12 +68,17 @@ export function buildStageInfoDto(input: {
   language: InterviewLanguage;
   currentStage: number;
   messages: readonly StateMachineMessage[];
+  customLimits?: StageTurnLimitOverrides;
 }): InterviewStageInfoDto {
   const blueprints = ROUND_STAGE_BLUEPRINTS[input.roundType];
   const clampedStage = Math.min(Math.max(1, input.currentStage), blueprints.length);
   const blueprint = getStageBlueprint(input.roundType, clampedStage);
   const counters = countStageTurns(input.messages, clampedStage);
-  const { maxMainQuestions, maxFollowUps } = getStageTurnLimits(input.roundType, clampedStage);
+  const { maxMainQuestions, maxFollowUps } = getStageTurnLimits(
+    input.roundType,
+    clampedStage,
+    input.customLimits
+  );
 
   return {
     stageOrder: clampedStage,
@@ -106,6 +113,8 @@ export function computeNextTurnDecision(input: {
   currentStage: number;
   action: InterviewAction;
   messages: readonly StateMachineMessage[];
+  customLimits?: StageTurnLimitOverrides;
+  preferredNextTurnKind?: InterviewPreferredNextTurnKind;
 }): StageTransitionDecision {
   const totalStages = ROUND_STAGE_BLUEPRINTS[input.roundType].length;
   const clampedStage = Math.min(Math.max(1, input.currentStage), totalStages);
@@ -119,7 +128,11 @@ export function computeNextTurnDecision(input: {
     };
   }
   const counters = countStageTurns(input.messages, clampedStage);
-  const { maxMainQuestions, maxFollowUps } = getStageTurnLimits(input.roundType, clampedStage);
+  const { maxMainQuestions, maxFollowUps } = getStageTurnLimits(
+    input.roundType,
+    clampedStage,
+    input.customLimits
+  );
 
   if (input.action === "next_stage") {
     if (clampedStage < totalStages) {
@@ -172,6 +185,26 @@ export function computeNextTurnDecision(input: {
   }
 
   // action === "answer"
+  if (input.preferredNextTurnKind === "FOLLOW_UP" && counters.followUpsAsked < maxFollowUps) {
+    return {
+      nextStageOrder: clampedStage,
+      nextTurnKind: "FOLLOW_UP",
+      stageAdvanced: false,
+      readyToFinish: false,
+      shouldGenerateAiReply: true
+    };
+  }
+
+  if (input.preferredNextTurnKind === "MAIN" && counters.mainQuestionsAsked < maxMainQuestions) {
+    return {
+      nextStageOrder: clampedStage,
+      nextTurnKind: "MAIN",
+      stageAdvanced: false,
+      readyToFinish: false,
+      shouldGenerateAiReply: true
+    };
+  }
+
   if (
     counters.followUpsAsked < maxFollowUps &&
     (counters.consecutiveFollowUpsSinceLastMain === 0 ||

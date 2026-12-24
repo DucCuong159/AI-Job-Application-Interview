@@ -30,6 +30,8 @@ const SESSION_DETAIL_SELECT = {
   status: true,
   currentStage: true,
   totalStages: true,
+  customMaxMain: true,
+  customMaxFollowUps: true,
   salaryContext: true,
   startedAt: true,
   endedAt: true,
@@ -159,6 +161,8 @@ function mapSessionDetailRow(row: SelectedSessionRow): InterviewSessionWithConte
     status: row.status,
     currentStage: row.currentStage,
     totalStages: row.totalStages,
+    customMaxMain: row.customMaxMain,
+    customMaxFollowUps: row.customMaxFollowUps,
     salaryContext: parseSalaryContextJson(row.salaryContext),
     startedAt: row.startedAt,
     endedAt: row.endedAt,
@@ -231,6 +235,8 @@ export function createPrismaInterviewDb(prisma: PrismaClient): InterviewDb {
             status: "IN_PROGRESS",
             currentStage: 1,
             totalStages: input.totalStages,
+            customMaxMain: input.customMaxMain ?? null,
+            customMaxFollowUps: input.customMaxFollowUps ?? null,
             salaryContext: input.salaryContext ?? Prisma.JsonNull,
             messages: {
               create: {
