@@ -6,18 +6,26 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
+  Check,
   ChevronDown,
   ChevronUp,
   FastForward,
   Flag,
   Lightbulb,
+  Maximize2,
+  Minimize2,
   PanelLeftClose,
   PanelLeftOpen,
   RotateCcw,
+  SlidersHorizontal,
   Square,
   XCircle
 } from "lucide-react";
 import {
+  INTERVIEW_CUSTOM_FOLLOW_UP_MAX,
+  INTERVIEW_CUSTOM_FOLLOW_UP_MIN,
+  INTERVIEW_CUSTOM_MAIN_MAX,
+  INTERVIEW_CUSTOM_MAIN_MIN,
   INTERVIEW_ROUND_LABELS,
   INTERVIEW_ROUND_TYPES,
   ROUND_STAGE_BLUEPRINTS,
@@ -48,8 +56,8 @@ interface InterviewRoomWorkspaceProps {
 
 type HintViewMode = "outline" | "sample";
 
-const COMPOSER_MIN_HEIGHT = 36;
-const COMPOSER_MAX_HEIGHT = 280;
+const COMPOSER_MIN_HEIGHT = 40;
+const COMPOSER_AUTO_MAX_HEIGHT = 180;
 
 export function formatInterviewStatusLabel(status: InterviewSessionStatus): string {
   switch (status) {
@@ -94,6 +102,9 @@ export function formatSalaryContextBadge(salaryContext: SalaryContext): string {
 export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspaceProps) {
   const [session, setSession] = React.useState<InterviewSessionDetailDto>(initialSession);
   const [answerDraft, setAnswerDraft] = React.useState("");
+  const [preferredNextTurnKind, setPreferredNextTurnKind] = React.useState<
+    "AUTO" | "MAIN" | "FOLLOW_UP"
+  >("AUTO");
   const [pendingCandidateText, setPendingCandidateText] = React.useState<string | null>(null);
   const [pendingTurnFeedback, setPendingTurnFeedback] =
     React.useState<InterviewTurnFeedback | null>(null);
@@ -108,6 +119,14 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
     initialSession.status === "SCORING"
   );
   const [sidebarCollapsed, setSidebarCollapsed] = React.useState(false);
+  const [isEditingStageLimits, setIsEditingStageLimits] = React.useState(false);
+  const [isUpdatingStageLimits, setIsUpdatingStageLimits] = React.useState(false);
+  const [stageMainDraft, setStageMainDraft] = React.useState(
+    String(initialSession.stageInfo.maxMainQuestions)
+  );
+  const [stageFollowDraft, setStageFollowDraft] = React.useState(
+    String(initialSession.stageInfo.maxFollowUps)
+  );
   const [nextRoundModal, setNextRoundModal] = React.useState<InterviewRoundType | null>(null);
   const [modelPopoverOpen, setModelPopoverOpen] = React.useState(false);
   const [modelStatuses, setModelStatuses] = React.useState<
@@ -119,6 +138,82 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
     }>
   >([]);
   const [loadingModels, setLoadingModels] = React.useState(false);
+
+  async function handleSaveCurrentStageLimits() {
+    if (isStreaming || isUpdatingStageLimits || session.status !== "IN_PROGRESS") {
+      return;
+    }
+
+    const currentMain = session.stageInfo.maxMainQuestions;
+    const currentFollowUp = session.stageInfo.maxFollowUps;
+    const minMain = Math.max(
+      INTERVIEW_CUSTOM_MAIN_MIN,
+      session.stageInfo.mainQuestionsAsked
+    );
+    const minFollowUp = Math.max(
+      INTERVIEW_CUSTOM_FOLLOW_UP_MIN,
+      session.stageInfo.followUpsAsked
+    );
+
+    const parsedMain =
+      stageMainDraft.trim() === "" ? currentMain : Number(stageMainDraft.trim());
+    const parsedFollowUp =
+      stageFollowDraft.trim() === ""
+        ? currentFollowUp
+        : Number(stageFollowDraft.trim());
+
+    const nextMain = Number.isInteger(parsedMain)
+      ? Math.min(INTERVIEW_CUSTOM_MAIN_MAX, Math.max(minMain, parsedMain))
+      : currentMain;
+    const nextFollowUp = Number.isInteger(parsedFollowUp)
+      ? Math.min(
+          INTERVIEW_CUSTOM_FOLLOW_UP_MAX,
+          Math.max(minFollowUp, parsedFollowUp)
+        )
+      : currentFollowUp;
+
+    setStageMainDraft(String(nextMain));
+    setStageFollowDraft(String(nextFollowUp));
+
+    if (nextMain === currentMain && nextFollowUp === currentFollowUp) {
+      return;
+    }
+
+    setIsUpdatingStageLimits(true);
+    try {
+      const response = await apiFetch(`/api/interviews/${session.id}/stage-limits`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          stageOrder: session.currentStage,
+          maxMainQuestions: nextMain,
+          maxFollowUps: nextFollowUp
+        })
+      });
+      const payload = (await response.json().catch(() => null)) as {
+        session?: InterviewSessionDetailDto;
+        error?: { message?: string };
+      } | null;
+
+      if (!response.ok || !payload?.session) {
+        setStageMainDraft(String(currentMain));
+        setStageFollowDraft(String(currentFollowUp));
+        toast.error(
+          payload?.error?.message ??
+            `Failed to update stage limits (${response.status}).`
+        );
+        return;
+      }
+
+      setSession(payload.session);
+    } catch {
+      setStageMainDraft(String(currentMain));
+      setStageFollowDraft(String(currentFollowUp));
+      toast.error("Network error while updating stage question limits.");
+    } finally {
+      setIsUpdatingStageLimits(false);
+    }
+  }
 
   async function refreshModelStatuses() {
     setLoadingModels(true);
@@ -141,8 +236,10 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
 
   const chatScrollRef = React.useRef<HTMLDivElement | null>(null);
   const chatEndRef = React.useRef<HTMLDivElement | null>(null);
-  const [composerHeight, setComposerHeight] = React.useState(COMPOSER_MIN_HEIGHT);
-  const resizeCleanupRef = React.useRef<(() => void) | null>(null);
+  const composerTextareaRef = React.useRef<HTMLTextAreaElement | null>(null);
+  const nextKindMenuRef = React.useRef<HTMLDivElement | null>(null);
+  const [isComposerExpanded, setIsComposerExpanded] = React.useState(false);
+  const [nextKindMenuOpen, setNextKindMenuOpen] = React.useState(false);
   const { isStreaming, streamingText, sendTurn, stopStreaming } =
     useInterviewStream(session.id);
   const handleVoiceError = React.useCallback((msg: string) => {
@@ -150,43 +247,39 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
   }, []);
   const voice = useVoiceInput(session.id, session.language, setAnswerDraft, handleVoiceError);
 
+  React.useLayoutEffect(() => {
+    const el = composerTextareaRef.current;
+    if (!el || isComposerExpanded) return;
+    el.style.height = "auto";
+    const nextHeight = Math.min(
+      COMPOSER_AUTO_MAX_HEIGHT,
+      Math.max(COMPOSER_MIN_HEIGHT, el.scrollHeight)
+    );
+    el.style.height = `${nextHeight}px`;
+  }, [answerDraft, isComposerExpanded, voice.isListening]);
+
   React.useEffect(() => {
-    return () => {
-      resizeCleanupRef.current?.();
+    if (!nextKindMenuOpen) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (
+        nextKindMenuRef.current &&
+        !nextKindMenuRef.current.contains(event.target as Node)
+      ) {
+        setNextKindMenuOpen(false);
+      }
     };
-  }, []);
-
-  const handleComposerResizeStart = React.useCallback(
-    (event: React.PointerEvent<HTMLDivElement>) => {
-      event.preventDefault();
-      resizeCleanupRef.current?.();
-
-      const startY = event.clientY;
-      const startHeight = composerHeight;
-
-      const handlePointerMove = (moveEvent: PointerEvent) => {
-        const deltaUp = startY - moveEvent.clientY;
-        const nextHeight = Math.min(
-          COMPOSER_MAX_HEIGHT,
-          Math.max(COMPOSER_MIN_HEIGHT, startHeight + deltaUp)
-        );
-        setComposerHeight(nextHeight);
-      };
-
-      const cleanup = () => {
-        window.removeEventListener("pointermove", handlePointerMove);
-        window.removeEventListener("pointerup", cleanup);
-        window.removeEventListener("pointercancel", cleanup);
-        resizeCleanupRef.current = null;
-      };
-
-      window.addEventListener("pointermove", handlePointerMove);
-      window.addEventListener("pointerup", cleanup);
-      window.addEventListener("pointercancel", cleanup);
-      resizeCleanupRef.current = cleanup;
-    },
-    [composerHeight]
-  );
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setNextKindMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [nextKindMenuOpen]);
 
   const messageCount = session.messages.length;
   React.useEffect(() => {
@@ -262,12 +355,21 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
     }
 
     const savedDraft = trimmed;
+    const requestedNextKind =
+      preferredNextTurnKind === "AUTO" ? undefined : preferredNextTurnKind;
     setAnswerDraft("");
+    setPreferredNextTurnKind("AUTO");
+    setIsComposerExpanded(false);
+    setNextKindMenuOpen(false);
     setPendingCandidateText(savedDraft);
     setPendingTurnFeedback(null);
 
     const ok = await sendTurn(
-      { action: "answer", content: savedDraft },
+      {
+        action: "answer",
+        content: savedDraft,
+        ...(requestedNextKind ? { preferredNextTurnKind: requestedNextKind } : {})
+      },
       {
         onTurnFeedback: (feedback) => {
           setPendingTurnFeedback(feedback);
@@ -283,6 +385,7 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
           setPendingTurnFeedback(null);
           toast.error(message);
           setAnswerDraft(savedDraft);
+          setPreferredNextTurnKind(requestedNextKind ?? "AUTO");
         }
       }
     );
@@ -299,6 +402,7 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
     if (voice.isListening) {
       voice.cancel();
     }
+    setPreferredNextTurnKind("AUTO");
 
     await sendTurn(
       { action },
@@ -774,17 +878,94 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
                       <div className="flex items-center justify-between gap-2 font-semibold">
                         <span>Stage {stage.stageOrder}</span>
                         {isCurrent && session.status === "IN_PROGRESS" ? (
-                          <span className="text-[10px] font-normal opacity-80">
-                            M {session.stageInfo.mainQuestionsAsked}/
-                            {session.stageInfo.maxMainQuestions} · F{" "}
-                            {session.stageInfo.followUpsAsked}/
-                            {session.stageInfo.maxFollowUps}
-                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[10px] font-normal tabular-nums opacity-80">
+                              M {session.stageInfo.mainQuestionsAsked}/
+                              {session.stageInfo.maxMainQuestions} · F{" "}
+                              {session.stageInfo.followUpsAsked}/
+                              {session.stageInfo.maxFollowUps}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setIsEditingStageLimits((prev) => {
+                                  if (!prev) {
+                                    setStageMainDraft(
+                                      String(session.stageInfo.maxMainQuestions)
+                                    );
+                                    setStageFollowDraft(
+                                      String(session.stageInfo.maxFollowUps)
+                                    );
+                                  }
+                                  return !prev;
+                                });
+                              }}
+                              aria-label="Adjust stage question limits"
+                              aria-expanded={isEditingStageLimits}
+                              className="inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded text-white/75 transition-colors hover:bg-white/15 hover:text-white"
+                            >
+                              <SlidersHorizontal className="h-3 w-3" />
+                            </button>
+                          </div>
                         ) : null}
                       </div>
                       <p className="mt-0.5 leading-snug">
                         {session.language === "VI" ? stage.titleVi : stage.titleEn}
                       </p>
+                      {isCurrent &&
+                      session.status === "IN_PROGRESS" &&
+                      isEditingStageLimits ? (
+                        <div className="mt-2 flex items-center justify-between gap-2 border-t border-white/15 pt-2">
+                          <label className="flex items-center gap-1.5">
+                            <span className="text-[10px] text-white/70">Main</span>
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              maxLength={1}
+                              aria-label="Current stage main questions"
+                              value={stageMainDraft}
+                              onChange={(event) => {
+                                if (/^\d{0,1}$/.test(event.target.value)) {
+                                  setStageMainDraft(event.target.value);
+                                }
+                              }}
+                              onBlur={() => void handleSaveCurrentStageLimits()}
+                              onKeyDown={(event) => {
+                                if (event.key === "Enter") {
+                                  event.preventDefault();
+                                  void handleSaveCurrentStageLimits();
+                                }
+                              }}
+                              disabled={isStreaming || isUpdatingStageLimits}
+                              className="h-6 w-9 rounded border border-white/25 bg-white/10 text-center text-xs font-semibold tabular-nums text-white focus:border-white/60 focus:outline-none disabled:opacity-50"
+                            />
+                          </label>
+                          <label className="flex items-center gap-1.5">
+                            <span className="text-[10px] text-white/70">Follow</span>
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              maxLength={1}
+                              aria-label="Current stage follow-up questions"
+                              value={stageFollowDraft}
+                              onChange={(event) => {
+                                if (/^\d{0,1}$/.test(event.target.value)) {
+                                  setStageFollowDraft(event.target.value);
+                                }
+                              }}
+                              onBlur={() => void handleSaveCurrentStageLimits()}
+                              onKeyDown={(event) => {
+                                if (event.key === "Enter") {
+                                  event.preventDefault();
+                                  void handleSaveCurrentStageLimits();
+                                }
+                              }}
+                              disabled={isStreaming || isUpdatingStageLimits}
+                              className="h-6 w-9 rounded border border-white/25 bg-white/10 text-center text-xs font-semibold tabular-nums text-white focus:border-white/60 focus:outline-none disabled:opacity-50"
+                            />
+                          </label>
+                        </div>
+                      ) : null}
                     </div>
                   );
                 })}
@@ -931,39 +1112,24 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
                   />
 
                   <div
-                    className={`flex items-end gap-1.5 rounded-2xl border px-2 py-1.5 transition-colors ${
+                    className={`rounded-2xl border px-3 pb-2 pt-2 transition-colors ${
                       voice.isListening
                         ? "border-blue-300 bg-white ring-2 ring-blue-100"
                         : "border-slate-200 bg-slate-50/70 focus-within:border-blue-400 focus-within:bg-white focus-within:ring-2 focus-within:ring-blue-100"
                     }`}
                   >
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      disabled={
-                        isStreaming ||
-                        effectiveReadyToFinish ||
-                        voice.isListening ||
-                        voice.isTranscribing
-                      }
-                      onClick={() => handleQuickAction("skip")}
-                      title="Skip Question"
-                      aria-label="Skip Question"
-                      className="h-9 shrink-0 rounded-full px-3 text-xs font-medium text-slate-600"
-                    >
-                      Skip
-                    </Button>
-
                     {voice.isListening ? (
-                      <VoiceWaveformBar
-                        analyserNode={voice.analyserNode}
-                        elapsedMs={voice.elapsedMs}
-                        language={session.language}
-                      />
+                      <div className="py-1">
+                        <VoiceWaveformBar
+                          analyserNode={voice.analyserNode}
+                          elapsedMs={voice.elapsedMs}
+                          language={session.language}
+                        />
+                      </div>
                     ) : (
-                      <div className="relative flex min-w-0 flex-1">
+                      <div className="relative flex items-start gap-1">
                         <Textarea
+                          ref={composerTextareaRef}
                           rows={1}
                           value={answerDraft}
                           onChange={(event) => setAnswerDraft(event.target.value)}
@@ -977,82 +1143,216 @@ export function InterviewRoomWorkspace({ initialSession }: InterviewRoomWorkspac
                           readOnly={voice.isTranscribing}
                           disabled={isStreaming || effectiveReadyToFinish}
                           placeholder="Type your answer or click Mic · Ctrl+Enter to send"
-                          style={{ height: `${composerHeight}px` }}
-                          className="min-h-0 w-full resize-none overflow-y-auto border-0 bg-transparent py-2 pl-2 pr-6 text-sm leading-5 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
+                          style={
+                            isComposerExpanded
+                              ? { height: "48vh", maxHeight: "55vh" }
+                              : { minHeight: `${COMPOSER_MIN_HEIGHT}px` }
+                          }
+                          className="min-h-0 w-full resize-none overflow-y-auto border-0 bg-transparent py-1.5 pl-1 pr-9 text-sm leading-5 shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
                         />
-                        <div
-                          role="separator"
-                          aria-orientation="horizontal"
-                          aria-label="Drag up to expand answer editor"
-                          title="Drag up to expand · Double-click to reset"
-                          onPointerDown={handleComposerResizeStart}
-                          onDoubleClick={() => setComposerHeight(COMPOSER_MIN_HEIGHT)}
-                          className="group absolute right-0.5 top-0.5 flex h-4 w-4 cursor-ns-resize touch-none select-none items-start justify-end p-0.5 text-slate-400 transition-colors hover:text-blue-600"
+                        <button
+                          type="button"
+                          onClick={() => setIsComposerExpanded((prev) => !prev)}
+                          disabled={isStreaming || effectiveReadyToFinish}
+                          aria-label={
+                            isComposerExpanded
+                              ? "Collapse answer editor"
+                              : "Expand answer editor"
+                          }
+                          title={
+                            isComposerExpanded
+                              ? "Collapse editor"
+                              : "Expand editor"
+                          }
+                          className="absolute right-0 top-0.5 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
                         >
-                          <svg
-                            viewBox="0 0 12 12"
-                            width="10"
-                            height="10"
-                            fill="none"
-                            aria-hidden="true"
-                            className="pointer-events-none"
-                          >
-                            <path
-                              d="M3 1L11 9M7 1L11 5"
-                              stroke="currentColor"
-                              strokeWidth="1.5"
-                              strokeLinecap="round"
-                            />
-                          </svg>
-                        </div>
+                          {isComposerExpanded ? (
+                            <Minimize2 className="h-3.5 w-3.5" />
+                          ) : (
+                            <Maximize2 className="h-3.5 w-3.5" />
+                          )}
+                        </button>
                       </div>
                     )}
 
-                    <Button
-                      type="button"
-                      variant={voice.isListening ? "destructive" : "outline"}
-                      size="sm"
-                      disabled={
-                        isStreaming ||
-                        effectiveReadyToFinish ||
-                        !voice.isSupported ||
-                        voice.isTranscribing
-                      }
-                      onClick={() => voice.toggle(answerDraft)}
-                      aria-label={
-                        voice.isListening
-                          ? "Stop recording and transcribe"
-                          : "Start voice input"
-                      }
-                      title={
-                        voice.isSupported
-                          ? voice.isListening
-                            ? "Stop recording and transcribe"
-                            : "Record voice answer (up to 5 minutes)"
-                          : "Microphone recording is not supported in this browser"
-                      }
-                      className="h-9 shrink-0 rounded-full px-3.5 text-xs font-medium"
-                    >
-                      {voice.isTranscribing
-                        ? "..."
-                        : voice.isListening
-                          ? "Stop"
-                          : "Mic"}
-                    </Button>
+                    <div className="mt-1.5 flex items-center justify-between gap-2">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={
+                          isStreaming ||
+                          effectiveReadyToFinish ||
+                          voice.isListening ||
+                          voice.isTranscribing
+                        }
+                        onClick={() => handleQuickAction("skip")}
+                        title="Skip Question"
+                        aria-label="Skip Question"
+                        className="h-8 shrink-0 rounded-full px-2.5 text-xs font-medium text-slate-600"
+                      >
+                        Skip
+                      </Button>
 
-                    <Button
-                      type="submit"
-                      size="sm"
-                      disabled={
-                        isStreaming ||
-                        effectiveReadyToFinish ||
-                        voice.isListening ||
-                        voice.isTranscribing
-                      }
-                      className="h-9 shrink-0 rounded-full px-3.5 text-xs font-medium"
-                    >
-                      {isStreaming ? "Streaming..." : "Send"}
-                    </Button>
+                      <div className="flex items-center gap-1.5">
+                        {!effectiveReadyToFinish ? (() => {
+                          const mainExhausted =
+                            session.stageInfo.mainQuestionsAsked >=
+                            session.stageInfo.maxMainQuestions;
+                          const followUpExhausted =
+                            session.stageInfo.followUpsAsked >=
+                            session.stageInfo.maxFollowUps;
+                          const currentLabel =
+                            preferredNextTurnKind === "AUTO"
+                              ? "Auto"
+                              : preferredNextTurnKind === "MAIN"
+                                ? "Main"
+                                : "Follow-up";
+                          const options: ReadonlyArray<{
+                            mode: "AUTO" | "MAIN" | "FOLLOW_UP";
+                            title: string;
+                            description: string;
+                            disabled: boolean;
+                          }> = [
+                            {
+                              mode: "AUTO",
+                              title: "Auto",
+                              description: "Adapts to stage defaults",
+                              disabled: false
+                            },
+                            {
+                              mode: "MAIN",
+                              title: "Main",
+                              description: mainExhausted
+                                ? "Main quota reached"
+                                : "Ask a new main question",
+                              disabled: mainExhausted
+                            },
+                            {
+                              mode: "FOLLOW_UP",
+                              title: "Follow-up",
+                              description: followUpExhausted
+                                ? "Follow-up quota reached"
+                                : "Probe deeper on your answer",
+                              disabled: followUpExhausted
+                            }
+                          ];
+                          return (
+                            <div ref={nextKindMenuRef} className="relative">
+                              <button
+                                type="button"
+                                aria-label="Next question type"
+                                aria-haspopup="menu"
+                                aria-expanded={nextKindMenuOpen}
+                                disabled={isStreaming}
+                                onClick={() => setNextKindMenuOpen((prev) => !prev)}
+                                className={`inline-flex h-8 cursor-pointer items-center gap-1 rounded-full px-2.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                                  preferredNextTurnKind !== "AUTO"
+                                    ? "bg-slate-900 text-white hover:bg-slate-800"
+                                    : "text-slate-700 hover:bg-slate-200/70"
+                                }`}
+                              >
+                                <span>{currentLabel}</span>
+                                {nextKindMenuOpen ? (
+                                  <ChevronUp className="h-3.5 w-3.5 opacity-80" />
+                                ) : (
+                                  <ChevronDown className="h-3.5 w-3.5 opacity-80" />
+                                )}
+                              </button>
+                              {nextKindMenuOpen ? (
+                                <div
+                                  role="menu"
+                                  aria-label="Next question options"
+                                  className="absolute bottom-full right-0 z-30 mb-2 w-60 overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg"
+                                >
+                                  {options.map((opt) => {
+                                    const isSelected = preferredNextTurnKind === opt.mode;
+                                    return (
+                                      <button
+                                        key={opt.mode}
+                                        type="button"
+                                        role="menuitemradio"
+                                        aria-checked={isSelected}
+                                        disabled={opt.disabled}
+                                        onClick={() => {
+                                          setPreferredNextTurnKind(opt.mode);
+                                          setNextKindMenuOpen(false);
+                                        }}
+                                        className={`flex w-full cursor-pointer items-start gap-2 rounded-lg px-2.5 py-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                                          isSelected
+                                            ? "bg-slate-100 text-slate-900"
+                                            : "text-slate-700 hover:bg-slate-50"
+                                        }`}
+                                      >
+                                        <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center">
+                                          {isSelected ? (
+                                            <Check className="h-3.5 w-3.5 text-slate-900" />
+                                          ) : null}
+                                        </span>
+                                        <span className="min-w-0 flex-1">
+                                          <span className="block text-xs font-semibold text-slate-900">
+                                            {opt.title}
+                                          </span>
+                                          <span className="block text-[11px] text-slate-500">
+                                            {opt.description}
+                                          </span>
+                                        </span>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              ) : null}
+                            </div>
+                          );
+                        })() : null}
+
+                        <Button
+                          type="button"
+                          variant={voice.isListening ? "destructive" : "outline"}
+                          size="sm"
+                          disabled={
+                            isStreaming ||
+                            effectiveReadyToFinish ||
+                            !voice.isSupported ||
+                            voice.isTranscribing
+                          }
+                          onClick={() => voice.toggle(answerDraft)}
+                          aria-label={
+                            voice.isListening
+                              ? "Stop recording and transcribe"
+                              : "Start voice input"
+                          }
+                          title={
+                            voice.isSupported
+                              ? voice.isListening
+                                ? "Stop recording and transcribe"
+                                : "Record voice answer (up to 5 minutes)"
+                              : "Microphone recording is not supported in this browser"
+                          }
+                          className="h-8 shrink-0 rounded-full px-3 text-xs font-medium"
+                        >
+                          {voice.isTranscribing
+                            ? "..."
+                            : voice.isListening
+                              ? "Stop"
+                              : "Mic"}
+                        </Button>
+
+                        <Button
+                          type="submit"
+                          size="sm"
+                          disabled={
+                            isStreaming ||
+                            effectiveReadyToFinish ||
+                            voice.isListening ||
+                            voice.isTranscribing
+                          }
+                          className="h-8 shrink-0 rounded-full px-3.5 text-xs font-medium"
+                        >
+                          {isStreaming ? "Streaming..." : "Send"}
+                        </Button>
+                      </div>
+                    </div>
                   </div>
                 </form>
               ) : (

@@ -120,7 +120,18 @@ function makeDeps() {
       },
       alreadyQueued: false
     }),
-    abortSessionForUser: vi.fn().mockResolvedValue({ ...session, status: "ABORTED" })
+    abortSessionForUser: vi.fn().mockResolvedValue({ ...session, status: "ABORTED" }),
+    updateStageTurnLimits: vi
+      .fn()
+      .mockImplementation(
+        async ({ stageOrder, maxMainQuestions, maxFollowUps }) => ({
+          ...session,
+          stageTurnLimits: {
+            ...(session.stageTurnLimits ?? {}),
+            [String(stageOrder)]: { maxMainQuestions, maxFollowUps }
+          }
+        })
+      )
   } as unknown as InterviewDb;
 
   const scoringQueue = {
@@ -166,6 +177,114 @@ describe("InterviewService", () => {
     expect(db.appendTurnMessages).toHaveBeenCalledTimes(1);
     expect(result.latestMessage?.role).toBe("INTERVIEWER");
     expect(result.latestMessage?.turnKind).toBe("FOLLOW_UP");
+  });
+
+  it("persists custom turn limits on createSession and honors preferredNextTurnKind in streamTurn", async () => {
+    const { db, aiProvider, scoringQueue, redisService, session } = makeDeps();
+    const service = createInterviewService({ db, aiProvider, scoringQueue, redisService });
+
+    await service.createSession("user_1", {
+      jobApplicationId: "app_1",
+      roundType: "HR_SCREENING",
+      stageTurnLimits: {
+        "1": { maxMainQuestions: 4, maxFollowUps: 1 }
+      }
+    });
+
+    expect(db.createSessionWithOpeningMessage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        stageTurnLimits: {
+          "1": { maxMainQuestions: 4, maxFollowUps: 1 }
+        }
+      })
+    );
+
+    vi.mocked(db.findSessionForUser).mockResolvedValue({
+      ...session,
+      stageTurnLimits: {
+        "1": { maxMainQuestions: 4, maxFollowUps: 1 }
+      }
+    });
+
+    const events: InterviewStreamEvent[] = [];
+    await service.streamTurn({
+      userId: "user_1",
+      sessionId: "sess_1",
+      input: {
+        action: "answer",
+        preferredNextTurnKind: "MAIN",
+        content: "I led frontend architecture across enterprise modules."
+      },
+      signal: new AbortController().signal,
+      onEvent: (event) => events.push(event)
+    });
+
+    expect(events[0]).toMatchObject({ type: "meta", turnKind: "MAIN", stageOrder: 1 });
+  });
+
+  it("delegates atomic stage limit updates to db.updateStageTurnLimits and surfaces domain errors", async () => {
+    const { db, aiProvider, scoringQueue, redisService } = makeDeps();
+    const service = createInterviewService({ db, aiProvider, scoringQueue, redisService });
+
+    const updated = await service.updateStageLimits("user_1", "sess_1", {
+      stageOrder: 1,
+      maxMainQuestions: 3,
+      maxFollowUps: 2
+    });
+    expect(db.updateStageTurnLimits).toHaveBeenCalledWith({
+      userId: "user_1",
+      sessionId: "sess_1",
+      stageOrder: 1,
+      maxMainQuestions: 3,
+      maxFollowUps: 2
+    });
+    expect(updated.stageInfo.maxMainQuestions).toBe(3);
+    expect(updated.stageInfo.maxFollowUps).toBe(2);
+
+    const { InterviewServiceError } = await import("./interview-db");
+    vi.mocked(db.updateStageTurnLimits).mockRejectedValueOnce(
+      new InterviewServiceError("INTERVIEW_NOT_FOUND", "Interview session not found", 404)
+    );
+    await expect(
+      service.updateStageLimits("user_1", "missing", {
+        stageOrder: 1,
+        maxMainQuestions: 2,
+        maxFollowUps: 2
+      })
+    ).rejects.toMatchObject({ code: "INTERVIEW_NOT_FOUND", statusCode: 404 });
+
+    vi.mocked(db.updateStageTurnLimits).mockRejectedValueOnce(
+      new InterviewServiceError("INTERVIEW_NOT_IN_PROGRESS", "Session completed", 409)
+    );
+    await expect(
+      service.updateStageLimits("user_1", "sess_1", {
+        stageOrder: 1,
+        maxMainQuestions: 2,
+        maxFollowUps: 2
+      })
+    ).rejects.toMatchObject({ code: "INTERVIEW_NOT_IN_PROGRESS", statusCode: 409 });
+
+    vi.mocked(db.updateStageTurnLimits).mockRejectedValueOnce(
+      new InterviewServiceError("INVALID_STAGE_ORDER", "Stage out of bounds", 400)
+    );
+    await expect(
+      service.updateStageLimits("user_1", "sess_1", {
+        stageOrder: 9,
+        maxMainQuestions: 2,
+        maxFollowUps: 2
+      })
+    ).rejects.toMatchObject({ code: "INVALID_STAGE_ORDER", statusCode: 400 });
+
+    vi.mocked(db.updateStageTurnLimits).mockRejectedValueOnce(
+      new InterviewServiceError("STAGE_LIMIT_BELOW_ASKED", "Below asked", 400)
+    );
+    await expect(
+      service.updateStageLimits("user_1", "sess_1", {
+        stageOrder: 1,
+        maxMainQuestions: 1,
+        maxFollowUps: 2
+      })
+    ).rejects.toMatchObject({ code: "STAGE_LIMIT_BELOW_ASKED", statusCode: 400 });
   });
 
   it("caches hints in DB on first request and returns cached hint without calling AI again", async () => {

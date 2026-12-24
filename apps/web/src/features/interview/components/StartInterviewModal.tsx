@@ -2,8 +2,13 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Coins, MessageSquare, Sparkles } from "lucide-react";
+import { Coins, MessageSquare, RotateCcw, Sparkles } from "lucide-react";
 import {
+  getStageTurnLimits,
+  INTERVIEW_CUSTOM_FOLLOW_UP_MAX,
+  INTERVIEW_CUSTOM_FOLLOW_UP_MIN,
+  INTERVIEW_CUSTOM_MAIN_MAX,
+  INTERVIEW_CUSTOM_MAIN_MIN,
   INTERVIEW_ROUND_LABELS,
   ROUND_STAGE_BLUEPRINTS,
   type InterviewFeedbackMode,
@@ -11,7 +16,8 @@ import {
   type InterviewRoundType,
   type InterviewSessionDetailDto,
   type SalaryBasis,
-  type SalaryCurrency
+  type SalaryCurrency,
+  type StageTurnLimitsMap
 } from "@career-os/shared";
 import { AppModal } from "@/components/shared/AppModal";
 import { Alert } from "@/components/ui/alert";
@@ -58,13 +64,109 @@ function StartInterviewModalContent({
   const [currentSalary, setCurrentSalary] = React.useState("");
   const [expectedSalary, setExpectedSalary] = React.useState("");
   const [initialOffer, setInitialOffer] = React.useState("");
+  const blueprints = ROUND_STAGE_BLUEPRINTS[roundType];
+  const roundLabel = INTERVIEW_ROUND_LABELS[roundType].en;
+  const defaultStageInputs = React.useMemo(() => {
+    const initial: Record<number, { main: string; followUp: string }> = {};
+    for (const stage of blueprints) {
+      const limits = getStageTurnLimits(roundType, stage.stageOrder);
+      initial[stage.stageOrder] = {
+        main: String(limits.maxMainQuestions),
+        followUp: String(limits.maxFollowUps)
+      };
+    }
+    return initial;
+  }, [blueprints, roundType]);
+  const [stageInputs, setStageInputs] = React.useState<
+    Record<number, { main: string; followUp: string }>
+  >(defaultStageInputs);
+
+  let totalMain = 0;
+  let totalFollowUps = 0;
+  let hasCustomStageLimits = false;
+  for (const stage of blueprints) {
+    const defaults = getStageTurnLimits(roundType, stage.stageOrder);
+    const current = stageInputs[stage.stageOrder];
+    const mainVal =
+      current && current.main.trim() !== ""
+        ? Number(current.main.trim())
+        : defaults.maxMainQuestions;
+    const followVal =
+      current && current.followUp.trim() !== ""
+        ? Number(current.followUp.trim())
+        : defaults.maxFollowUps;
+    const safeMain = Number.isInteger(mainVal) ? mainVal : defaults.maxMainQuestions;
+    const safeFollow = Number.isInteger(followVal)
+      ? followVal
+      : defaults.maxFollowUps;
+    totalMain += safeMain;
+    totalFollowUps += safeFollow;
+    if (
+      safeMain !== defaults.maxMainQuestions ||
+      safeFollow !== defaults.maxFollowUps
+    ) {
+      hasCustomStageLimits = true;
+    }
+  }
+
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
   const showSalarySection =
     roundType === "HR_SCREENING" || roundType === "OFFER_NEGOTIATION";
-  const blueprints = ROUND_STAGE_BLUEPRINTS[roundType];
-  const roundLabel = INTERVIEW_ROUND_LABELS[roundType].en;
+
+  function handleStageInputChange(
+    stageOrder: number,
+    field: "main" | "followUp",
+    raw: string
+  ) {
+    if (!/^\d{0,1}$/.test(raw)) return;
+    const defaults = getStageTurnLimits(roundType, stageOrder);
+    setStageInputs((prev) => ({
+      ...prev,
+      [stageOrder]: {
+        main: prev[stageOrder]?.main ?? String(defaults.maxMainQuestions),
+        followUp: prev[stageOrder]?.followUp ?? String(defaults.maxFollowUps),
+        [field]: raw
+      }
+    }));
+  }
+
+  function handleStageInputBlur(
+    stageOrder: number,
+    field: "main" | "followUp"
+  ) {
+    const defaults = getStageTurnLimits(roundType, stageOrder);
+    const min =
+      field === "main" ? INTERVIEW_CUSTOM_MAIN_MIN : INTERVIEW_CUSTOM_FOLLOW_UP_MIN;
+    const max =
+      field === "main" ? INTERVIEW_CUSTOM_MAIN_MAX : INTERVIEW_CUSTOM_FOLLOW_UP_MAX;
+    const fallback =
+      field === "main" ? defaults.maxMainQuestions : defaults.maxFollowUps;
+
+    setStageInputs((prev) => {
+      const current = prev[stageOrder] ?? {
+        main: String(defaults.maxMainQuestions),
+        followUp: String(defaults.maxFollowUps)
+      };
+      const raw = current[field].trim();
+      const parsed = raw === "" ? fallback : Number(raw);
+      const clamped = Number.isInteger(parsed)
+        ? Math.min(max, Math.max(min, parsed))
+        : fallback;
+      return {
+        ...prev,
+        [stageOrder]: {
+          ...current,
+          [field]: String(clamped)
+        }
+      };
+    });
+  }
+
+  function handleResetStageLimits() {
+    setStageInputs(defaultStageInputs);
+  }
 
   async function handleStart(event: React.FormEvent) {
     event.preventDefault();
@@ -72,6 +174,52 @@ function StartInterviewModalContent({
 
     setIsSubmitting(true);
     setError(null);
+
+    const stageTurnLimits: StageTurnLimitsMap = {};
+    for (const stage of blueprints) {
+      const defaults = getStageTurnLimits(roundType, stage.stageOrder);
+      const current = stageInputs[stage.stageOrder];
+      const mainRaw = current?.main.trim() ?? "";
+      const followRaw = current?.followUp.trim() ?? "";
+      const parsedMain = mainRaw === "" ? defaults.maxMainQuestions : Number(mainRaw);
+      const parsedFollow =
+        followRaw === "" ? defaults.maxFollowUps : Number(followRaw);
+
+      if (
+        !Number.isInteger(parsedMain) ||
+        parsedMain < INTERVIEW_CUSTOM_MAIN_MIN ||
+        parsedMain > INTERVIEW_CUSTOM_MAIN_MAX
+      ) {
+        setError(
+          `Stage ${stage.stageOrder} main questions must be between ${INTERVIEW_CUSTOM_MAIN_MIN} and ${INTERVIEW_CUSTOM_MAIN_MAX}.`
+        );
+        setIsSubmitting(false);
+        return;
+      }
+      if (
+        !Number.isInteger(parsedFollow) ||
+        parsedFollow < INTERVIEW_CUSTOM_FOLLOW_UP_MIN ||
+        parsedFollow > INTERVIEW_CUSTOM_FOLLOW_UP_MAX
+      ) {
+        setError(
+          `Stage ${stage.stageOrder} follow-up questions must be between ${INTERVIEW_CUSTOM_FOLLOW_UP_MIN} and ${INTERVIEW_CUSTOM_FOLLOW_UP_MAX}.`
+        );
+        setIsSubmitting(false);
+        return;
+      }
+
+      if (
+        parsedMain !== defaults.maxMainQuestions ||
+        parsedFollow !== defaults.maxFollowUps
+      ) {
+        stageTurnLimits[String(stage.stageOrder)] = {
+          maxMainQuestions: parsedMain,
+          maxFollowUps: parsedFollow
+        };
+      }
+    }
+
+    const hasStageOverrides = Object.keys(stageTurnLimits).length > 0;
 
     const hasSalaryInput =
       showSalaryInputHasValues({
@@ -92,6 +240,7 @@ function StartInterviewModalContent({
           roundType,
           language,
           feedbackMode,
+          ...(hasStageOverrides ? { stageTurnLimits } : {}),
           ...(showSalarySection && hasSalaryInput
             ? {
                 salaryContext: {
@@ -221,23 +370,127 @@ function StartInterviewModalContent({
             </div>
           </div>
 
-          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5">
-            <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-700">
-              <MessageSquare className="h-3.5 w-3.5" />
-              Session Stages ({blueprints.length})
-            </p>
-            <ol className="space-y-1.5 text-xs text-slate-700">
-              {blueprints.map((stage) => (
-                <li key={stage.key} className="flex items-start justify-between gap-2">
-                  <span>
-                    <strong className="font-semibold">{stage.stageOrder}.</strong>{" "}
-                    {stage.titleEn}
-                  </span>
-                  <span className="shrink-0 text-slate-500">
-                    {stage.targetDurationLabel}
-                  </span>
-                </li>
-              ))}
+          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <div className="flex h-9 items-center justify-between gap-2 border-b border-slate-200/80 bg-slate-50/80 px-3.5">
+              <div className="flex min-w-0 items-center gap-2">
+                <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-700">
+                  <MessageSquare className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+                  <span>Session Stages ({blueprints.length})</span>
+                </p>
+                <span className="rounded-full bg-slate-200/70 px-2 py-0.5 text-[10px] font-medium tabular-nums text-slate-600">
+                  {totalMain}M · {totalFollowUps}F
+                </span>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                {hasCustomStageLimits ? (
+                  <button
+                    type="button"
+                    onClick={handleResetStageLimits}
+                    disabled={isSubmitting}
+                    className="inline-flex h-5 cursor-pointer items-center gap-1 rounded px-1.5 py-0 text-[11px] font-medium leading-none text-blue-600 transition-colors hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    Reset
+                  </button>
+                ) : null}
+                <div className="hidden items-center gap-2 text-[10px] font-semibold uppercase tracking-wide text-slate-500 sm:flex">
+                  <span className="w-11 text-center">Main</span>
+                  <span className="w-11 text-center">Follow</span>
+                </div>
+              </div>
+            </div>
+            <ol className="divide-y divide-slate-100">
+              {blueprints.map((stage) => {
+                const defaults = getStageTurnLimits(roundType, stage.stageOrder);
+                const current = stageInputs[stage.stageOrder] ?? {
+                  main: String(defaults.maxMainQuestions),
+                  followUp: String(defaults.maxFollowUps)
+                };
+                const mainModified =
+                  current.main.trim() !== "" &&
+                  Number(current.main) !== defaults.maxMainQuestions;
+                const followModified =
+                  current.followUp.trim() !== "" &&
+                  Number(current.followUp) !== defaults.maxFollowUps;
+                return (
+                  <li
+                    key={stage.key}
+                    className="flex flex-col gap-2 px-3.5 py-2.5 transition-colors hover:bg-slate-50/60 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+                  >
+                    <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[11px] font-semibold text-slate-600">
+                        {stage.stageOrder}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[13px] font-medium leading-snug text-slate-900">
+                          {stage.titleEn}
+                        </p>
+                        <p className="text-[11px] text-slate-400">
+                          {stage.targetDurationLabel}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-3 pl-7 sm:gap-2 sm:pl-0">
+                      <label className="flex items-center gap-1.5">
+                        <span className="text-[11px] text-slate-500 sm:hidden">
+                          Main
+                        </span>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={1}
+                          aria-label={`Stage ${stage.stageOrder} main questions`}
+                          value={current.main}
+                          onChange={(event) =>
+                            handleStageInputChange(
+                              stage.stageOrder,
+                              "main",
+                              event.target.value
+                            )
+                          }
+                          onBlur={() =>
+                            handleStageInputBlur(stage.stageOrder, "main")
+                          }
+                          disabled={isSubmitting}
+                          className={`h-7 w-11 rounded-md border text-center text-xs font-semibold tabular-nums text-slate-900 transition-colors focus:outline-none focus:ring-2 focus:ring-slate-900/20 disabled:cursor-not-allowed disabled:opacity-50 ${
+                            mainModified
+                              ? "border-slate-900/40 bg-slate-50"
+                              : "border-slate-200 bg-white"
+                          }`}
+                        />
+                      </label>
+                      <label className="flex items-center gap-1.5">
+                        <span className="text-[11px] text-slate-500 sm:hidden">
+                          Follow-up
+                        </span>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={1}
+                          aria-label={`Stage ${stage.stageOrder} follow-up questions`}
+                          value={current.followUp}
+                          onChange={(event) =>
+                            handleStageInputChange(
+                              stage.stageOrder,
+                              "followUp",
+                              event.target.value
+                            )
+                          }
+                          onBlur={() =>
+                            handleStageInputBlur(stage.stageOrder, "followUp")
+                          }
+                          disabled={isSubmitting}
+                          className={`h-7 w-11 rounded-md border text-center text-xs font-semibold tabular-nums text-slate-900 transition-colors focus:outline-none focus:ring-2 focus:ring-slate-900/20 disabled:cursor-not-allowed disabled:opacity-50 ${
+                            followModified
+                              ? "border-slate-900/40 bg-slate-50"
+                              : "border-slate-200 bg-white"
+                          }`}
+                        />
+                      </label>
+                    </div>
+                  </li>
+                );
+              })}
             </ol>
           </div>
 

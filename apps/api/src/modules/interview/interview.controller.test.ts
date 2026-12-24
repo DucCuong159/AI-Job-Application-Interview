@@ -106,6 +106,14 @@ describe("InterviewController", () => {
       requestHint: vi.fn().mockResolvedValue(messageDto),
       finishSession: vi.fn().mockResolvedValue({ ...sessionDto, status: "SCORING" }),
       abortSession: vi.fn().mockResolvedValue({ ...sessionDto, status: "ABORTED" }),
+      updateStageLimits: vi.fn().mockResolvedValue({
+        ...sessionDto,
+        stageInfo: {
+          ...sessionDto.stageInfo,
+          maxMainQuestions: 4,
+          maxFollowUps: 2
+        }
+      }),
       streamTurn: vi.fn(),
       subscribeScoreEvents: vi.fn()
     } as unknown as InterviewService;
@@ -128,6 +136,27 @@ describe("InterviewController", () => {
     });
     expect(await controller.abort(user, "sess_1")).toEqual({
       session: { ...sessionDto, status: "ABORTED" }
+    });
+    expect(
+      await controller.updateStageLimits(user, "sess_1", {
+        stageOrder: 1,
+        maxMainQuestions: 4,
+        maxFollowUps: 2
+      })
+    ).toEqual({
+      session: {
+        ...sessionDto,
+        stageInfo: {
+          ...sessionDto.stageInfo,
+          maxMainQuestions: 4,
+          maxFollowUps: 2
+        }
+      }
+    });
+    expect(service.updateStageLimits).toHaveBeenCalledWith("user_1", "sess_1", {
+      stageOrder: 1,
+      maxMainQuestions: 4,
+      maxFollowUps: 2
     });
   });
 
@@ -169,6 +198,38 @@ describe("InterviewController", () => {
     expect(chunks.join("")).toContain("Tell me more.");
     expect(chunks.join("")).toContain("event: done");
     expect(res.end).toHaveBeenCalledTimes(1);
+  });
+
+  it("forwards preferredNextTurnKind from POST respond body to streamTurn", async () => {
+    const sessionDto = makeSessionDto();
+    const streamTurn = vi.fn().mockResolvedValue({
+      session: sessionDto,
+      latestMessage: null,
+      readyToFinish: false
+    });
+    const controller = new InterviewController({ streamTurn } as unknown as InterviewService);
+    const { res } = makeMockSseResponse();
+
+    await controller.respond(
+      { userId: "user_1", email: "demo@careeros.dev", name: "Cuong Pham" },
+      "sess_1",
+      {
+        action: "answer",
+        preferredNextTurnKind: "MAIN",
+        content: "My architecture experience includes Next.js and NestJS."
+      },
+      res
+    );
+
+    expect(streamTurn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        input: {
+          action: "answer",
+          preferredNextTurnKind: "MAIN",
+          content: "My architecture experience includes Next.js and NestJS."
+        }
+      })
+    );
   });
 
   it("rethrows InterviewServiceError before SSE headers flush when session is missing", async () => {

@@ -11,6 +11,7 @@ import {
   Inject,
   Logger,
   Param,
+  Patch,
   Post,
   Query,
   Res,
@@ -26,8 +27,10 @@ import {
   INTERVIEW_AUDIO_MAX_BYTES,
   createInterviewSchema,
   respondInterviewSchema,
+  updateInterviewStageLimitsSchema,
   type CreateInterviewInput,
-  type RespondInterviewInput
+  type RespondInterviewInput,
+  type UpdateInterviewStageLimitsInput
 } from "@career-os/shared";
 import {
   CurrentUser,
@@ -171,6 +174,27 @@ export class InterviewController {
     return { session };
   }
 
+  @Patch(":id/stage-limits")
+  @RateLimit({ limit: 60, windowSec: 600, prefix: "interviews-stage-limits" })
+  async updateStageLimits(
+    @CurrentUser() user: AuthenticatedUserContext,
+    @Param("id") id: string,
+    @Body(
+      new ZodValidationPipe(
+        updateInterviewStageLimitsSchema,
+        "Invalid stage turn limits payload"
+      )
+    )
+    body: UpdateInterviewStageLimitsInput
+  ) {
+    const session = await this.interviewService.updateStageLimits(
+      user.userId,
+      id,
+      body
+    );
+    return { session };
+  }
+
   @Post(":id/respond")
   @RateLimit({ limit: 60, windowSec: 600, prefix: "interviews-respond" })
   async respond(
@@ -192,6 +216,9 @@ export class InterviewController {
 
     const sanitizedInput: RespondInterviewInput = {
       action: body.action,
+      ...(body.preferredNextTurnKind
+        ? { preferredNextTurnKind: body.preferredNextTurnKind }
+        : {}),
       ...(typeof body.content === "string"
         ? { content: stripNullBytes(body.content).trim() }
         : {})
