@@ -3,20 +3,26 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Briefcase, Trash2 } from "lucide-react";
+import { Briefcase, Search, Trash2, X } from "lucide-react";
 import {
-  INDUSTRY_LABELS,
+  getTaxonomyLabels,
   type ApplicationListItem,
-  type IndustryType,
   type InterviewLanguage,
   type InterviewSessionSummaryDto
 } from "@career-os/shared";
+import { PaginationBar } from "@/components/shared/PaginationBar";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { InterviewPipelineBar } from "@/features/interview";
 import { apiFetch } from "@/lib/api-client";
+import {
+  filterAndSortApplications,
+  paginateApplications,
+  type ApplicationSortMode,
+} from "../lib/application-history-filters";
 
 interface ApplicationListProps {
   applications: ApplicationListItem[];
@@ -41,6 +47,23 @@ export function ApplicationList({
   const [confirmingId, setConfirmingId] = React.useState<string | null>(null);
   const [deletingId, setDeletingId] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = React.useState("");
+  const [sortMode, setSortMode] = React.useState<ApplicationSortMode>("newest");
+  const [page, setPage] = React.useState(1);
+
+  const filteredApplications = React.useMemo(
+    () =>
+      filterAndSortApplications(applications, {
+        query: searchQuery,
+        sort: sortMode,
+      }),
+    [applications, searchQuery, sortMode],
+  );
+
+  const paginated = React.useMemo(
+    () => paginateApplications(filteredApplications, page, 10),
+    [filteredApplications, page],
+  );
 
   async function handleConfirmDelete(id: string) {
     if (deletingId) return;
@@ -71,7 +94,58 @@ export function ApplicationList({
   return (
     <Card>
       <CardHeader className="py-4">
-        <CardTitle className="text-base">CV–JD Match History ({applications.length})</CardTitle>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <CardTitle className="text-base">
+            CV–JD Match History ({filteredApplications.length}
+            {searchQuery.trim() ? `/${applications.length}` : ""})
+          </CardTitle>
+
+          {applications.length > 0 ? (
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="relative flex-1 sm:w-64 sm:flex-initial">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                <Input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setPage(1);
+                  }}
+                  placeholder="Search company, role, skill, or JD..."
+                  aria-label="Search CV-JD match history"
+                  className="h-8 pl-8 pr-7 text-xs"
+                />
+                {searchQuery ? (
+                  <button
+                    type="button"
+                    aria-label="Clear search"
+                    onClick={() => {
+                      setSearchQuery("");
+                      setPage(1);
+                    }}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                ) : null}
+              </div>
+
+              <select
+                value={sortMode}
+                onChange={(e) => {
+                  setSortMode(e.target.value as ApplicationSortMode);
+                  setPage(1);
+                }}
+                aria-label="Sort CV-JD match history"
+                className="h-8 rounded-md border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-700 focus:border-slate-500 focus:outline-none"
+              >
+                <option value="newest">Newest</option>
+                <option value="score_desc">Highest Score</option>
+                <option value="company_asc">Company (A–Z)</option>
+              </select>
+            </div>
+          ) : null}
+        </div>
       </CardHeader>
       <CardContent className="space-y-3">
         {error ? <Alert variant="destructive">{error}</Alert> : null}
@@ -80,12 +154,37 @@ export function ApplicationList({
           <p className="rounded-lg border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">
             No scans yet. Click &ldquo;New CV-JD Scan&rdquo; to analyze your first role.
           </p>
+        ) : filteredApplications.length === 0 ? (
+          <div className="space-y-2 rounded-lg border border-dashed border-slate-200 p-6 text-center">
+            <p className="text-sm text-slate-600">
+              No matching applications found for &ldquo;{searchQuery.trim()}&rdquo;.
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setSearchQuery("");
+                setPage(1);
+              }}
+            >
+              Clear search
+            </Button>
+          </div>
         ) : (
           <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200">
-            {applications.map((app) => {
+            {paginated.items.map((app) => {
               const score = app.scanResult?.matchScore ?? 0;
-              const industryLabel =
-                INDUSTRY_LABELS[app.industry as IndustryType] ?? app.industry;
+              const taxLabels = getTaxonomyLabels(
+                app.industryGroup,
+                app.discipline,
+                app.role,
+              );
+              const categoryLabel =
+                taxLabels.roleLabel ??
+                taxLabels.disciplineLabel ??
+                taxLabels.groupLabel ??
+                "General";
               const isConfirming = confirmingId === app.id;
               const isDeleting = deletingId === app.id;
 
@@ -105,7 +204,7 @@ export function ApplicationList({
                           {app.jobTitle} — {app.companyName}
                         </p>
                         <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                          <span>{industryLabel}</span>
+                          <span>{categoryLabel}</span>
                           <span>•</span>
                           <span>{app.language}</span>
                           {app.scanResult ? (
@@ -189,6 +288,13 @@ export function ApplicationList({
             })}
           </ul>
         )}
+
+        <PaginationBar
+          page={paginated.page}
+          totalPages={paginated.totalPages}
+          onPageChange={setPage}
+          ariaLabel="Match history pagination"
+        />
       </CardContent>
     </Card>
   );

@@ -1,3 +1,4 @@
+import type { IndustryType } from "./industries";
 import { normalizeForSearch } from "../engine/text";
 
 export interface TaxonomyRole {
@@ -413,4 +414,36 @@ export function searchTaxonomy(query: string): TaxonomyIndustryGroup[] {
   }
 
   return results;
+}
+
+/**
+ * Maps a 3-level taxonomy path onto a broad internal IndustryType for
+ * AI interview adapters and skill normalization rules.
+ */
+export function resolveBroadIndustryFromTaxonomy(
+  industryGroup?: string | null,
+  discipline?: string | null,
+): IndustryType {
+  if (!industryGroup) {
+    return "OTHER";
+  }
+  if (industryGroup === "it") {
+    return discipline === "product_management" ? "PRODUCT" : "SOFTWARE_ENGINEERING";
+  }
+  switch (industryGroup) {
+    case "marketing":
+      return "MARKETING";
+    case "sales":
+      return "SALES";
+    case "finance":
+      return "FINANCE";
+    case "hr":
+      return "HR";
+    case "operations_cs":
+    case "logistics":
+    case "manufacturing":
+      return "OPERATIONS";
+    default:
+      return "OTHER";
+  }
 }

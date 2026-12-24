@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import {
-  INDUSTRY_LABELS,
+  getTaxonomyLabels,
   VAULT_MAX_APPLICATIONS,
   type InterviewLanguage,
   type VaultApplicationOptionDto,
@@ -11,7 +11,11 @@ import { Check, Filter, Layers } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { pickSameIndustry, toggleSelection } from "../lib/vault-filters";
+import {
+  pickSameTaxonomy,
+  toggleSelection,
+  type VaultTaxonomyLevel,
+} from "../lib/vault-filters";
 
 interface ApplicationSelectorProps {
   applications: readonly VaultApplicationOptionDto[];
@@ -27,10 +31,25 @@ export function ApplicationSelector({
 }: ApplicationSelectorProps) {
   const [draftIds, setDraftIds] = React.useState<string[]>(() => [...selectedIds]);
 
-  const sameIndustryAnchor = React.useMemo(() => {
+  const anchorApp = React.useMemo(() => {
     const firstSelected = applications.find((app) => draftIds.includes(app.id));
-    return firstSelected?.industry ?? applications[0]?.industry ?? null;
+    return firstSelected ?? applications[0] ?? null;
   }, [applications, draftIds]);
+
+  const anchorLabels = React.useMemo(
+    () =>
+      anchorApp
+        ? getTaxonomyLabels(
+            anchorApp.industryGroup,
+            anchorApp.discipline,
+            anchorApp.role,
+          )
+        : null,
+    [anchorApp],
+  );
+  const anchorRole = anchorApp?.role ?? null;
+  const anchorDiscipline = anchorApp?.discipline ?? null;
+  const anchorGroup = anchorApp?.industryGroup ?? null;
 
   const isDirty = React.useMemo(() => {
     if (draftIds.length !== selectedIds.length) return true;
@@ -51,10 +70,9 @@ export function ApplicationSelector({
     setDraftIds(applications.slice(0, VAULT_MAX_APPLICATIONS).map((app) => app.id));
   };
 
-  const handleSameIndustry = () => {
-    if (!sameIndustryAnchor) return;
+  const handleSameTaxonomy = (level: VaultTaxonomyLevel, code: string) => {
     setDraftIds(
-      pickSameIndustry(applications, sameIndustryAnchor).slice(0, VAULT_MAX_APPLICATIONS),
+      pickSameTaxonomy(applications, level, code).slice(0, VAULT_MAX_APPLICATIONS),
     );
   };
 
@@ -80,15 +98,40 @@ export function ApplicationSelector({
             >
               All
             </Button>
-            {sameIndustryAnchor ? (
+            {anchorRole ? (
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 className="h-7 px-2.5 text-xs"
-                onClick={handleSameIndustry}
+                title={anchorLabels?.roleLabel ?? anchorRole}
+                onClick={() => handleSameTaxonomy("role", anchorRole)}
               >
-                Same industry ({INDUSTRY_LABELS[sameIndustryAnchor]})
+                Same Role
+              </Button>
+            ) : null}
+            {anchorDiscipline ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7 px-2.5 text-xs"
+                title={anchorLabels?.disciplineLabel ?? anchorDiscipline}
+                onClick={() => handleSameTaxonomy("discipline", anchorDiscipline)}
+              >
+                Same Discipline
+              </Button>
+            ) : null}
+            {anchorGroup ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7 px-2.5 text-xs"
+                title={anchorLabels?.groupLabel ?? anchorGroup}
+                onClick={() => handleSameTaxonomy("group", anchorGroup)}
+              >
+                Same Group
               </Button>
             ) : null}
             <Button

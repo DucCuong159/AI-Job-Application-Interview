@@ -4,7 +4,7 @@ import { countWords, stripMarkdown, toAsciiFileName } from "../../engine/text";
 import { createScanSchema, scanResultSchema, updateScanDraftSchema } from "../scan.schema";
 
 describe("createScanSchema, updateScanDraftSchema & scanResultSchema", () => {
-  it("accepts direct CV + JD input with optional company, jobTitle, and industry", () => {
+  it("accepts direct CV + JD input with optional company, jobTitle, and taxonomy path", () => {
     const minimal = createScanSchema.safeParse({
       cvText: "A".repeat(CV_MIN_TEXT_CHARS),
       jdText: "B".repeat(JD_MIN_CHARS)
@@ -16,24 +16,45 @@ describe("createScanSchema, updateScanDraftSchema & scanResultSchema", () => {
       jdText: "B".repeat(JD_MIN_CHARS),
       companyName: "Acme Corp",
       jobTitle: "Product Manager",
-      industry: "PRODUCT"
+      industryGroup: "it",
+      discipline: "product_management",
+      role: "product_manager"
     });
     expect(full.success).toBe(true);
+
+    const customRoleNullTaxonomy = createScanSchema.safeParse({
+      cvText: "A".repeat(CV_MIN_TEXT_CHARS),
+      jdText: "B".repeat(JD_MIN_CHARS),
+      jobTitle: "AI Prompt Engineer",
+      industryGroup: null,
+      discipline: null,
+      role: null
+    });
+    expect(customRoleNullTaxonomy.success).toBe(true);
   });
 
-  it("rejects short cvText, short jdText, or invalid industry", () => {
+  it("rejects short cvText, short jdText, or invalid taxonomy path", () => {
     const shortCv = createScanSchema.safeParse({
       cvText: "short",
       jdText: "B".repeat(JD_MIN_CHARS)
     });
     expect(shortCv.success).toBe(false);
 
-    const invalidIndustry = createScanSchema.safeParse({
+    const invalidTaxonomy = createScanSchema.safeParse({
       cvText: "A".repeat(CV_MIN_TEXT_CHARS),
       jdText: "B".repeat(JD_MIN_CHARS),
-      industry: "UNKNOWN_INDUSTRY"
+      industryGroup: "it",
+      discipline: "software_engineering",
+      role: "non_existent_role"
     });
-    expect(invalidIndustry.success).toBe(false);
+    expect(invalidTaxonomy.success).toBe(false);
+
+    const roleWithoutGroup = createScanSchema.safeParse({
+      cvText: "A".repeat(CV_MIN_TEXT_CHARS),
+      jdText: "B".repeat(JD_MIN_CHARS),
+      role: "frontend_developer"
+    });
+    expect(roleWithoutGroup.success).toBe(false);
   });
 
   it("validates updateScanDraftSchema bounds", () => {

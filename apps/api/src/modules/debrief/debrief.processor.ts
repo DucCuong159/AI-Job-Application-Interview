@@ -2,7 +2,11 @@ import { Processor, WorkerHost } from "@nestjs/bullmq";
 import { Inject } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
 import { UnrecoverableError, type Job } from "bullmq";
-import type { DebriefDetailDto, DebriefStreamEvent } from "@career-os/shared";
+import {
+  resolveBroadIndustryFromTaxonomy,
+  type DebriefDetailDto,
+  type DebriefStreamEvent,
+} from "@career-os/shared";
 import { PrismaService } from "../prisma/prisma.service";
 import { RedisService } from "../redis/redis.service";
 import {
@@ -63,7 +67,8 @@ export class DebriefProcessor extends WorkerHost {
             select: {
               companyName: true,
               jobTitle: true,
-              industry: true,
+              industryGroup: true,
+              discipline: true,
               jdText: true,
               scannedCvText: true,
               cvTextSnapshot: true,
@@ -99,7 +104,10 @@ export class DebriefProcessor extends WorkerHost {
       const aiOutput = await this.aiProvider.evaluate({
         companyName: record.jobApplication.companyName,
         jobTitle: record.jobApplication.jobTitle,
-        industry: record.jobApplication.industry,
+        industry: resolveBroadIndustryFromTaxonomy(
+          record.jobApplication.industryGroup,
+          record.jobApplication.discipline,
+        ),
         roundType: record.roundType,
         language: record.language,
         cvText,

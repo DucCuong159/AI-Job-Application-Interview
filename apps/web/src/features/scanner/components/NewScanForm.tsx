@@ -6,9 +6,8 @@ import { Briefcase, FileUp, Loader2, Sparkles, X } from "lucide-react";
 import {
   CV_MAX_FILE_BYTES,
   CV_MIN_TEXT_CHARS,
-  INDUSTRY_LABELS,
+  getTaxonomyLabels,
   JD_MIN_CHARS,
-  type IndustryType,
 } from "@career-os/shared";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -20,7 +19,6 @@ import {
   type SingleTaxonomyPick,
 } from "@/features/question-bank/components/TaxonomyPickerModal";
 import { apiFetch } from "@/lib/api-client";
-import { mapTaxonomyToScanIndustry } from "../lib/taxonomy-industry-map";
 
 export interface NewScanFormProps {
   onCancel?: () => void;
@@ -141,18 +139,36 @@ export function NewScanForm({
 
   const [companyName, setCompanyName] = React.useState("");
   const [jobTitle, setJobTitle] = React.useState("");
-  const [industry, setIndustry] = React.useState<IndustryType | "">("");
+  const [taxonomy, setTaxonomy] = React.useState<{
+    industryGroup: string | null;
+    discipline: string | null;
+    role: string | null;
+  }>({ industryGroup: null, discipline: null, role: null });
   const [pickerOpen, setPickerOpen] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
+  const selectedTaxonomyLabels = React.useMemo(
+    () =>
+      getTaxonomyLabels(
+        taxonomy.industryGroup,
+        taxonomy.discipline,
+        taxonomy.role,
+      ),
+    [taxonomy.industryGroup, taxonomy.discipline, taxonomy.role],
+  );
+  const selectedTaxonomySummary =
+    selectedTaxonomyLabels.roleLabel ??
+    selectedTaxonomyLabels.disciplineLabel ??
+    selectedTaxonomyLabels.groupLabel;
+
   function handleSelectSingleTaxonomy(picked: SingleTaxonomyPick) {
     setJobTitle(picked.label);
-    if (picked.industryGroup) {
-      setIndustry(mapTaxonomyToScanIndustry(picked.industryGroup, picked.discipline));
-    } else {
-      setIndustry("");
-    }
+    setTaxonomy({
+      industryGroup: picked.industryGroup,
+      discipline: picked.discipline,
+      role: picked.role,
+    });
   }
 
   function updateSubmitting(next: boolean) {
@@ -242,8 +258,14 @@ export function NewScanForm({
         if (jobTitle.trim()) {
           formData.append("jobTitle", jobTitle.trim());
         }
-        if (industry) {
-          formData.append("industry", industry);
+        if (taxonomy.industryGroup) {
+          formData.append("industryGroup", taxonomy.industryGroup);
+        }
+        if (taxonomy.discipline) {
+          formData.append("discipline", taxonomy.discipline);
+        }
+        if (taxonomy.role) {
+          formData.append("role", taxonomy.role);
         }
 
         response = await apiFetch("/api/scans", {
@@ -259,7 +281,9 @@ export function NewScanForm({
             jdText: trimmedJd,
             ...(companyName.trim() ? { companyName: companyName.trim() } : {}),
             ...(jobTitle.trim() ? { jobTitle: jobTitle.trim() } : {}),
-            ...(industry ? { industry } : {}),
+            industryGroup: taxonomy.industryGroup,
+            discipline: taxonomy.discipline,
+            role: taxonomy.role,
           }),
         });
       }
@@ -374,7 +398,7 @@ export function NewScanForm({
               value={jobTitle}
               onChange={(e) => {
                 setJobTitle(e.target.value);
-                setIndustry("");
+                setTaxonomy({ industryGroup: null, discipline: null, role: null });
               }}
               disabled={isSubmitting}
               className="flex-1"
@@ -390,18 +414,20 @@ export function NewScanForm({
               Select role
             </Button>
           </div>
-          {industry ? (
+          {selectedTaxonomySummary ? (
             <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] text-slate-700">
               <span>
-                Industry:{" "}
+                Category:{" "}
                 <strong className="font-semibold text-slate-900">
-                  {INDUSTRY_LABELS[industry]}
+                  {selectedTaxonomySummary}
                 </strong>
               </span>
               <button
                 type="button"
-                aria-label="Clear selected industry"
-                onClick={() => setIndustry("")}
+                aria-label="Clear selected taxonomy"
+                onClick={() =>
+                  setTaxonomy({ industryGroup: null, discipline: null, role: null })
+                }
                 className="rounded-full p-0.5 text-slate-500 transition hover:bg-slate-200 hover:text-slate-900"
               >
                 <X className="h-3 w-3" />

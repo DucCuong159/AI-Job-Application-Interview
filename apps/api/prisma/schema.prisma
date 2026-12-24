@@ -8,17 +8,6 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum Industry {
-  MARKETING
-  SALES
-  FINANCE
-  PRODUCT
-  HR
-  OPERATIONS
-  SOFTWARE_ENGINEERING
-  OTHER
-}
-
 enum ApplicationStatus {
   SCANNED
   IN_PROGRESS
@@ -70,7 +59,9 @@ model JobApplication {
   user           User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   companyName    String
   jobTitle       String
-  industry       Industry
+  industryGroup  String?
+  discipline     String?
+  role           String?
   language       JobLanguage       @default(EN)
   jdText         String            @db.Text
   scannedCvText  String            @db.Text
@@ -84,6 +75,7 @@ model JobApplication {
   questionPracticeAttempts QuestionPracticeAttempt[]
 
   @@index([userId, status])
+  @@index([userId, industryGroup])
   @@map("job_applications")
 }
 

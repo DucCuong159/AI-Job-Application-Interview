@@ -3,7 +3,7 @@ import type { VaultApplicationOptionDto, VaultQuestionItemDto } from "@career-os
 import {
   buildVaultHref,
   filterVaultItems,
-  pickSameIndustry,
+  pickSameTaxonomy,
   toggleSelection,
 } from "../vault-filters";
 
@@ -67,7 +67,9 @@ const sampleApps: VaultApplicationOptionDto[] = [
     id: "app_1",
     companyName: "Viettel IDC",
     jobTitle: "FE",
-    industry: "SOFTWARE_ENGINEERING",
+    industryGroup: "it",
+    discipline: "software_engineering",
+    role: "frontend_developer",
     language: "VI",
     matchScore: 77,
     debriefCount: 1,
@@ -76,8 +78,10 @@ const sampleApps: VaultApplicationOptionDto[] = [
   {
     id: "app_2",
     companyName: "FinFlow",
-    jobTitle: "Senior FE",
-    industry: "SOFTWARE_ENGINEERING",
+    jobTitle: "Senior BE",
+    industryGroup: "it",
+    discipline: "software_engineering",
+    role: "backend_developer",
     language: "EN",
     matchScore: 82,
     debriefCount: 0,
@@ -87,7 +91,9 @@ const sampleApps: VaultApplicationOptionDto[] = [
     id: "app_3",
     companyName: "GrowthLab",
     jobTitle: "Marketing Lead",
-    industry: "MARKETING",
+    industryGroup: "marketing",
+    discipline: "digital_growth",
+    role: "growth_marketer",
     language: "EN",
     matchScore: 75,
     debriefCount: 0,
@@ -124,9 +130,10 @@ describe("vault-filters", () => {
     expect(toggleSelection(["a"], "c")).toEqual(["a", "c"]);
   });
 
-  it("picks applications sharing an industry", () => {
-    expect(pickSameIndustry(sampleApps, "SOFTWARE_ENGINEERING")).toEqual(["app_1", "app_2"]);
-    expect(pickSameIndustry(sampleApps, "MARKETING")).toEqual(["app_3"]);
+  it("picks applications sharing a role, discipline, or industry group", () => {
+    expect(pickSameTaxonomy(sampleApps, "role", "frontend_developer")).toEqual(["app_1"]);
+    expect(pickSameTaxonomy(sampleApps, "discipline", "software_engineering")).toEqual(["app_1", "app_2"]);
+    expect(pickSameTaxonomy(sampleApps, "group", "marketing")).toEqual(["app_3"]);
   });
 
   it("builds deterministic /vault URLs", () => {

@@ -3,6 +3,7 @@ import {
   interviewHintSchema,
   interviewScorecardSchema,
   interviewTurnFeedbackSchema,
+  resolveBroadIndustryFromTaxonomy,
   salaryContextSchema,
   type InterviewHint,
   type InterviewMessageDto,
@@ -37,7 +38,9 @@ const SESSION_DETAIL_SELECT = {
     select: {
       companyName: true,
       jobTitle: true,
-      industry: true,
+      industryGroup: true,
+      discipline: true,
+      role: true,
       jdText: true,
       cvTextSnapshot: true
     }
@@ -144,7 +147,10 @@ function mapSessionDetailRow(row: SelectedSessionRow): InterviewSessionWithConte
     jobApplicationId: row.jobApplicationId,
     companyName: row.jobApplication.companyName,
     jobTitle: row.jobApplication.jobTitle,
-    industry: row.jobApplication.industry,
+    industry: resolveBroadIndustryFromTaxonomy(
+      row.jobApplication.industryGroup,
+      row.jobApplication.discipline
+    ),
     jdText: row.jobApplication.jdText,
     cvTextSnapshot: row.jobApplication.cvTextSnapshot,
     roundType: row.roundType,
@@ -182,14 +188,25 @@ export function createPrismaInterviewDb(prisma: PrismaClient): InterviewDb {
           id: true,
           companyName: true,
           jobTitle: true,
-          industry: true,
+          industryGroup: true,
+          discipline: true,
+          role: true,
           language: true,
           jdText: true,
           cvTextSnapshot: true
         }
       });
 
-      return row;
+      if (!row) return null;
+      return {
+        id: row.id,
+        companyName: row.companyName,
+        jobTitle: row.jobTitle,
+        industry: resolveBroadIndustryFromTaxonomy(row.industryGroup, row.discipline),
+        language: row.language,
+        jdText: row.jdText,
+        cvTextSnapshot: row.cvTextSnapshot
+      };
     },
 
     async createSessionWithOpeningMessage(input) {
@@ -266,7 +283,8 @@ export function createPrismaInterviewDb(prisma: PrismaClient): InterviewDb {
             select: {
               companyName: true,
               jobTitle: true,
-              industry: true
+              industryGroup: true,
+              discipline: true
             }
           },
           scorecard: {
@@ -285,7 +303,10 @@ export function createPrismaInterviewDb(prisma: PrismaClient): InterviewDb {
           jobApplicationId: row.jobApplicationId,
           companyName: row.jobApplication.companyName,
           jobTitle: row.jobApplication.jobTitle,
-          industry: row.jobApplication.industry,
+          industry: resolveBroadIndustryFromTaxonomy(
+      row.jobApplication.industryGroup,
+      row.jobApplication.discipline
+    ),
           roundType: row.roundType,
           language: row.language,
           feedbackMode: row.feedbackMode,

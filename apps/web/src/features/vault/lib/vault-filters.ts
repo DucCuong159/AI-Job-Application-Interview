@@ -1,5 +1,4 @@
 import type {
-  IndustryType,
   InterviewRoundType,
   VaultApplicationOptionDto,
   VaultAssessment,
@@ -95,12 +94,19 @@ export function toggleSelection(
   return [...current, id];
 }
 
-export function pickSameIndustry(
+export type VaultTaxonomyLevel = "role" | "discipline" | "group";
+
+export function pickSameTaxonomy(
   applications: readonly VaultApplicationOptionDto[],
-  industry: IndustryType,
+  level: VaultTaxonomyLevel,
+  code: string,
 ): string[] {
   return applications
-    .filter((app) => app.industry === industry)
+    .filter((app) => {
+      if (level === "role") return app.role === code;
+      if (level === "discipline") return app.discipline === code;
+      return app.industryGroup === code;
+    })
     .map((app) => app.id);
 }
 

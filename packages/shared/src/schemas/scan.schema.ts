@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { INDUSTRIES, type IndustryType } from "../constants/industries";
+import { validateTaxonomyPath } from "../constants/question-taxonomy";
 import {
   CV_MAX_TEXT_CHARS,
   CV_MIN_TEXT_CHARS,
@@ -7,21 +7,53 @@ import {
   JD_MIN_CHARS
 } from "../constants/limits";
 
-export const createScanSchema = z.object({
-  cvText: z
-    .string()
-    .trim()
-    .min(CV_MIN_TEXT_CHARS, `CV text must be at least ${CV_MIN_TEXT_CHARS} characters`)
-    .max(CV_MAX_TEXT_CHARS, `CV text must not exceed ${CV_MAX_TEXT_CHARS} characters`),
-  jdText: z
-    .string()
-    .trim()
-    .min(JD_MIN_CHARS, `Job description must be at least ${JD_MIN_CHARS} characters`)
-    .max(JD_MAX_CHARS, `Job description must not exceed ${JD_MAX_CHARS} characters`),
-  companyName: z.string().trim().max(120, "Company name is too long").optional(),
-  jobTitle: z.string().trim().max(120, "Job title is too long").optional(),
-  industry: z.enum(INDUSTRIES).optional()
-});
+const optionalTaxonomyField = z
+  .string()
+  .trim()
+  .max(80)
+  .nullable()
+  .transform((val) => (val && val.length > 0 ? val : null))
+  .optional();
+
+export const createScanSchema = z
+  .object({
+    cvText: z
+      .string()
+      .trim()
+      .min(CV_MIN_TEXT_CHARS, `CV text must be at least ${CV_MIN_TEXT_CHARS} characters`)
+      .max(CV_MAX_TEXT_CHARS, `CV text must not exceed ${CV_MAX_TEXT_CHARS} characters`),
+    jdText: z
+      .string()
+      .trim()
+      .min(JD_MIN_CHARS, `Job description must be at least ${JD_MIN_CHARS} characters`)
+      .max(JD_MAX_CHARS, `Job description must not exceed ${JD_MAX_CHARS} characters`),
+    companyName: z.string().trim().max(120, "Company name is too long").optional(),
+    jobTitle: z.string().trim().max(120, "Job title is too long").optional(),
+    industryGroup: optionalTaxonomyField,
+    discipline: optionalTaxonomyField,
+    role: optionalTaxonomyField,
+  })
+  .superRefine((data, ctx) => {
+    const hasAny = Boolean(data.industryGroup || data.discipline || data.role);
+    if (!hasAny) {
+      return;
+    }
+    if (!data.industryGroup) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["industryGroup"],
+        message: "industryGroup is required when discipline or role is specified",
+      });
+      return;
+    }
+    if (!validateTaxonomyPath(data.industryGroup, data.discipline, data.role)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["role"],
+        message: "Invalid taxonomy path (industryGroup / discipline / role)",
+      });
+    }
+  });
 
 export type CreateScanInput = z.infer<typeof createScanSchema>;
 
@@ -139,7 +171,9 @@ export interface JobApplicationWithScan {
   userId: string;
   companyName: string;
   jobTitle: string;
-  industry: IndustryType;
+  industryGroup: string | null;
+  discipline: string | null;
+  role: string | null;
   language: JobLanguageType;
   jdText: string;
   scannedCvText: string;
@@ -154,7 +188,9 @@ export interface ApplicationListItem {
   id: string;
   companyName: string;
   jobTitle: string;
-  industry: IndustryType;
+  industryGroup: string | null;
+  discipline: string | null;
+  role: string | null;
   language: JobLanguageType;
   jdPreview: string;
   isEdited: boolean;
@@ -163,6 +199,7 @@ export interface ApplicationListItem {
   updatedAt: string | Date;
   scanResult: {
     matchScore: number;
+    jdKeywords: string[];
     missingKeywords: string[];
     provider: string;
   } | null;

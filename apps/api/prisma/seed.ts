@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import bcrypt from "bcryptjs";
-import { ApplicationStatus, Industry, JobLanguage, PrismaClient } from "@prisma/client";
+import { ApplicationStatus, JobLanguage, PrismaClient } from "@prisma/client";
 import { seedQuestions } from "./seed-questions";
 
 const rootEnvPath = path.resolve(import.meta.dirname, "../../../.env");
@@ -68,7 +68,9 @@ async function main(): Promise<void> {
         userId: demoUser.id,
         companyName: "FinFlow APAC",
         jobTitle: "Senior Growth Marketing Manager",
-        industry: Industry.MARKETING,
+        industryGroup: "marketing",
+        discipline: "digital_growth",
+        role: "growth_marketer",
         language: JobLanguage.EN,
         status: ApplicationStatus.SCANNED,
         jdText:

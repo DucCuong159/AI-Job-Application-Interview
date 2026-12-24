@@ -7,7 +7,6 @@ import {
   type GeneratedCoverLettersMap,
   type GeneratedEmailEntry,
   type GeneratedEmailsMap,
-  type IndustryType,
   type JobApplicationWithScan,
   type JobLanguageType,
   type UpdateCoverLetterDraftInput,
@@ -27,7 +26,9 @@ export interface CreateScanServiceInput {
   jdText: string;
   companyName?: string;
   jobTitle?: string;
-  industry?: IndustryType;
+  industryGroup?: string | null;
+  discipline?: string | null;
+  role?: string | null;
 }
 
 export interface SaveDraftServiceInput {
@@ -155,14 +156,14 @@ export function createScanService(deps: ScanServiceDeps): ScanService {
         input.companyName?.trim() || aiOutput.companyName?.trim() || "Target Company";
       const jobTitle =
         input.jobTitle?.trim() || aiOutput.jobTitle?.trim() || "Target Role";
-      const industry = (input.industry ?? aiOutput.industry) as IndustryType;
-
       return deps.db.transaction((tx) =>
         tx.createApplicationWithScan({
           userId,
           companyName,
           jobTitle,
-          industry,
+          industryGroup: input.industryGroup ?? null,
+          discipline: input.discipline ?? null,
+          role: input.role ?? null,
           language: aiOutput.language as JobLanguageType,
           jdText: input.jdText,
           scannedCvText: snapshotText,

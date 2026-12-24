@@ -35,7 +35,9 @@ function createFakeScannerDb(): {
           userId: input.userId,
           companyName: input.companyName,
           jobTitle: input.jobTitle,
-          industry: input.industry,
+          industryGroup: input.industryGroup,
+          discipline: input.discipline,
+          role: input.role,
           language: input.language,
           jdText: input.jdText,
           scannedCvText: input.scannedCvText,
@@ -194,7 +196,9 @@ function createFakeScannerDb(): {
           id: app.id,
           companyName: app.companyName,
           jobTitle: app.jobTitle,
-          industry: app.industry,
+          industryGroup: app.industryGroup,
+          discipline: app.discipline,
+          role: app.role,
           language: app.language,
           jdPreview: app.jdText.slice(0, 180),
           isEdited: app.cvTextSnapshot !== app.scannedCvText,
@@ -204,6 +208,7 @@ function createFakeScannerDb(): {
           scanResult: app.scanResult
             ? {
                 matchScore: app.scanResult.matchScore,
+                jdKeywords: [...app.scanResult.jdKeywords],
                 missingKeywords: [...app.scanResult.missingKeywords],
                 provider: app.scanResult.provider
               }
