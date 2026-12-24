@@ -157,8 +157,9 @@ model InterviewSession {
   feedbackMode     InterviewFeedbackMode  @default(END_OF_SESSION)
   status           InterviewSessionStatus @default(IN_PROGRESS)
   currentStage     Int                    @default(1)
-  totalStages      Int
-  salaryContext    Json?
+  totalStages         Int
+  stageTurnLimitsJson Json?
+  salaryContext       Json?
   startedAt        DateTime               @default(now())
   endedAt          DateTime?
   createdAt        DateTime               @default(now())

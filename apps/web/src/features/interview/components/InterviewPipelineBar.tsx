@@ -226,7 +226,7 @@ export function InterviewPipelineBar({
   return (
     <>
       <CollapsibleSectionCard
-        title="Mock Interview Pipeline (4 Rounds)"
+        title="Mock Interview Pipeline"
         titleSuffix={
           <Badge variant="outline" className="text-[11px]">
             {sessions.length} session{sessions.length === 1 ? "" : "s"}

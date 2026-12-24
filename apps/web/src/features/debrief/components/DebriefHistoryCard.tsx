@@ -91,7 +91,7 @@ export function DebriefHistoryCard({
         isOpen ? (
           <Link
             href={`/scanner/${encodeURIComponent(jobApplicationId)}/debrief/new`}
-            className={buttonVariants({ variant: "default", size: "sm" })}
+            className={`${buttonVariants({ variant: "default", size: "sm" })} h-7 px-2.5 text-xs`}
           >
             <Plus className="h-3.5 w-3.5" />
             New Debrief

@@ -14,7 +14,8 @@ import {
   interviewHintSchema,
   interviewScorecardSchema,
   interviewTurnFeedbackSchema,
-  respondInterviewSchema
+  respondInterviewSchema,
+  updateInterviewStageLimitsSchema
 } from "../interview.schema";
 
 describe("Module 2 interview blueprints & schemas", () => {
@@ -46,6 +47,53 @@ describe("Module 2 interview blueprints & schemas", () => {
       maxMainQuestions: 3,
       maxFollowUps: 3
     });
+    expect(getStageTurnLimits("HR_SCREENING", 1)).toEqual({
+      maxMainQuestions: 1,
+      maxFollowUps: 2
+    });
+    expect(getStageTurnLimits("CEO_EXECUTIVE", 1)).toEqual({
+      maxMainQuestions: 1,
+      maxFollowUps: 2
+    });
+    expect(getStageTurnLimits("OFFER_NEGOTIATION", 1)).toEqual({
+      maxMainQuestions: 1,
+      maxFollowUps: 2
+    });
+    expect(
+      getStageTurnLimits("SPECIALIST_TECHNICAL", 1, {
+        "1": { maxMainQuestions: 2, maxFollowUps: 0 },
+        "2": { maxMainQuestions: 4, maxFollowUps: 1 }
+      })
+    ).toEqual({
+      maxMainQuestions: 2,
+      maxFollowUps: 0
+    });
+    expect(
+      getStageTurnLimits("SPECIALIST_TECHNICAL", 2, {
+        "1": { maxMainQuestions: 2, maxFollowUps: 0 },
+        "2": { maxMainQuestions: 4, maxFollowUps: 1 }
+      })
+    ).toEqual({
+      maxMainQuestions: 4,
+      maxFollowUps: 1
+    });
+    expect(
+      getStageTurnLimits("SPECIALIST_TECHNICAL", 3, {
+        "1": { maxMainQuestions: 2, maxFollowUps: 0 },
+        "2": { maxMainQuestions: 4, maxFollowUps: 1 }
+      })
+    ).toEqual({
+      maxMainQuestions: 3,
+      maxFollowUps: 3
+    });
+    expect(
+      getStageTurnLimits("HR_SCREENING", 1, {
+        "1": { maxMainQuestions: 99, maxFollowUps: -1 }
+      })
+    ).toEqual({
+      maxMainQuestions: 1,
+      maxFollowUps: 2
+    });
   });
 
   it("provides domain interview adapters for every supported industry", () => {
@@ -71,6 +119,10 @@ describe("Module 2 interview blueprints & schemas", () => {
       roundType: "OFFER_NEGOTIATION",
       language: "VI",
       feedbackMode: "AFTER_EACH_TURN",
+      stageTurnLimits: {
+        "1": { maxMainQuestions: 2, maxFollowUps: 0 },
+        "3": { maxMainQuestions: 4, maxFollowUps: 3 }
+      },
       salaryContext: {
         currency: "VND",
         basis: "GROSS",
@@ -83,6 +135,30 @@ describe("Module 2 interview blueprints & schemas", () => {
     expect(parsed.salaryContext?.basis).toBe("GROSS");
     expect(parsed.language).toBe("VI");
     expect(parsed.feedbackMode).toBe("AFTER_EACH_TURN");
+    expect(parsed.stageTurnLimits).toEqual({
+      "1": { maxMainQuestions: 2, maxFollowUps: 0 },
+      "3": { maxMainQuestions: 4, maxFollowUps: 3 }
+    });
+
+    expect(() =>
+      createInterviewSchema.parse({
+        jobApplicationId: "app_123",
+        roundType: "HR_SCREENING",
+        stageTurnLimits: {
+          "5": { maxMainQuestions: 2 }
+        }
+      })
+    ).toThrow(/Stage 5 does not exist/);
+
+    expect(() =>
+      createInterviewSchema.parse({
+        jobApplicationId: "app_123",
+        roundType: "HR_SCREENING",
+        stageTurnLimits: {
+          abc: { maxMainQuestions: 2 }
+        }
+      })
+    ).toThrow();
 
     expect(() =>
       createInterviewSchema.parse({
@@ -111,6 +187,35 @@ describe("Module 2 interview blueprints & schemas", () => {
     expect(respondInterviewSchema.parse({ action: "next_stage" })).toEqual({
       action: "next_stage"
     });
+  });
+
+  it("validates updateInterviewStageLimitsSchema bounds", () => {
+    expect(
+      updateInterviewStageLimitsSchema.parse({
+        stageOrder: 2,
+        maxMainQuestions: 4,
+        maxFollowUps: 0
+      })
+    ).toEqual({
+      stageOrder: 2,
+      maxMainQuestions: 4,
+      maxFollowUps: 0
+    });
+
+    expect(() =>
+      updateInterviewStageLimitsSchema.parse({
+        stageOrder: 1,
+        maxMainQuestions: 0,
+        maxFollowUps: 2
+      })
+    ).toThrow();
+    expect(() =>
+      updateInterviewStageLimitsSchema.parse({
+        stageOrder: 1,
+        maxMainQuestions: 2,
+        maxFollowUps: 7
+      })
+    ).toThrow();
   });
 
   it("validates hint and scorecard structured outputs", () => {
